@@ -1,0 +1,292 @@
+[
+  {
+    "id": "3Ud9BTlByD3lOriETybCgg",
+    "titulo": "Alien",
+    "fecha": "2021-01-27",
+    "borde": "rgb(185, 185, 185)",
+    "bordeTexto": "#141210",
+    "fondo": "rgb(83, 83, 83)",
+    "temas": [
+      {
+        "id": "0LLwxEMCeF9CcLBBBHlJ4y",
+        "titulo": "Alien",
+        "artista": "Mandarina Extrema",
+        "ms": 219493,
+        "cancion": "alien"
+      }
+    ]
+  },
+  {
+    "id": "0ubXoXgQEso3kmf6L7Hkjl",
+    "titulo": "Las palabras",
+    "fecha": "2021-03-29",
+    "borde": "rgb(165, 149, 139)",
+    "bordeTexto": "#141210",
+    "fondo": "rgb(46, 86, 118)",
+    "temas": [
+      {
+        "id": "5Y7T47H9y0LoovZpgusS8J",
+        "titulo": "Las palabras",
+        "artista": "Mandarina Extrema",
+        "ms": 100000,
+        "cancion": "las-palabras"
+      }
+    ]
+  },
+  {
+    "id": "56W974B0rqkM5Nue2jK1zj",
+    "titulo": "Cheesecake",
+    "fecha": "2021-11-17",
+    "borde": "rgb(116, 116, 116)",
+    "bordeTexto": "#fbf7ef",
+    "fondo": "rgb(83, 83, 83)",
+    "temas": [
+      {
+        "id": "7uX6anoWZF8CJzrsaUJGhr",
+        "titulo": "Cheesecake",
+        "artista": "Mandarina Extrema",
+        "ms": 207145,
+        "cancion": "cheesecake"
+      }
+    ]
+  },
+  {
+    "id": "1h58QYxAjCcXehacw58beQ",
+    "titulo": "Canción para desayunar",
+    "fecha": "2022-04-15",
+    "borde": "rgb(230, 130, 130)",
+    "bordeTexto": "#141210",
+    "fondo": "rgb(139, 54, 34)",
+    "temas": [
+      {
+        "id": "5AhoC5P737wtVwDU2dBkbr",
+        "titulo": "Canción para desayunar",
+        "artista": "Mandarina Extrema",
+        "ms": 147433,
+        "cancion": "cancion-para-desayunar",
+        "video": "https://youtu.be/wAl7HHFWCIg"
+      }
+    ]
+  },
+  {
+    "id": "1QR1Y2duXp3PNWt0oGaVZq",
+    "titulo": "Recoleta",
+    "fecha": "2022-07-19",
+    "borde": "rgb(15, 10, 14)",
+    "bordeTexto": "#fbf7ef",
+    "fondo": "rgb(158, 0, 25)",
+    "temas": [
+      {
+        "id": "6gDtO1AgtFul0s4832eGsI",
+        "titulo": "Recoleta",
+        "artista": "Mandarina Extrema",
+        "ms": 216303,
+        "cancion": "recoleta"
+      }
+    ]
+  },
+  {
+    "id": "31fWYLMmryLjaDNqO8gfpG",
+    "titulo": "Oda en mi menor",
+    "fecha": "2023-06-07",
+    "borde": "rgb(129, 129, 129)",
+    "bordeTexto": "#141210",
+    "fondo": "rgb(83, 83, 83)",
+    "temas": [
+      {
+        "id": "2YXNUPl39k4AtmD3KIgnCS",
+        "titulo": "Oda en mi menor",
+        "artista": "Mandarina Extrema",
+        "ms": 204131,
+        "cancion": "oda-en-mi-menor"
+      }
+    ]
+  },
+  {
+    "id": "4qqf5znCeBnuC9Fazht9L2",
+    "titulo": "Epílogo",
+    "fecha": "2023-08-24",
+    "borde": "rgb(123, 183, 215)",
+    "bordeTexto": "#141210",
+    "fondo": "rgb(153, 0, 85)",
+    "temas": [
+      {
+        "id": "5o5nrNtWkMdhDKxAmGJtp5",
+        "titulo": "Epílogo",
+        "artista": "Mandarina Extrema",
+        "ms": 125631,
+        "cancion": "epilogo"
+      }
+    ]
+  },
+  {
+    "id": "5qvO4nMIzPsB1TtvZM4SEw",
+    "titulo": "CARITA DE HADA",
+    "fecha": "2023-10-12",
+    "borde": "rgb(207, 194, 135)",
+    "bordeTexto": "#141210",
+    "fondo": "rgb(64, 91, 0)",
+    "temas": [
+      {
+        "id": "4OW5n0shGuKwxwxSY0ZS6l",
+        "titulo": "CARITA DE HADA",
+        "artista": "Mandarina Extrema",
+        "ms": 150303,
+        "cancion": "carita-de-hada"
+      }
+    ]
+  },
+  {
+    "id": "0JzY7znBSj3D0qYVubI27f",
+    "titulo": "EL RAP",
+    "fecha": "2023-11-27",
+    "borde": "rgb(3, 118, 103)",
+    "bordeTexto": "#fbf7ef",
+    "fondo": "rgb(0, 94, 72)",
+    "temas": [
+      {
+        "id": "33FVC1GaFR2NEwqUqvWyxe",
+        "titulo": "EL RAP",
+        "artista": "Mandarina Extrema, Amantea",
+        "ms": 152341,
+        "cancion": "el-rap"
+      }
+    ]
+  },
+  {
+    "id": "2iUG6RGlJVHeLdaC4KzVYU",
+    "titulo": "ella bailaba",
+    "fecha": "2023-12-29",
+    "borde": "rgb(38, 38, 10)",
+    "bordeTexto": "#fbf7ef",
+    "fondo": "rgb(120, 71, 0)",
+    "temas": [
+      {
+        "id": "5GHOt8TZZeNbE1sdfVGPxp",
+        "titulo": "ella bailaba",
+        "artista": "Mandarina Extrema",
+        "ms": 180000,
+        "cancion": "ella-bailaba"
+      }
+    ]
+  },
+  {
+    "id": "65Oy2PHwUzD1SxcI7D9ode",
+    "titulo": "un departamento con paredes verdes",
+    "fecha": "2024-01-27",
+    "borde": "rgb(38, 32, 14)",
+    "bordeTexto": "#fbf7ef",
+    "fondo": "rgb(30, 95, 11)",
+    "temas": [
+      {
+        "id": "0x3A14vWNXZooqj6JUosCW",
+        "titulo": "la forma del fondo",
+        "artista": "Mandarina Extrema",
+        "ms": 170000,
+        "cancion": "la-forma-del-fondo"
+      },
+      {
+        "id": "6Pwr1OmUODw96bzHcMvDP5",
+        "titulo": "camilita",
+        "artista": "Mandarina Extrema",
+        "ms": 124000,
+        "cancion": "camilita"
+      },
+      {
+        "id": "1MumpxJNaWfzWP7HCuKK5c",
+        "titulo": "recoleta",
+        "artista": "Mandarina Extrema",
+        "ms": 216000,
+        "cancion": "recoleta"
+      },
+      {
+        "id": "0Fs2ZoQI33FNBLb0amhrB8",
+        "titulo": "canción para desayunar",
+        "artista": "Mandarina Extrema",
+        "ms": 161999,
+        "cancion": "cancion-para-desayunar",
+        "video": "https://youtu.be/wAl7HHFWCIg"
+      },
+      {
+        "id": "5wgqfAtTgZ2IkCwfDW0RyA",
+        "titulo": "algún domingo",
+        "artista": "Mandarina Extrema",
+        "ms": 148000,
+        "cancion": "algun-domingo"
+      },
+      {
+        "id": "2tRzVTAlT1XN3XhGFzsS0c",
+        "titulo": "ella bailaba",
+        "artista": "Mandarina Extrema",
+        "ms": 180000,
+        "cancion": "ella-bailaba"
+      },
+      {
+        "id": "75eC59R2OduAYwdSTrqySt",
+        "titulo": "oda en mi menor",
+        "artista": "Mandarina Extrema",
+        "ms": 234000,
+        "cancion": "oda-en-mi-menor"
+      },
+      {
+        "id": "4DZjukxjfBhhJpQI7Yy6wi",
+        "titulo": "frases y fresas",
+        "artista": "Mandarina Extrema",
+        "ms": 164000,
+        "cancion": "frases-y-fresas"
+      }
+    ]
+  },
+  {
+    "id": "5zxkJoPKTywGGFTNOFM5Ej",
+    "titulo": "Temporada de frutillas",
+    "fecha": "2025-03-11",
+    "borde": "rgb(253, 176, 177)",
+    "bordeTexto": "#141210",
+    "fondo": "rgb(159, 0, 0)",
+    "temas": [
+      {
+        "id": "4Brn29grRifb6or1xmiXpi",
+        "titulo": "Temporada de frutillas",
+        "artista": "Mandarina Extrema",
+        "ms": 178223,
+        "cancion": "temporada-de-frutillas",
+        "video": "https://youtu.be/qKAhInOxl1M"
+      }
+    ]
+  },
+  {
+    "id": "4GnqgWWsP38C4ikimMbOCS",
+    "titulo": "Himno de nosotros",
+    "fecha": "2025-10-30",
+    "borde": "rgb(31, 50, 118)",
+    "bordeTexto": "#fbf7ef",
+    "fondo": "rgb(40, 48, 128)",
+    "temas": [
+      {
+        "id": "53UNp5BLZR8Ao5XVy0P62x",
+        "titulo": "Himno de nosotros",
+        "artista": "Mandarina Extrema",
+        "ms": 117009,
+        "cancion": "himno-de-nosotros"
+      }
+    ]
+  },
+  {
+    "id": "5mfhS2APUy3L8467S5GVPu",
+    "titulo": "Cine",
+    "fecha": "2026-03-19",
+    "borde": "rgb(140, 157, 158)",
+    "bordeTexto": "#141210",
+    "fondo": "rgb(0, 94, 67)",
+    "temas": [
+      {
+        "id": "2iRsHo8vxIDb3xT43FBJxw",
+        "titulo": "Cine",
+        "artista": "Mandarina Extrema",
+        "ms": 182746,
+        "cancion": "cine"
+      }
+    ]
+  }
+]

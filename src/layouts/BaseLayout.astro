@@ -3,20 +3,23 @@ import { Font } from "astro:assets";
 import "../styles/global.css";
 ---
 
-<Font cssVariable="--font-neucha" preload />
-
-<html lang="en">
+<!doctype html>
+<html lang="es">
   <head>
     <meta charset="utf-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" />
-    <meta name="viewport" content="width=device-width" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#1c120c" />
+    <meta name="description" content="La habitación de Mandarina Extrema: todos los discos para escuchar y las letras para leer." />
     <meta name="generator" content={Astro.generator} />
     <title>Mandarina Extrema</title>
+    <link rel="preload" as="image" href="/habitacion/habitacion.webp" />
+    <Font cssVariable="--font-birome" preload />
+    <Font cssVariable="--font-tiza" preload />
+    <Font cssVariable="--font-archivo" />
+    <Font cssVariable="--font-cinzel" />
   </head>
   <body>
-    <div class="mt-12">
-      <slot />
-    </div>
+    <slot />
   </body>
 </html>

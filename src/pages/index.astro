@@ -1,14 +1,8 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import FooterRedes from "../components/footer-redes.astro";
-import MandarinaTemblandoEInstagram from "../components/mandarina-temblando-e-instagram.astro";
-import BotonesConContenido from "../components/botones-con-contenido.astro";
+import Habitacion from "../components/habitacion/Habitacion";
 ---
 
 <BaseLayout>
-  <div class="mx-auto max-w-sm px-4">
-    <MandarinaTemblandoEInstagram />
-    <BotonesConContenido />
-    <FooterRedes />
-  </div>
+  <Habitacion client:load />
 </BaseLayout>

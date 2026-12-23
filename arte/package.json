@@ -1,0 +1,16 @@
+{
+  "name": "arte-habitacion",
+  "private": true,
+  "type": "module",
+  "description": "Escena 3D de la habitación. Genera las imágenes de public/habitacion.",
+  "scripts": {
+    "boceto": "node render.mjs --boceto",
+    "render": "node render.mjs",
+    "alternativas": "node render.mjs --alternativas"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "puppeteer-core": "^26.3.0",
+    "three": "^0.188.0"
+  }
+}

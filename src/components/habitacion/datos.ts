@@ -1,0 +1,64 @@
+import discosJson from "../../data/discos.json";
+
+export interface Tema {
+  /** Id de la pista en Spotify. */
+  id: string;
+  titulo: string;
+  artista: string;
+  ms: number;
+  /** Identifica la canción aunque tenga varias versiones; es el nombre del .txt de su letra. */
+  cancion: string;
+  video?: string;
+}
+
+export interface Disco {
+  /** Id del álbum en Spotify; también es el nombre de la tapa en /public/tapas. */
+  id: string;
+  titulo: string;
+  fecha: string;
+  /** Color promedio del borde izquierdo de la tapa: el que "dobla" hacia el lomo. */
+  borde: string;
+  bordeTexto: string;
+  fondo: string;
+  temas: Tema[];
+}
+
+export interface Letra {
+  cancion: string;
+  titulo: string;
+  fecha: string;
+  /** Una lista de versos por estrofa. */
+  estrofas: string[][];
+  tema: Tema;
+}
+
+export const DISCOS = discosJson as Disco[];
+
+const archivos = import.meta.glob<string>("../../data/letras/*.txt", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+/** Las letras de las canciones publicadas, de la más nueva a la más vieja. El título es la primera línea del archivo. */
+export const LETRAS: Letra[] = Object.entries(archivos)
+  .flatMap(([ruta, texto]) => {
+    const cancion = ruta.split("/").pop()!.replace(".txt", "");
+    const disco = DISCOS.find((d) => d.temas.some((t) => t.cancion === cancion));
+    if (!disco) return [];
+    const [titulo, ...resto] = texto.trim().split("\n");
+    const estrofas = resto
+      .join("\n")
+      .trim()
+      .split(/\n\s*\n/)
+      .map((e) => e.split("\n").map((v) => v.trim()));
+    const tema = disco.temas.find((t) => t.cancion === cancion)!;
+    return [{ cancion, titulo, fecha: disco.fecha, estrofas, tema }];
+  })
+  .sort((a, b) => b.fecha.localeCompare(a.fecha));
+
+export const tieneLetra = (cancion: string) => LETRAS.some((l) => l.cancion === cancion);
+export const tapa = (d: Disco) => `/tapas/${d.id}.jpg`;
+export const anio = (fecha: string) => fecha.slice(0, 4);
+export const duracion = (ms: number) =>
+  `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}`;
