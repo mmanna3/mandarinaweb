@@ -69,7 +69,7 @@ window.listo = (async () => {
   if (alternativas) document.fonts.add(await new FontFace('Tiza', 'url(/tiza.ttf)').load());
   const renglones = alternativas ? [['Mr Jones 20/11', '(Ramos Mejía)', true], ['Sesión en vivo', 'ver en YouTube'], ['26/12 Show', 'en Salas Abraxas']] : [];
   const noche = q.has('noche');
-  const todo = crearEscena({ renglones, noche, moviles: !q.has('fijo'), logo: await cargar('/public/mandarina.png'), fotitos: Object.fromEntries(await Promise.all(FOTOS.map(async ({ id }) => [id, await cargar(`/public/fotos/${id}.webp`)]))), tapas: { departamento: await textura('/public/tapas/65Oy2PHwUzD1SxcI7D9ode.jpg') } });
+  const todo = crearEscena({ renglones, noche, moviles: !q.has('fijo'), logo: await cargar('/public/habitacion/mandarina.webp'), fotitos: Object.fromEntries(await Promise.all(FOTOS.map(async ({ id }) => [id, await cargar(`/public/fotos/${id}.webp`)]))), tapas: { departamento: await textura('/public/tapas/65Oy2PHwUzD1SxcI7D9ode.jpg') } });
   const { e, globo, etiqueta, pizarra, pantalla, gui } = todo;
   const mover = iluminar(e, noche, todo, q.has('claro')); mover(); e.updateMatrixWorld(true);
   const crudo = rt(THREE.HalfFloatType); crudo.samples = 4;

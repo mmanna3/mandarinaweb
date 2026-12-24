@@ -1,5 +1,7 @@
+import { punto } from "../pantalla";
 import * as THREE from "three";
-import { CEPAS, cogollo, crearFrasco, materialFlor } from "./frasco";
+import { CEPAS } from "../../../data/cepas";
+import { cogollo, crearFrasco, materialFlor } from "./frasco";
 import { crearTinta } from "./tinta";
 import * as sonido from "./sonidos";
 
@@ -16,7 +18,7 @@ const PITADAS = [15.1, 17, 18.9], FIN = 21;
 
 /** El frasco en primer plano y, si se fuma, todo lo que sigue. Los gestos dependen solo del tiempo. */
 export async function crearFumada({ lienzo, cepa, onPaso, onFin }: { lienzo: HTMLCanvasElement; cepa: string; onPaso: (p: string) => void; onFin: () => void }) {
-  const c = CEPAS[cepa], logo = new Image(); logo.src = "/mandarina.png";
+  const c = CEPAS[cepa], logo = new Image(); logo.src = "/habitacion/mandarina.webp";
   await logo.decode();
   const r = new THREE.WebGLRenderer({ canvas: lienzo, alpha: true, premultipliedAlpha: true, antialias: false });
   r.setClearColor(0, 0);
@@ -235,8 +237,8 @@ export async function crearFumada({ lienzo, cepa, onPaso, onFin }: { lienzo: HTM
     r.setPixelRatio(dpr); r.setSize(w, h, false); tinta.medir(); cam.aspect = w / h; cam.updateProjectionMatrix();
   };
   let agarrado = false, xAntes = 0;
-  const abajo = (e: PointerEvent) => { if (t >= 0) return; agarrado = true; xAntes = e.clientX; lienzo.setPointerCapture(e.pointerId); };
-  const mover = (e: PointerEvent) => { if (!agarrado) return; const d = (e.clientX - xAntes) * 0.009; xAntes = e.clientX; giro += d; vGiro = d * 40; };
+  const abajo = (e: PointerEvent) => { if (t >= 0) return; agarrado = true; xAntes = punto(e)[0]; lienzo.setPointerCapture(e.pointerId); };
+  const mover = (e: PointerEvent) => { if (!agarrado) return; const x = punto(e)[0], d = (x - xAntes) * 0.009; xAntes = x; giro += d; vGiro = d * 40; };
   const arriba = () => { agarrado = false; };
   lienzo.addEventListener("pointerdown", abajo); lienzo.addEventListener("pointermove", mover); lienzo.addEventListener("pointerup", arriba); lienzo.addEventListener("pointercancel", arriba);
   const ro = new ResizeObserver(medir); ro.observe(lienzo);

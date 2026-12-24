@@ -197,6 +197,9 @@ type Chica = ReturnType<typeof crearChica>;
 /** La mateada: cuánto dura cada parte. Al final de cada ronda hacen algo distinto (EXTRAS). */
 const RONDA = [["cebar", 3.4], ["pasar", 1.5], ["tomaB", 5.2], ["devolver", 1.5], ["cebar", 3], ["tomaA", 4.8], ["extra", 7.5]] as const;
 const EXTRAS = ["microfono", "manos", "hombro", "mandarina"] as const;
+/** Cómo contesta Pochi cuando se cansó, y a los cuántos segundos llega. */
+export type Ataque = "rasguñón" | "mordisco";
+const LLEGA: Record<Ataque, number> = { "rasguñón": 0.83, mordisco: 0.32 }, HARTA = 0.42;
 type Parte = (typeof RONDA)[number][0] | (typeof EXTRAS)[number] | "llegar" | "irse";
 const CAMINO_A: [number, number][] = [[-2.72, 3.6], [-1.93, 2.62], [-1.55, 2.05], [-1.58, 1.62], [-1.97, 1.42]], CAMINO_B: [number, number][] = [[-2.28, 3.72], [-1.5, 2.66], [-1.13, 2.0], [-1.17, 1.6], [-1.55, 1.42]];
 const ANDAR = 3.5, GIRAR = 0.75, SENTARSE = 1, TOTAL = ANDAR + GIRAR + SENTARSE, CICLO = 0.84;
@@ -220,15 +223,17 @@ export function crearChicas(u: Uniformes, nuevoId: () => number, vapor: (p: THRE
   const mandarina = cosa(juntar([pintar(new THREE.SphereGeometry(0.037, 22, 16).scale(1, 0.88, 1), "#e07818"), pintar(new THREE.SphereGeometry(1, 10, 6).scale(0.016, 0.003, 0.008).translate(0.012, 0.034, 0), "#5c7a2c")]));
   const chorro = cosa(pintar(new THREE.CylinderGeometry(0.0035, 0.0028, 1, 8).translate(0, -0.5, 0), "#e3f0ee"));
 
-  const curvas = [CAMINO_A, CAMINO_B].map((c) => new THREE.CatmullRomCurve3(c.map(([x, z]) => V(x, 0, z)), false, "centripetal")), largos = curvas.map((c) => c.getLength());
+  const curvas = [CAMINO_A, CAMINO_B].map((c) => new THREE.CatmullRomCurve3(c.map(([x, z]) => V(x, 0, z)), false, "centripetal"));
   // `q` es el avance, en segundos: 0 afuera, TOTAL sentadas. Irse es lo mismo, para atrás.
   let quieren = false, q = 0, t = 0, i = 0, desde = 0, ronda = 0, giros = [Math.PI, Math.PI], pasos = [0, 1.2], vapores = 0, mimando = false;
+  // La primera caricia a Pochi termina en ronroneo y la segunda, mal. Después, como caiga.
+  let caricias = 0, caricia: { ronda: number; ataque: Ataque | null; lugar: THREE.Vector3; aviso: boolean } | null = null, ataque: Ataque | null = null;
   const inclina = { termo: 0, mate: 0 }, posTermo = V(), posMate = V(), AF = V(), giro = new THREE.Quaternion(), eje = V();
   const local = (c: Chica, p: THREE.Vector3) => c.grupo.worldToLocal(p.clone());
   const mano = (c: Chica, s: 0 | 1, d = 0.045) => V(0, -d, 0).applyMatrix4(c.manos[s].matrixWorld);
   /** Hacia dónde mira la cabeza, contando lo que ya giró el torso. */
   const mirar = (c: Chica, p: THREE.Vector3, rolido = 0) => { const d = local(c, p).sub(V(0, c.grupo.worldToLocal(c.bocaMundo.clone()).y + 0.05, -0.42)); c.meta.cuello = [limitar(-Math.atan2(d.y, Math.hypot(d.x, d.z)), -0.45, 0.5), limitar(Math.atan2(d.x, d.z) - c.hay.torso[1], -0.62, 0.62), rolido]; };
-  const FALDA = [V(-0.095, 0.655, -0.1), V(0.095, 0.655, -0.1)], CAMARA = V(-0.35, 1.7, 6);
+  const FALDA = [V(-0.095, 0.655, -0.1), V(0.095, 0.655, -0.1)];
 
   /** Qué hace cada una en este momento. Devuelve quién tiene el mate y el termo. */
   const actuar = (parte: Parte, f: number, pochi: THREE.Vector3 | null) => {
@@ -259,7 +264,15 @@ export function crearChicas(u: Uniformes, nuevoId: () => number, vapor: (p: THRE
     } else if (parte === "tomaB") { elMate = "b"; tomar(b, 0); if (f < 0.6) contar(a, 1); }
     else if (parte === "tomaA") {
       tomar(a, 1);
-      if (pochi) { mimando = f > 0.2; mb.manos[1].copy(local(b, pochi.clone().add(V(-0.02 + 0.07 * Math.sin(t * 3.2), 0.225, 0.03)))); mb.cae[1] = 0.25; mirar(b, pochi, 0.1); mb.torso = [0.1, 0.16, -0.07]; } else contar(b, 1);
+      if (pochi && f < 0.35 && caricia?.ronda !== ronda) { caricias++; caricia = { ronda, lugar: pochi.clone(), aviso: false, ataque: caricias === 2 || (caricias > 2 && Math.random() < 0.5) ? (Math.random() < 0.5 ? "rasguñón" : "mordisco") : null }; }
+      const c = caricia?.ronda === ronda ? caricia : null, mal = c?.ataque && (c.aviso || (pochi && f > HARTA)) ? c.ataque : null;
+      if (c && mal && !c.aviso) { c.aviso = true; ataque = mal; }
+      const desdeAviso = (f - HARTA) * 4.8, zafa = mal && desdeAviso > LLEGA[mal], pata = mal ? c!.lugar : pochi;
+      if (zafa) { // saca la mano de un tirón y la sacude; después se ríen
+        const s = desdeAviso - LLEGA[mal], duele = Math.max(0, 1 - s / 1.1);
+        mb.manos[1].set(0.1 + 0.03 * Math.sin(t * 30) * duele, 0.98, -0.1 + 0.02 * Math.cos(t * 26) * duele); mb.cae[1] = -0.5;
+        mb.torso = [-0.1 * duele, -0.05, 0.12 * duele]; mirar(b, s < 1.2 ? pata! : cabA, 0.08); mb.boca = duele > 0 ? 0.9 : 0.4 + 0.3 * Math.sin(t * 15); mb.sonrie = duele > 0 ? 0 : 1;
+      } else if (pata) { mimando = f > 0.2 && !mal; mb.manos[1].copy(local(b, pata.clone().add(V(-0.02 + 0.07 * Math.sin(t * 3.2), 0.225, 0.03)))); mb.cae[1] = 0.25; mirar(b, pata, 0.1); mb.torso = [0.1, 0.16, -0.07]; } else contar(b, 1);
     } else if (parte === "microfono") { // canta con el termo, como en la foto de la cocina
       elMate = "apoyo"; tm = 0.55;
       ma.manos[0].copy(local(a, cabA.clone().add(V(-0.115, -0.165, 0.1)))); ma.boca = 0.35 + 0.65 * Math.abs(Math.sin(ritmo)); ma.ojos = Math.sin(t * 0.9) > 0 ? 0.1 : 1; ma.cuello = [-0.12, Math.sin(ritmo / 2) * 0.2 - 0.25, vaiven * 0.14]; ma.torso[2] = vaiven * 0.09;
@@ -287,7 +300,7 @@ export function crearChicas(u: Uniformes, nuevoId: () => number, vapor: (p: THRE
     const entran = quieren && !susto;
     mimando = false;
     if (!entran && q <= 0) { grupo.visible = false; return false; }
-    if (!grupo.visible) { grupo.visible = true; i = 0; ronda = 0; desde = 0; giros = [Math.PI * 0.8, Math.PI * 0.8]; inclina.termo = 0; }
+    if (!grupo.visible) { grupo.visible = true; i = 0; ronda = 0; desde = 0; caricias = 0; caricia = ataque = null; giros = [Math.PI * 0.8, Math.PI * 0.8]; inclina.termo = 0; }
     const antes = q;
     if (quieto) q = entran ? TOTAL : 0; else q = limitar(q + (entran ? dt : -dt * (susto ? 1.7 : 1)), 0, TOTAL);
     if (quieto && q === 0) { grupo.visible = false; return true; }
@@ -356,8 +369,10 @@ export function crearChicas(u: Uniformes, nuevoId: () => number, vapor: (p: THRE
     venir: (si: boolean) => { quieren = si; },
     /** Una le está haciendo mimos a Pochi. */
     mimando: () => mimando,
+    /** Pochi se acaba de hartar de una caricia: dice cómo contesta, una sola vez. */
+    ataque: () => { const x = ataque; ataque = null; return x; },
     /** Para las pruebas automáticas. */
-    mirar: () => ({ estan: grupo.visible, quieren, q: +q.toFixed(2), sentadas: q === TOTAL, parte: RONDA[i][0] === "extra" ? EXTRAS[ronda % EXTRAS.length] : RONDA[i][0] }),
+    mirar: () => ({ caricias, contesta: caricia?.ataque ?? null, estan: grupo.visible, quieren, q: +q.toFixed(2), sentadas: q === TOTAL, parte: RONDA[i][0] === "extra" ? EXTRAS[ronda % EXTRAS.length] : RONDA[i][0] }),
     saltarA: (n: number, r: number, s = 0) => { q = TOTAL; i = n; ronda = r; desde = s; },
   };
 }

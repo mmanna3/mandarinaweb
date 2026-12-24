@@ -16,10 +16,12 @@ Este archivo sirve tanto para una persona como para una IA que vaya a tocar el p
 npm install
 npm run dev       # http://localhost:4321
 npm run build     # deja la web en dist/
-npx tsc --noEmit  # revisa los tipos (el build no lo hace); si falta "astro:content", antes npx astro sync
+npm run tipos     # revisa los tipos (el build no lo hace)
+npm test          # tests rápidos: contenido y lógica (medio segundo)
+npm run test:navegador  # compila, abre la web en Chrome y la juega (unos 2 minutos)
 ```
 
-Se publica sola en GitHub Pages con cada push a `main` (`.github/workflows/deploy.yml`). Ninguna otra rama se publica.
+Se publica sola en GitHub Pages con cada push a `main` (`.github/workflows/deploy.yml`), si pasan los tests. Las otras ramas no se publican, pero los tests corren en cada push (`pruebas.yml`).
 
 Astro 5, React 19, Tailwind 4, three.js y Rapier (física).
 
@@ -27,10 +29,15 @@ Astro 5, React 19, Tailwind 4, three.js y Rapier (física).
 
 | Quiero… | Dónde |
 | --- | --- |
-| Cambiar el pizarrón (shows, links) | `src/data/pizarron.ts` |
+| Cambiar el pizarrón (shows, links) | `src/data/pizarron.ts`. Con `fecha`, el show se tacha solo al día siguiente |
 | Sumar un disco o un tema | `src/data/discos.json` y la tapa en `public/tapas/<id del álbum en Spotify>.jpg` |
 | Sumar una letra | `src/data/letras/<cancion>.txt` |
 | Cambiar los libros | `src/data/libros.json` y `public/libros/` |
+| Sumar o cambiar un escrito (bollo de papel y libro de las mandarinas) | Un `.txt` por texto en `src/data/escritos/`. Si tiene título, va en la primera línea con `# ` adelante. Salen en el orden de los archivos: en el bollo, uno distinto cada vez |
+| Cambiar las primeras hojas del libro | `src/data/libro.ts` |
+| Cambiar con qué canción se entra | `PRIMERA`, en `src/components/habitacion/radio.ts`. Después suenan las demás mezcladas; al volver, arranca la última que se escuchó (`localStorage`, clave `mandarina:musica:v1`) |
+| Cambiar lo que dicen los frascos | `src/data/cepas.ts` |
+| Cambiar la imagen que sale al compartir el link | `npm run foto`, en `arte/` (deja `public/compartir.jpg`) |
 | Sumar un gajo | `src/data/logros.ts` ([cómo](#gajos)) |
 
 **Letras.** El nombre del archivo es el campo `cancion` del tema en `discos.json`. La primera línea es el título; las estrofas se separan con una línea vacía. Dos versiones de una misma canción llevan el mismo `cancion`. Si el tema no está en `discos.json`, la letra no aparece.
@@ -90,6 +97,13 @@ cuarto.ordenar()   // lo mismo que "Empezar de nuevo": también borra los gajos
 cuarto.viajar()    // el viaje de 10 segundos
 ```
 
+## Tests
+
+- **`pruebas/unidad/`** (Vitest): que discos, letras, libros y fotos estén completos y tengan sus imágenes, y las cuentas de gajos, acordes, cielo y Spotify. Avisan, por ejemplo, si una letra no corresponde a ningún tema o falta una tapa.
+- **`pruebas/navegador/`** (Playwright): usan la web compilada como un visitante. Spotify es de mentira (`ayuda.ts`), y una prueba falla si la página tira cualquier error. En la compu usan el Chrome instalado; en GitHub no hay placa de video y todo va a unos 3 cuadros por segundo, por eso los tiempos de espera largos.
+
+La web compilada con `PRUEBAS=1` deja a mano `cuarto`, `gajos` y lo demás de la sección anterior. La que se publica, no.
+
 ## Gajos
 
 Son los logros. Cada uno da un gajo, y con todos se arma la mandarina.
@@ -100,7 +114,7 @@ Son los logros. Cada uno da un gajo, y con todos se arma la mandarina.
 | Fumar 2 porros | al segundo terminado; se suman entre visitas |
 | Estar despierto un día completo | con la página abierta 40 minutos seguidos; cuenta igual en otra pestaña, pero si se recarga empieza de nuevo |
 | Volcar el mate | al soltarlo después de volcarlo; si lo tira Pochi no cuenta |
-| Apagar el fuego con el mate | cuando no queda ninguna llama, si la yerba la volcó la persona |
+| Apagar el fuego | cuando no queda ninguna llama, si la apagó la persona: volcando el mate o regando la planta tres veces |
 | Quemar las cortinas | con el 60% de la tela quemada (`CORTINAS`) |
 | Escuchar Canción para desayunar | al terminarla sin adelantarla ([falta decidir cómo](#pendiente-de-decidir)) |
 | Tocar El Sensei | acercándose a la guitarra y tocando sus cuatro acordes seguidos: La menor, Fa, Do, Sol. Salen solos, uno por rasguido, y si se frena 4 segundos vuelve al primero |
@@ -120,7 +134,7 @@ Son los logros. Cada uno da un gajo, y con todos se arma la mandarina.
 
 No hay que cambiarle el `id` a uno publicado: quien ya lo ganó lo perdería.
 
-Archivos: `useGajos.ts` (qué se ganó), `Gajo.tsx` (la pantalla y sus textos), `ListaGajos.tsx` (la lista), `vivo/gajo.ts` (la escena 3D; los tiempos están en `T`).
+Archivos: `gajos.ts` (las cuentas), `useGajos.ts` (guardarlas), `Gajo.tsx` (la pantalla y sus textos), `ListaGajos.tsx` (la lista), `vivo/gajo.ts` (la escena 3D; los tiempos están en `T`).
 
 ## Cómo está hecho
 
@@ -137,6 +151,7 @@ src/
     Habitacion.tsx             la pantalla: qué está abierto, carteles, botones
     habitacion.css
     Discoteca, Letras, Foto, Frasco, Gajo, Guillotina, ListaGajos, Pizarron (.tsx)
+    pantalla.ts              dónde está el dedo y cada cosa, también con la página girada en el celular
     vivo/
       cuarto.ts                el motor: mouse, física, estado, dibujo de cada cuadro
       medidas.js               medidas y lugares; las usa también arte/
@@ -144,14 +159,27 @@ src/
       tinta.ts                 la línea de tinta de las escenas sueltas (frasco, gajo, guillotina)
       cielo.ts, ventana.ts     el ciclo del día, el vidrio y las cortinas
       pochi.ts, chicas.ts      la gata y las chicas de "Canción para desayunar"
+      regadera.ts              regar la planta y el agua que queda
       fumar.ts, viaje.ts       armar el porro y lo que viene después
       munecos.ts, guillotina.ts  los muñecos del estante y su primer plano
       gajo.ts                  la animación de gajo conseguido
       sonidos.ts, guitarra.ts, sitar.ts   todo el sonido, sin archivos de audio
+      rasguido.ts              qué acorde sigue y cuándo sale El Sensei
+pruebas/                       los tests
 arte/                          genera las imágenes; no se publica
 ```
 
 React no sabe de 3D ni el motor sabe de React: `crearCuarto()` recibe avisos (`onEstado`, `onFrasco`, `onLogro`…) y devuelve acciones (`acercar`, `ordenar`, `luz`…).
+
+Reglas del cuarto que conviene no romper:
+
+- **La planta** se riega tocándola, y solo Pochi le arranca hojas. A la segunda regada se ve agua sobre la tierra; a la tercera rebalsa y apaga el fuego. Cada casi dos minutos sin regar chupa una regada.
+- **Lo que hace falta para seguir jugando** (`CLAVES`, en `cuarto.ts`: mate, porro, bollo, lámpara, mouse y el libro de escritos) no se puede perder: pasa por encima del sillón y, si termina donde ningún clic llega, vuelve a su lugar. Si se suma un objeto así, va en esa lista.
+- **Pochi con las chicas**: la primera caricia le gusta, la segunda termina en mordisco o rasguñón, y después es al azar. No cuenta para el gajo.
+
+Al compilar, el motor de física sale en un `.wasm` aparte (`fisicaAparte`, en `astro.config.mjs`): son 0,4 MB menos de descarga. Si una versión nueva de Rapier cambia de forma, la compilación avisa.
+
+Lo que se necesita al abrir la página no tiene que importar nada de `vivo/` que use three.js: si no, se carga antes de tiempo.
 
 El desorden del cuarto se guarda en `localStorage`, clave `mandarina:habitacion:v1`.
 
@@ -163,7 +191,7 @@ Solo hace falta si cambia algo del fondo (muebles, luces, colores) o de `medidas
 npm run boceto                     # prueba rápida
 node render.mjs --capa noche       # una sola: dia, noche, claro, detalle-…, frascos o cielo
 npm run render                     # todas
-npm run foto                       # la imagen que se ve mientras carga (con npm run dev corriendo en la raíz)
+npm run foto                       # la imagen que se ve mientras carga y la de compartir (con npm run dev corriendo en la raíz)
 ```
 
 Si cambia un mueble hay que rehacer todas las capas: si queda una vieja, el cuarto salta al cambiar la luz.
@@ -182,6 +210,8 @@ await nav.close();
 
 ## Antes de cambiar algo
 
+**Celular.** Con el teléfono parado, la página entera se dibuja girada un cuarto de vuelta, para verla acostada como en el monitor ("Celular", al final de `habitacion.css`). Por eso: en el CSS va `calc(50 * var(--vh))` en lugar de `50vh` (y `--vw`), y para saber dónde está el dedo o un elemento se usa `pantalla.ts`, no `clientX` ni `getBoundingClientRect`.
+
 - **Estilo:** ilustración a tinta, cálida, lo-fi. Lo nuevo tiene que parecer dibujado con el resto; por eso todo pasa por `sombreado.ts` o `tinta.ts`.
 - **Código y textos en español**, con voseo en lo que se lee en pantalla.
 - **Sin carteles que expliquen:** la gracia es descubrir. Los únicos textos de acción son los que llevan al contenido de la banda: "Escuchar", "Letras" y "Ver en YouTube".
@@ -189,4 +219,4 @@ await nav.close();
 - **Movimiento reducido:** si la persona lo pidió en su sistema (`prefers-reduced-motion`), las animaciones se calman, pero todo tiene que seguir funcionando.
 - **Sonido:** se genera en el momento y recién puede sonar después del primer clic (lo exige el navegador).
 - **Pochi** tiene un teléfono en la chapita en las fotos reales: no copiarlo en ningún lado.
-- **Al terminar:** `npx tsc --noEmit`, `npm run build` y mirar el cuarto con la lámpara prendida, apagada de noche y apagada de día.
+- **Al terminar:** `npm run tipos`, `npm test`, `npm run test:navegador` y mirar el cuarto con la lámpara prendida, apagada de noche y apagada de día.

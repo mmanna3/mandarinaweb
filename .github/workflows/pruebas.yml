@@ -1,0 +1,55 @@
+name: Pruebas
+
+# En cada push de cualquier rama. En main las llama deploy.yml: si fallan, no se publica.
+on:
+  push:
+    branches-ignore: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rapidas:
+    name: Tipos y lógica
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run tipos
+      - run: npm test
+
+  navegador:
+    name: En el navegador (${{ matrix.parte }} de 4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:navegador -- --shard=${{ matrix.parte }}/4
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informe-${{ matrix.parte }}
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7

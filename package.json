@@ -6,7 +6,10 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "tipos": "astro sync && tsc --noEmit",
+    "test": "vitest run",
+    "test:navegador": "playwright test"
   },
   "dependencies": {
     "@astrojs/react": "^4.4.2",
@@ -21,6 +24,12 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
-    "@types/three": "^0.188.0"
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.188.0",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

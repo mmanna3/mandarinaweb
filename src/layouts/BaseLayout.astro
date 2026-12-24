@@ -1,6 +1,17 @@
 ---
 import { Font } from "astro:assets";
 import "../styles/global.css";
+
+const titulo = "Mandarina Extrema", descripcion = "El living de Mandarina Extrema: poné un disco, leé las letras, mirá los videos y tocá todo lo que quieras.";
+const url = new URL("/", Astro.site), imagen = new URL("/compartir.jpg", Astro.site);
+const banda = {
+  "@context": "https://schema.org",
+  "@type": "MusicGroup",
+  name: titulo,
+  url: url.href,
+  image: imagen.href,
+  sameAs: ["https://instagram.com/mandarina.extrema", "https://open.spotify.com/artist/7lo1iNrrVW77oauQUED0tF", "https://www.youtube.com/@mandarina.extrema"],
+};
 ---
 
 <!doctype html>
@@ -10,9 +21,20 @@ import "../styles/global.css";
     <link rel="icon" href="/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1c120c" />
-    <meta name="description" content="La habitación de Mandarina Extrema: todos los discos para escuchar y las letras para leer." />
+    <meta name="description" content={descripcion} />
     <meta name="generator" content={Astro.generator} />
-    <title>Mandarina Extrema</title>
+    <title>{titulo}</title>
+    <link rel="canonical" href={url} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_AR" />
+    <meta property="og:url" content={url} />
+    <meta property="og:title" content={titulo} />
+    <meta property="og:description" content={descripcion} />
+    <meta property="og:image" content={imagen} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(banda)} />
     <link rel="preload" as="image" href="/habitacion/habitacion.webp" />
     <Font cssVariable="--font-birome" preload />
     <Font cssVariable="--font-tiza" preload />

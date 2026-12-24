@@ -60,5 +60,3 @@ export const LETRAS: Letra[] = Object.entries(archivos)
 export const tieneLetra = (cancion: string) => LETRAS.some((l) => l.cancion === cancion);
 export const tapa = (d: Disco) => `/tapas/${d.id}.jpg`;
 export const anio = (fecha: string) => fecha.slice(0, 4);
-export const duracion = (ms: number) =>
-  `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}`;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CEPAS } from "./vivo/frasco";
+import { CEPAS } from "../../data/cepas";
 import type { Fumada } from "./vivo/fumar";
 import { apagarSitar, empezarSitar } from "./vivo/sitar";
 
@@ -34,7 +34,7 @@ export function Frasco({ cepa, onCerrar, onFumado }: Props) {
         if (!f) return;
         if (cancelado) return f.destruir();
         fumada.current = f;
-        if (import.meta.env.DEV) Object.assign(window, { fumada: f });
+        if (__PRUEBAS__) Object.assign(window, { fumada: f });
         setListo(true);
       })
       .catch((e) => { console.error("No se pudo abrir el frasco:", e); if (!cancelado) onCerrar(); });

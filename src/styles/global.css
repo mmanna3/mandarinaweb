@@ -43,3 +43,5 @@
 body {
   font-family: var(--font-archivo), 'Arial Narrow', sans-serif;
 }
+
+html { background: #1c120c; }

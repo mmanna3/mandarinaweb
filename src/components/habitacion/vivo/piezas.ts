@@ -39,7 +39,7 @@ export function geometriaMate() {
   return g.translate(0, -0.052, 0).scale(1.16, 1.16, 1.16);
 }
 export async function texturaMate() {
-  const img = new Image(); img.src = "/mandarina.png"; await img.decode();
+  const img = new Image(); img.src = "/habitacion/mandarina.webp"; await img.decode();
   const c = document.createElement("canvas"), g = c.getContext("2d")!; c.width = 768; c.height = 512;
   g.fillStyle = "#1d1714"; g.fillRect(0, 0, 768, 512);
   // Un borde clarito alrededor: el contorno negro del dibujo se perdería sobre el mate negro.

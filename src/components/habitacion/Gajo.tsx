@@ -30,7 +30,7 @@ export function Gajo({ logro, habia, total, onEncaja, onFin }: Props) {
         if (cancelado) return;
         const g = crearGajo({ lienzo: lienzo.current!, habia, total, quieto: matchMedia("(prefers-reduced-motion: reduce)").matches, onEncaja: () => avisos.current.onEncaja(), onCompleta: () => setCompleta(true), onFin: terminar });
         escena = g;
-        if (import.meta.env.DEV) Object.assign(window, { gajo: g });
+        if (__PRUEBAS__) Object.assign(window, { gajo: g });
       })
       // Sin 3D, igual se avisa qué se ganó.
       .catch((e) => { console.error("No se pudo dibujar el gajo:", e); if (!cancelado) { luego(1500, () => { avisos.current.onEncaja(); setCompleta(habia + 1 >= total); }); luego(2500, terminar); } });

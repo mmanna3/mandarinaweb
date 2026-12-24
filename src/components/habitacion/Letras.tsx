@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { LETRAS, anio, type Letra } from "./datos";
+import { caja } from "./pantalla";
+import { Tinta } from "./Tinta";
 import type { Spotify } from "./useSpotify";
 
 interface Props {
@@ -73,7 +75,7 @@ export function Letras({ spotify, inicial, onCerrar }: Props) {
       {indice !== null && (
         <Cuaderno
           letra={LETRAS[indice]}
-          origen={() => hojas.current[indice]?.getBoundingClientRect()}
+          origen={() => (hojas.current[indice] ? caja(hojas.current[indice]) : undefined)}
           spotify={spotify}
           onIr={(n) => setIndice((indice + n + LETRAS.length) % LETRAS.length)}
           onCerrar={() => setIndice(null)}
@@ -95,7 +97,7 @@ function paginas(estrofas: string[][]): string[][][] {
 
 interface CuadernoProps {
   letra: Letra;
-  origen: () => DOMRect | undefined;
+  origen: () => ReturnType<typeof caja> | undefined;
   spotify: Spotify;
   onIr: (n: number) => void;
   onCerrar: () => void;
@@ -111,11 +113,11 @@ function Cuaderno({ letra, origen, spotify, onIr, onCerrar }: CuadernoProps) {
   /** La posición de la hoja en el piso, para que el cuaderno salga de ahí y vuelva ahí. */
   const desdeLaHoja = useCallback((): Keyframe => {
     const o = origen();
-    const c = ref.current!.getBoundingClientRect();
+    const c = caja(ref.current!);
     if (!o) return { opacity: 0, transform: "translateY(40px)" };
-    const dx = o.x + o.width / 2 - (c.x + c.width / 2);
-    const dy = o.y + o.height / 2 - (c.y + c.height / 2);
-    return { opacity: 0.2, transform: `translate(${dx}px, ${dy}px) rotate(-5deg) scale(${o.height / c.height})` };
+    const dx = o.x + o.ancho / 2 - (c.x + c.ancho / 2);
+    const dy = o.y + o.alto / 2 - (c.y + c.alto / 2);
+    return { opacity: 0.2, transform: `translate(${dx}px, ${dy}px) rotate(-5deg) scale(${o.alto / c.alto})` };
   }, [origen]);
 
   useLayoutEffect(() => {
@@ -177,8 +179,8 @@ function Cuaderno({ letra, origen, spotify, onIr, onCerrar }: CuadernoProps) {
               {estrofas.map((versos, e) => (
                 <p key={e}>
                   {versos.map((v, i) => (
-                    <span key={i} style={{ "--n": n, "--tuerce": `${(((n * 37) % 7) - 3) * 0.13}deg`, "--corre": `${(n++ * 53) % 8}px` } as CSSProperties}>
-                      {v}
+                    <span key={i} style={{ "--n": n, "--corre": `${(n++ * 53) % 3}px` } as CSSProperties}>
+                      <Tinta texto={v} n={e * 9 + i} />
                     </span>
                   ))}
                 </p>

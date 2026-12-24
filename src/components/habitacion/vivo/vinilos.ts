@@ -3,7 +3,7 @@ import discos from "../../../data/discos.json";
 import { MUEBLE } from "./medidas.js";
 import { juntar, pintar } from "./piezas";
 
-export interface Vinilo { id: string; /** Solo los de la banda tienen nombre. */ titulo?: string; grosor: number; alto: number; ancho: number; lomo: string; p: THREE.Vector3; giro: number; /** La tapa de verdad, si es un disco de la banda. */ tapa?: string; /** Si no, cuál de las dibujadas. */ dibujo: number }
+export interface Vinilo { id: string; /** Solo los de la banda tienen nombre. */ titulo?: string; grosor: number; alto: number; ancho: number; lomo: string; p: THREE.Vector3; giro: number; /** La tapa de verdad, si es un disco de la banda. */ tapa?: string; album?: string; /** Si no, cuál de las dibujadas. */ dibujo: number }
 
 const LOMOS = ["#a8431f", "#c98a2e", "#6d2119", "#59612f", "#d9bd84", "#33211a", "#7f4a26", "#ddc99a", "#8b9160", "#c4651f", "#3e4a3a", "#5d2b1d"];
 const COLS = 4, FILAS = 3;
@@ -23,7 +23,7 @@ export const VINILOS: Vinilo[] = (() => {
     }
   }
   const cada = Math.floor(v.length / discos.length);
-  discos.forEach((d, i) => Object.assign(v[i * cada + 3], { titulo: d.titulo, tapa: `/tapas/${d.id}.jpg`, lomo: d.borde }));
+  discos.forEach((d, i) => Object.assign(v[i * cada + 3], { titulo: d.titulo, tapa: `/tapas/${d.id}.jpg`, album: d.id, lomo: d.borde }));
   return v;
 })();
 

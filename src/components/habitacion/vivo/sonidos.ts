@@ -134,11 +134,14 @@ export const madera = () => { tono("triangle", 210, 90, 0.14, 0.4); roce("bandpa
 export const arrancar = () => { roce("bandpass", 1300, 2600, 0.1, 0.22, 1.4); mas(60, () => tono("triangle", 420, 160, 0.06, 0.18)); };
 export const cuac = (agudo = 1) => { tono("sawtooth", 330 * agudo, 210 * agudo, 0.17, 0.5, 1150 * agudo); };
 export const guillotina = () => { roce("bandpass", 3000, 6200, 0.16, 0.3, 3); mas(150, () => { tono("triangle", 150, 48, 0.3, 0.6); roce("highpass", 2600, 1500, 0.12, 0.25); }); };
+/** La lluviecita de la regadera, y el agua que cae al piso. */
+export const regar = () => { roce("bandpass", 2300, 1700, 1.45, 0.12, 0.7, 0.03); mas(250, () => roce("lowpass", 700, 420, 1.1, 0.08, 0.8, 0.05)); };
+export const gotitas = () => { const hz = 700 + Math.random() * 900; tono("sine", hz, hz * 1.7, 0.06, 0.06); };
 /** Pochi, sin paciencia. */
-export const bufido = () => { roce("highpass", 2300, 4200, 0.6, 0.3, 0.8); roce("bandpass", 1300, 900, 0.5, 0.15, 1.2); };
-export const zarpazo = () => { for (let i = 0; i < 4; i++) mas(i * 28, () => roce("highpass", 3600 - i * 300, 1500, 0.15, 0.3, 1.2)); };
+export const bufido = () => { roce("lowpass", 950, 420, 0.55, 0.13, 0.5); tono("triangle", 150, 92, 0.5, 0.12, 170); };
+/** Dos manotazos en el aire, más tela que uña. */
+export const zarpazo = () => { for (const i of [0, 1]) mas(i * 95, () => roce("lowpass", 1100 - i * 250, 320, 0.17, 0.15 - i * 0.04, 0.5)); };
 export const maullido = () => { tono("sawtooth", 520, 760, 0.16, 0.22, 1300); mas(130, () => tono("sawtooth", 780, 390, 0.42, 0.26, 1150)); };
-export const explosion = () => { roce("lowpass", 900, 70, 1.1, 0.9, 0.7); tono("sine", 130, 32, 0.6, 0.7); };
 /** Allá abajo, en la calle, a alguien le cayó una mandarina en el auto. */
 export const alarma = () => { for (let i = 0; i < 6; i++) mas(900 + i * 330, () => tono("square", i % 2 ? 620 : 880, i % 2 ? 610 : 870, 0.26, 0.05, 900)); };
 /** Garúa contra la ventana: un susurro fino y agudo, casi sin graves. */
@@ -168,3 +171,24 @@ export const gajoSale = () => { chasquido(0.28); [523, 659, 784].forEach((n, i) 
 export const gajoVuela = () => roce("bandpass", 500, 1700, 0.38, 0.14, 1.4);
 export const gajoEncaja = (i: number) => { chasquido(0.34); tono("triangle", 170, 80, 0.13, 0.4); mas(70, () => campanita(784 * 2 ** (Math.min(i, 12) / 12), 0.18)); };
 export const mandarinaCompleta = () => { chasquido(0.4); [523, 659, 784, 1047, 1319].forEach((n, i) => mas(i * 105, () => campanita(n, 0.17, 0.9))); mas(620, () => [523, 784, 1047].forEach((n) => campanita(n, 0.12, 1.7))); };
+
+/** Papel que se desarruga (o se vuelve a arrugar): muchos crujidos cortitos, cada vez más espaciados. */
+export function arrugado(dura = 0.8) {
+  const c = audio();
+  if (!c) return;
+  for (let i = 0; i < 26; i++) {
+    const { s, v } = soplo(c, "bandpass", 1800 + Math.random() * 5200, 1.1), t = c.currentTime + dura * (i / 26) ** 1.4 + Math.random() * 0.03, largo = 0.015 + Math.random() * 0.05;
+    v.gain.setValueAtTime(0, t);
+    v.gain.linearRampToValueAtTime((0.03 + Math.random() * 0.07) * (1 - i / 34), t + 0.004);
+    v.gain.exponentialRampToValueAtTime(0.0004, t + largo);
+    s.start(t, Math.random() * 1.5);
+    s.stop(t + largo + 0.02);
+  }
+}
+
+/** El mordisco de Pochi. */
+export const mordisco = () => { chasquido(0.12); tono("triangle", 430, 170, 0.07, 0.14); };
+
+/** El vinilo que sale del sobre, y la púa que se apoya: un golpecito y la fritura del surco. */
+export const sacarVinilo = () => roce("bandpass", 800, 1500, 0.42, 0.08, 0.7, 0.03);
+export const apoyarPua = () => { tono("sine", 120, 60, 0.09, 0.3); roce("bandpass", 2400, 2000, 0.6, 0.018, 0.5); for (let i = 0; i < 7; i++) mas(60 + Math.random() * 700, () => chispazo(0.12)); };

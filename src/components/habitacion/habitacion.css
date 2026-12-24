@@ -1,20 +1,11 @@
-/* La madera, la placa, los lomos y el disco en la mano siguen la estética del proyecto "discoteca". */
 .habitacion {
+  /* Un centésimo del ancho y del alto de la página. Se usan en lugar de vw y vh porque en el celular parado van cambiados. */
+  --vw: 1vw;
+  --vh: 1vh;
   --papel: #f3ead8;
   --tinta: #2a1e16;
   --laton-1: #e6c57e;
-  --laton-2: #b08a43;
-  --spotify: #1ed760;
-  --madera-luz: #b27747;
-  --madera-clara: #9a643a;
-  --madera-media: #93603a;
-  --madera: #7b4a28;
-  --madera-baja: #5a3319;
-  --madera-oscura: #4f2c16;
-  --marco: clamp(12px, 2vw, 22px);
   --salida: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --veta-h: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.003 0.11' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0.10 0 0 0 0 0.05 0 0 0 0 0.02 0.95 0 0 0 -0.32'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-  --veta-v: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='700'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.11 0.003' numOctaves='3' seed='9'/%3E%3CfeColorMatrix values='0 0 0 0 0.10 0 0 0 0 0.05 0 0 0 0 0.02 0.95 0 0 0 -0.32'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
 
   position: fixed;
   inset: 0;
@@ -43,7 +34,7 @@
   position: absolute;
   bottom: 0;
   left: 50%;
-  width: max(100vw, 177.78vh);
+  width: max(calc(100 * var(--vw)), calc(177.78 * var(--vh)));
   aspect-ratio: 16 / 9;
   translate: -50% 0;
   transform-origin: 59% 60%;
@@ -210,7 +201,7 @@
   justify-content: space-evenly;
   padding: 0 0.5cqw;
   color: #f3ead2;
-  font: 400 1.98cqw/0.92 var(--font-tiza), cursive;
+  font: 400 1.27cqw/1.43 var(--font-tiza), cursive;
   /* Grano: la tiza no cubre parejo. */
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='t'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 2.6 0 0 0 -0.35'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23t)'/%3E%3C/svg%3E");
 }
@@ -266,7 +257,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .objeto:hover .cartelito, .objeto:focus-visible .cartelito { opacity: 1; transform: translate(-50%, -60%) rotate(-2deg); }
 
 .redes { position: absolute; top: 18px; right: 156px; display: flex; gap: 6px; transition: opacity 0.4s; }
-.habitacion:not(.en-cuarto) .redes { opacity: 0; }
+.habitacion:not(.en-cuarto) .redes { opacity: 0; pointer-events: none; }
 .redes a { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: #3a1f10; opacity: 0.9; transition: opacity 0.2s, background 0.2s; }
 .redes a:hover, .redes a:focus-visible { opacity: 1; background: rgba(255, 226, 160, 0.35); }
 .redes svg { width: 23px; height: 23px; }
@@ -274,13 +265,13 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 /* Libros y orden. */
 /* ───────────── Una foto de la pared, ampliada ───────────── */
 .foto { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(24, 12, 5, 0.62); animation: aparecer 0.3s; }
-.foto figure { position: relative; width: min(860px, 80vw, 118vh); padding: 22px 22px 0; background: #f0e4c6; color: #3a1f10; rotate: -1.6deg; box-shadow: 0 30px 70px rgba(10, 4, 0, 0.7); animation: revelar-foto 0.55s var(--salida); }
+.foto figure { position: relative; width: min(860px, calc(80 * var(--vw)), calc(118 * var(--vh))); padding: 22px 22px 0; background: #f0e4c6; color: #3a1f10; rotate: -1.6deg; box-shadow: 0 30px 70px rgba(10, 4, 0, 0.7); animation: revelar-foto 0.55s var(--salida); }
 .foto img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; filter: sepia(0.14) saturate(0.95) contrast(0.98); }
 .foto figcaption { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 14px 4px 20px; font: 400 32px/1 var(--font-birome), cursive; }
 .foto figcaption a { font-size: 25px; color: #a8431f; text-decoration: underline; text-underline-offset: 4px; }
 .foto__paso { position: absolute; top: 50%; width: 52px; height: 52px; border-radius: 50%; background: #efdfb6; color: #3a1f10; font: 400 34px/1 var(--font-birome), cursive; }
-.foto__paso--antes { left: 3vw; }
-.foto__paso--despues { right: 3vw; }
+.foto__paso--antes { left: calc(3 * var(--vw)); }
+.foto__paso--despues { right: calc(3 * var(--vw)); }
 @keyframes revelar-foto { from { transform: scale(0.12) translate(-6%, -60%) rotate(9deg); opacity: 0.3; } }
 
 .libro-cartel, .papelito {
@@ -305,7 +296,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
   left: 59%;
   top: 47%;
   translate: 0 -50%;
-  width: min(330px, 36vw);
+  width: min(330px, calc(36 * var(--vw)));
   padding: 22px 24px 20px;
   background: #efdfb6;
   color: #3a1f10;
@@ -316,7 +307,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 }
 .libro-mano h2 { font-size: 36px; line-height: 0.95; margin-bottom: 6px; -webkit-text-stroke: 0.6px; }
 .libro-mano__ayuda { margin: 14px 0; opacity: 0.8; }
-.guillotina__ficha { left: 70%; top: 34%; width: auto; max-width: 30vw; }
+.guillotina__ficha { left: 70%; top: 34%; width: auto; max-width: calc(30 * var(--vw)); }
 .guillotina__ficha p { margin-bottom: 12px; font-size: 28px; white-space: nowrap; }
 .libro-mano button { padding: 5px 12px 7px; background: #a8431f; color: #fbeecb; border: 0; transition: background 0.2s; }
 .libro-mano button:hover, .libro-mano button:focus-visible { background: #86300f; }
@@ -348,7 +339,8 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .gajos:not(:disabled):is(:hover, :focus-visible) { rotate: 0deg; scale: 1.06; }
 .gajos b { display: inline-block; font-weight: 400; -webkit-text-stroke: 0.7px; }
 .con-gajo .gajos b { animation: gajo-suma 0.7s var(--salida); }
-.habitacion:not(.en-cuarto, .con-gajo) .gajos { opacity: 0; }
+/* Invisibles no alcanza: seguirían tapando la X de lo que esté abierto. */
+.habitacion:not(.en-cuarto, .con-gajo) .gajos { opacity: 0; pointer-events: none; }
 @keyframes gajo-suma { 0% { scale: 1; } 25% { scale: 1.9; rotate: -9deg; color: #c2480a; } 60% { scale: 0.92; rotate: 3deg; } 100% { scale: 1; } }
 
 .con-gajo .cuarto { filter: brightness(0.38) blur(6px); }
@@ -373,7 +365,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .gajo--lista canvas { left: -17%; }
 .en-gajos .cuarto { filter: brightness(0.45) blur(6px); }
 .en-guillotina .cuarto { filter: brightness(0.4) blur(5px); }
-.lista-gajos { position: absolute; left: 60%; top: 50%; translate: 0 -50%; width: min(430px, 36vw); max-height: 84vh; overflow: auto; padding: 24px 30px 26px; background: #efdfb6; color: #3a1f10; rotate: 1deg; cursor: default; font: 400 29px/1.1 var(--font-birome), cursive; box-shadow: 0 16px 34px rgba(20, 8, 0, 0.55); animation: gajo-logro 0.5s 0.15s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+.lista-gajos { position: absolute; left: 60%; top: 50%; translate: 0 -50%; width: min(430px, calc(36 * var(--vw))); max-height: calc(84 * var(--vh)); overflow: auto; padding: 24px 30px 26px; background: #efdfb6; color: #3a1f10; rotate: 1deg; cursor: default; font: 400 29px/1.1 var(--font-birome), cursive; box-shadow: 0 16px 34px rgba(20, 8, 0, 0.55); animation: gajo-logro 0.5s 0.15s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
 .lista-gajos h2 { margin-bottom: 14px; font: inherit; font-size: 42px; -webkit-text-stroke: 0.7px; }
 .lista-gajos li { position: relative; padding: 6px 0 6px 30px; }
 .lista-gajos li::before { content: ""; position: absolute; left: 2px; top: 11px; width: 17px; height: 11px; border-radius: 2px 2px 12px 12px; background: #e8872a; border: 1.5px solid #3a1f10; rotate: -14deg; }
@@ -388,7 +380,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
   left: 16px;
   bottom: 16px;
   z-index: 90;
-  width: min(360px, calc(100vw - 32px));
+  width: min(360px, calc(100 * var(--vw) - 32px));
   min-height: 80px;
   border-radius: 13px;
   background: #2a190f;
@@ -396,6 +388,8 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
   animation: subir 0.6s var(--salida);
 }
 .reproductor[hidden] { display: none; }
+/* El bollo y el libro se apoyan encima: no tapa ningún verso. */
+.en-bollo .reproductor, .en-escritos .reproductor { z-index: 10; }
 /* Sin esto el iframe pinta esquinas blancas sobre el fondo oscuro. */
 .reproductor iframe { display: block; color-scheme: light; border-radius: 12px; }
 .reproductor p { padding: 16px 40px 16px 16px; font-size: 15px; }
@@ -414,17 +408,8 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 
 /* ───────────── Discoteca ───────────── */
 
-.discoteca, .letras, .mano { position: fixed; inset: 0; z-index: 20; }
-.discoteca { display: grid; overflow-y: auto; padding: 24px 20px; }
-.discoteca__pared, .letras__fondo {
-  position: fixed;
-  inset: 0;
-  background: radial-gradient(ellipse 75% 60% at 50% 8%, rgba(120, 72, 32, 0.5), rgba(24, 14, 8, 0.86) 78%);
-  backdrop-filter: blur(9px);
-  animation: aparecer 0.7s 0.15s both;
-}
-.discoteca__centro { position: relative; place-self: center; width: min(860px, 100%); animation: mueble 0.85s 0.3s both var(--salida); }
-@keyframes mueble { from { opacity: 0; transform: translateY(70px) scale(0.9); } }
+.discoteca, .letras { position: fixed; inset: 0; z-index: 20; }
+.letras__fondo { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 60%, rgba(72, 38, 18, 0.45), rgba(24, 12, 6, 0.8)); backdrop-filter: blur(7px); animation: aparecer 0.7s 0.15s both; }
 
 .cerrar {
   position: fixed;
@@ -439,176 +424,72 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 }
 .cerrar:hover { background: rgba(243, 234, 216, 0.24); }
 
-.barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 0 4px 20px; }
-
-.placa {
-  display: inline-flex;
-  align-items: center;
-  gap: 14px;
-  padding: 7px 14px;
-  border-radius: 4px;
-  background:
-    linear-gradient(100deg, rgba(255, 255, 255, 0.35), transparent 30%, transparent 70%, rgba(255, 255, 255, 0.2)),
-    linear-gradient(180deg, var(--laton-1), var(--laton-2));
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4), 0 8px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 245, 210, 0.7), inset 0 -1px 0 rgba(90, 60, 10, 0.5);
+/* Las tapas flotando: salen del tocadiscos y cada una va a su lugar. */
+.tapas { position: absolute; inset: 0; transition: opacity 0.35s, visibility 0.35s; }
+.tapas--lejos { opacity: 0; visibility: hidden; }
+.suelta {
+  --w: min(calc(14.5 * var(--vw)), calc(23 * var(--vh)));
+  z-index: calc(20 - var(--i));
+  position: absolute;
+  left: calc(var(--x) * 1%);
+  top: calc(var(--y) * 1%);
+  width: var(--w);
+  height: var(--w);
+  margin: calc(var(--w) * -0.5) 0 0 calc(var(--w) * -0.5);
+  transform: rotate(var(--giro));
+  transition: transform 0.35s var(--salida);
+  animation: salir-tapa 0.85s calc(0.2s + var(--i) * 40ms) both cubic-bezier(0.2, 0.75, 0.25, 1);
 }
-.placa h2 { font: 600 22px/1.25 var(--font-cinzel), Georgia, serif; letter-spacing: 0.22em; text-align: center; color: #4b3511; text-shadow: 0 1px 0 rgba(255, 240, 200, 0.65); }
-.placa h2 span { display: block; font-size: 11.5px; letter-spacing: 0.1em; }
-.placa__tornillo {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: linear-gradient(45deg, transparent 44%, rgba(70, 45, 10, 0.75) 44% 56%, transparent 56%), radial-gradient(circle at 35% 35%, #fbe7b0, #9c7735);
-  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
-}
+.suelta--larga { --w: min(calc(17.5 * var(--vw)), calc(27 * var(--vh))); }
+.suelta:hover, .suelta:focus-visible { transform: translateY(-9px) rotate(calc(var(--giro) * 0.3)) scale(1.07); z-index: 21; }
+.suelta__flota { display: block; height: 100%; animation: flotar calc(4.6s + var(--i) * 0.31s) calc(var(--i) * -1.7s) infinite alternate ease-in-out; }
+.suelta img, .sobre img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 2px; filter: sepia(0.1) saturate(0.96); box-shadow: 0 0 0 1.5px #2a1408, 0 14px 22px rgba(10, 4, 0, 0.55); }
+.suelta__titulo { position: absolute; left: 50%; bottom: -12px; width: max-content; max-width: 135%; translate: -50% 0; padding: 2px 11px 4px; background: #efdfb6; color: #3a1f10; font: 400 23px/0.95 var(--font-birome), cursive; box-shadow: 0 4px 10px rgba(20, 8, 0, 0.45); rotate: -1.5deg; opacity: 0; transition: opacity 0.2s; }
+.suelta:is(:hover, :focus-visible) .suelta__titulo { opacity: 1; }
+@media (hover: none) { .suelta__titulo { opacity: 1; } }
+@keyframes flotar { from { transform: translateY(-6px) rotate(-0.8deg); } to { transform: translateY(6px) rotate(0.8deg); } }
+@keyframes salir-tapa { from { opacity: 0; transform: translate(calc((50 - var(--x)) * 0.8 * var(--vw)), calc((52 - var(--y)) * 0.8 * var(--vh))) rotate(calc(var(--giro) * -9)) scale(0.2); } 40% { opacity: 1; } }
 
-.solapas { display: flex; padding: 3px; border-radius: 999px; background: rgba(0, 0, 0, 0.32); box-shadow: inset 0 0 0 1px rgba(243, 234, 216, 0.18); }
-.solapa { padding: 7px 17px; border-radius: 999px; font-size: 15px; font-weight: 600; color: rgba(243, 234, 216, 0.75); transition: background 0.2s, color 0.2s; }
-.solapa:hover { color: var(--papel); }
-.solapa[aria-pressed="true"] { background: var(--papel); color: var(--tinta); }
-
-.mueble {
-  position: relative;
-  margin: 0 8px;
-  padding: 0 var(--marco);
-  border-radius: 6px 6px 3px 3px;
-  background: var(--veta-v), linear-gradient(90deg, var(--madera-oscura), var(--madera) 7%, var(--madera-clara) 50%, var(--madera) 93%, var(--madera-oscura));
-  box-shadow: 0 50px 80px -30px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 210, 160, 0.08);
-}
-.mueble__corona, .mueble__zocalo { position: relative; z-index: 2; margin: 0 calc(-1 * var(--marco) - 8px); }
-.mueble__corona {
-  height: 28px;
-  border-radius: 5px 5px 3px 3px;
-  background: var(--veta-h), linear-gradient(180deg, var(--madera-luz), var(--madera-media) 22%, var(--madera) 55%, var(--madera-baja));
-  box-shadow: 0 8px 12px -2px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 222, 180, 0.45), inset 0 -2px 0 rgba(0, 0, 0, 0.25);
-}
-.mueble__zocalo { height: 26px; border-radius: 2px; background: var(--veta-h), linear-gradient(180deg, var(--madera-media), var(--madera-baja) 70%, #3d2210); box-shadow: inset 0 1px 0 rgba(255, 222, 180, 0.3); }
-.mueble__tabla { height: 18px; background: var(--veta-h), linear-gradient(180deg, var(--madera-luz), var(--madera-media) 3px, var(--madera) 55%, var(--madera-baja)); box-shadow: 0 10px 14px -6px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 225, 185, 0.5); }
-.mueble__fondo {
-  --alto: clamp(230px, 50vh, 400px);
-  height: calc(var(--alto) + 34px);
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.6), transparent 34px), radial-gradient(ellipse 80% 60% at 50% 0, rgba(255, 200, 140, 0.1), transparent 70%), linear-gradient(180deg, #160c06, #1d1009);
-  box-shadow: inset 10px 0 18px -6px rgba(0, 0, 0, 0.75), inset -10px 0 18px -6px rgba(0, 0, 0, 0.75);
-}
-
-.estante { display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 100%; padding: 0 14px; }
-.ranura {
-  flex: 0 1 50px;
-  min-width: 0;
-  height: var(--alto);
-  transition: transform 0.28s var(--salida), filter 0.28s;
-  animation: ranura 0.6s calc(0.5s + var(--i) * 35ms) both var(--salida);
-}
-.ranura:hover, .ranura:focus-visible { transform: translateY(-14px); filter: brightness(1.12); }
-.ranura--puesto { transform: translateY(-8px); }
-.ranura--puesto .lomo { box-shadow: 0 0 0 2px var(--laton-1), 0 0 18px 4px rgba(230, 197, 126, 0.5); }
-.ranura--afuera { visibility: hidden; }
-@keyframes ranura { from { opacity: 0; transform: translateY(-46px); } }
-
-/* Lomo: la franja izquierda de la tapa, estirada, como si el arte doblara. */
-.lomo {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  container-type: size;
-  border-radius: 1.5px;
-  color: var(--lomo-fg);
-  background: var(--lomo-bg) var(--lomo-arte) left center / 4000% 100% no-repeat;
-  box-shadow: 2px 0 3px rgba(0, 0, 0, 0.5), -1px 0 0 rgba(0, 0, 0, 0.35);
-}
-.lomo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.05) 16%, transparent 42%, transparent 74%, rgba(0, 0, 0, 0.34)); }
-.lomo__texto { display: flex; align-items: center; gap: 0.8em; height: 100%; width: 100%; justify-content: center; flex-direction: row; padding: 4cqh 0; writing-mode: vertical-rl; font-size: min(46cqw, 5.6cqh, 142cqh / var(--largo)); line-height: 1; white-space: nowrap; text-shadow: 0 0 2px var(--lomo-bg), 0 0 3px var(--lomo-bg), 0 0 5px var(--lomo-bg), 0 0 8px var(--lomo-bg), 0 0 12px var(--lomo-bg); }
-.lomo__titulo { flex: 1; min-height: 0; font-weight: 700; letter-spacing: 0.02em; }
-.lomo__anio { flex: none; font-size: 0.74em; opacity: 0.75; }
-
-.lista { height: 100%; overflow-y: auto; padding: 26px 12px 10px; display: grid; grid-template: repeat(7, minmax(44px, 1fr)) / repeat(3, minmax(0, 1fr)); grid-auto-flow: column; align-items: center; gap: 0 8px; scrollbar-width: thin; scrollbar-color: var(--madera) transparent; animation: aparecer 0.4s; }
-.lista button { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; width: 100%; padding: 4px 8px 4px 4px; border-radius: 6px; text-align: left; transition: background 0.15s; }
-.lista button:hover { background: rgba(243, 234, 216, 0.09); }
-.lista .es-actual { background: rgba(230, 197, 126, 0.17); }
-.lista__tapa { position: relative; width: 40px; height: 40px; }
-.lista__tapa img { width: 100%; height: 100%; object-fit: cover; border-radius: 2px; }
-.lista__tapa svg { position: absolute; inset: 0; padding: 9px; background: rgba(15, 7, 2, 0.6); opacity: 0; transition: opacity 0.15s; }
-.lista button:hover svg, .lista .es-actual svg { opacity: 1; }
-.lista__titulo { min-width: 0; font-size: 16px; font-weight: 600; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lista__titulo small { display: block; font-size: 13px; font-weight: 400; opacity: 0.6; overflow: hidden; text-overflow: ellipsis; }
-.lista__dur { font-size: 14px; opacity: 0.6; font-variant-numeric: tabular-nums; }
-
-/* ───────────── El disco en la mano ───────────── */
-
-.mano { --l: min(400px, 46vh, 60vw); --g: 9px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; }
-.mano > * { position: relative; }
-.mano > .cerrar { position: fixed; }
-.mano__fondo { position: fixed !important; inset: 0; background: radial-gradient(ellipse at 50% 40%, rgba(52, 30, 16, 0.86), rgba(12, 7, 4, 0.95)); backdrop-filter: blur(6px); animation: aparecer 0.35s; }
-
-.mano__escena { display: grid; place-items: center; width: calc(var(--l) * 1.7); height: calc(var(--l) * 1.12); perspective: 1700px; touch-action: pan-y; user-select: none; cursor: grab; }
-.mano__escena:active { cursor: grabbing; }
-
-.sobre { position: relative; width: var(--l); height: var(--l); transform-style: preserve-3d; transform: translateX(var(--arrastre)) translateX(var(--tx, 0)) translateY(var(--ty, 0)) rotateX(var(--rx, -4deg)) rotateY(var(--ry)); transition: transform 0.95s cubic-bezier(0.2, 0.75, 0.2, 1), opacity 0.45s; }
-.sobre--entra { --ry: 88deg; --rx: 0deg; --ty: 50px; opacity: 0; transition: none; }
-.sobre--tapa { --ry: 17deg; --tx: calc(var(--l) * -0.17); }
-.sobre--dorso { --ry: 180deg; --rx: 0deg; }
-.sobre--arrastra { transition: none; }
-
-.sobre__cara { position: absolute; left: 50%; top: 50%; width: var(--l); height: var(--l); overflow: hidden; border-radius: 2px; backface-visibility: hidden; }
-.sobre__tapa { transform: translate(-50%, -50%) translateZ(calc(var(--g) / 2)); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3); }
-.sobre__tapa img { width: 100%; height: 100%; object-fit: cover; }
-.sobre__tapa::after { content: ""; position: absolute; inset: 0; background: linear-gradient(118deg, rgba(255, 235, 200, 0.22), transparent 38%, transparent 74%, rgba(255, 235, 200, 0.08)); box-shadow: inset 0 0 0 1px rgba(255, 240, 215, 0.2), inset 0 0 22px rgba(40, 18, 5, 0.3); }
-.sobre__canto { width: var(--g); transform: translate(-50%, -50%) rotateY(-90deg) translateZ(calc(var(--l) / 2)); }
-.sobre__dorso {
-  display: flex;
-  flex-direction: column;
-  padding: 6.5% 7.5%;
-  container-type: inline-size;
-  color: #f7ecd6;
-  background: linear-gradient(rgba(38, 18, 6, 0.28), rgba(38, 18, 6, 0.4)), var(--sobre-bg);
-  transform: translate(-50%, -50%) rotateY(180deg) translateZ(calc(var(--g) / 2));
-  box-shadow: inset 0 0 0 1px rgba(255, 240, 215, 0.2), inset 0 0 30px rgba(30, 12, 2, 0.35);
-}
-.sobre__encabezado b { display: block; font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; }
-.sobre__encabezado span { font-size: 18px; line-height: 1.2; opacity: 0.92; }
-.sobre__dorso ol { flex: 1; min-height: 0; margin: 4% -8px 3%; overflow-y: auto; scrollbar-width: thin; }
-.sobre__dorso li button { display: grid; grid-template-columns: 1.3em 1fr auto; gap: 8px; width: 100%; padding: 1px 8px; border-radius: 4px; font-size: min(16px, 4.3cqw); line-height: 1.4; text-align: left; }
-.sobre__dorso li button:hover, .sobre__dorso .es-actual { background: rgba(255, 240, 210, 0.18); }
-.sobre__dorso li span:not(:nth-child(2)) { opacity: 0.7; font-variant-numeric: tabular-nums; }
-.sobre__pie { padding-top: 3%; border-top: 1px solid rgba(255, 240, 215, 0.35); font-size: 13.5px; opacity: 0.85; }
-
-/* El vinilo se asoma del sobre y gira cuando suena. */
-.vinilo { position: absolute; inset: 2.5%; border-radius: 50%; transition: transform 0.9s 0.35s var(--salida); }
-.sobre--tapa .vinilo { transform: translateX(39%); }
-.sobre--tapa .vinilo--gira { transform: translateX(47%); }
-.vinilo__disco { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, transparent 0 34%, rgba(0, 0, 0, 0.6) 34.5% 36%, transparent 36.5%), repeating-radial-gradient(circle, #17110e 0 2px, #241b16 2.6px 3.6px); box-shadow: 0 0 0 1px #000; animation: girar 1.8s linear infinite paused; }
-.vinilo--gira .vinilo__disco { animation-play-state: running; }
+/* El disco elegido. Todo se mide en tapas (--l): el sobre a la izquierda y el tocadiscos a la derecha. */
+.plato { --l: min(calc(46 * var(--vh)), calc(33 * var(--vw))); --abajo: 24px; position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 20px 20px var(--abajo); }
+.con-musica .plato { --abajo: 108px; }
+.plato__mesa { position: relative; width: calc(var(--l) * 2.6); height: calc(var(--l) * 1.1); }
+.plato__base, .plato__brazo { position: absolute; left: calc(50% - var(--l) * 0.05); top: 0; width: calc(var(--l) * 1.35); height: calc(var(--l) * 1.1); }
+.plato__base { filter: drop-shadow(0 20px 26px rgba(8, 3, 0, 0.6)); }
+.plato__brazo { overflow: visible; pointer-events: none; animation: aparecer 0.4s both; }
+.plato:not(.plato--gira, .plato--listo) .plato__brazo { opacity: 0; }
+.plato__pua { transform-origin: 117px 22px; transform: rotate(4deg); transition: transform 0.38s ease-in-out; filter: drop-shadow(1.5px 2px 1px rgba(10, 4, 0, 0.45)); }
+.plato--gira .plato__pua { transform: rotate(31deg); }
+.vinilo { position: absolute; left: calc(50% + var(--l) * 0.02); top: calc(var(--l) * 0.075); width: calc(var(--l) * 0.9); height: calc(var(--l) * 0.9); border-radius: 50%; }
+.vinilo:disabled { cursor: default; }
+.vinilo__disco { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, transparent 0 34%, rgba(0, 0, 0, 0.6) 34.5% 36%, transparent 36.5%), repeating-radial-gradient(circle, #17110e 0 2px, #2a1f18 2.6px 3.6px); box-shadow: 0 0 0 1.5px #0d0704, 0 6px 14px rgba(8, 3, 0, 0.5); animation: girar 1.8s linear infinite paused; }
+.plato--gira .vinilo__disco { animation-play-state: running; }
 .vinilo__disco img { width: 34%; height: 34%; border-radius: 50%; object-fit: cover; }
 .vinilo__disco::after { content: ""; position: absolute; width: 2.6%; height: 2.6%; border-radius: 50%; background: #e9d6a8; }
 .vinilo__brillo { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, transparent 0 8%, rgba(255, 225, 175, 0.2) 13%, transparent 19% 57%, rgba(255, 225, 175, 0.15) 63%, transparent 69%); }
+.vinilo__play { position: absolute; inset: 0; margin: auto; width: 24%; height: 24%; padding: 4%; border-radius: 50%; background: #efdfb6; fill: #3a1f10; box-shadow: 0 4px 10px rgba(20, 8, 0, 0.5); animation: aparecer 0.25s; }
+.sobre { position: absolute; left: calc(50% - var(--l) * 1.22); top: calc(var(--l) * 0.05); width: var(--l); height: var(--l); }
+.plato__ficha { text-align: center; font: 400 27px/1.1 var(--font-birome), cursive; animation: subir 0.5s 0.45s both var(--salida); }
+.plato__ficha h2 { font: inherit; font-size: 38px; }
+.plato__ficha small { font-size: 0.7em; opacity: 0.65; }
+.plato__ficha p { display: flex; justify-content: center; gap: 24px; min-height: 30px; }
+.plato__ficha p > * { color: #f0c778; text-decoration: underline; text-underline-offset: 4px; }
+.plato__temas { display: grid; grid-template: repeat(4, auto) / auto auto; grid-auto-flow: column; justify-content: center; gap: 0 34px; margin: 4px 0; text-align: left; }
+.plato__temas button { padding: 1px 8px 3px; white-space: nowrap; opacity: 0.8; }
+.plato__temas button:is(:hover, :focus-visible, .es-actual) { opacity: 1; color: #ffd98c; }
 
-.mano__info { max-width: 560px; text-align: center; animation: subir 0.6s 0.15s both var(--salida); }
-.mano__artista { font-size: 14px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.65; }
-.mano__titulo { margin-top: 2px; font-size: 25px; font-weight: 600; line-height: 1.2; }
-.mano__meta { margin-top: 4px; font-size: 14px; opacity: 0.6; }
-.mano__controles { display: flex; align-items: center; gap: 14px; }
-
+/* La flecha redonda para pasar hojas. */
 .redondo { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(243, 234, 216, 0.24); background: rgba(243, 234, 216, 0.07); font-size: 28px; line-height: 1; padding-bottom: 4px; transition: background 0.2s; }
 .redondo:hover { background: rgba(243, 234, 216, 0.18); }
-.play { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 158px; padding: 12px 24px 12px 18px; border-radius: 999px; background: var(--spotify); color: #0b0b0b; font-size: 17px; font-weight: 700; box-shadow: 0 8px 24px rgba(30, 215, 96, 0.2); transition: transform 0.15s, filter 0.15s; }
-.play:hover { transform: scale(1.04); filter: brightness(1.06); }
-.play svg { width: 20px; height: 20px; }
-.mano__extra { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font-size: 14.5px; }
-.mano__extra > * { opacity: 0.66; transition: opacity 0.2s; }
-.mano__extra > span { opacity: 0.45; font-variant-numeric: tabular-nums; }
-.mano__extra > :is(a, button):hover { opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
 
 /* ───────────── Letras ───────────── */
 
-.letras__fondo { background: radial-gradient(ellipse at 50% 60%, rgba(72, 38, 18, 0.45), rgba(24, 12, 6, 0.8)); backdrop-filter: blur(7px); }
 .hojas { position: absolute; inset: 0; transition: opacity 0.4s, filter 0.4s, transform 0.6s var(--salida); }
 .hojas--lejos { opacity: 0.28; filter: blur(4px); transform: scale(0.95); }
 
 /* Cada hoja vuela desde el piso hasta su lugar. */
 .hoja {
-  --w: clamp(130px, min(15vw, 24vh), 220px);
+  --w: clamp(130px, min(calc(15 * var(--vw)), calc(24 * var(--vh))), 220px);
   position: absolute;
   left: calc(var(--x) * 1%);
   top: calc(var(--y) * 1%);
@@ -621,83 +502,166 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 }
 .hoja:hover, .hoja:focus-visible { transform: translateY(-9px) rotate(calc(var(--giro) * 0.3)) scale(1.06); z-index: 2; }
 @keyframes volar {
-  from { opacity: 0; transform: translate(calc((50 - var(--x)) * 0.7vw), calc((96 - var(--y)) * 1vh)) rotate(calc(var(--giro) * -7)) scale(0.32); }
+  from { opacity: 0; transform: translate(calc((50 - var(--x)) * 0.7 * var(--vw)), calc((96 - var(--y)) * var(--vh))) rotate(calc(var(--giro) * -7)) scale(0.32); }
   40% { opacity: 1; }
 }
-.hoja__papel, .cuaderno__hojas { background-color: #efe1bd; color: #2c1c12; font-family: var(--font-birome), cursive; -webkit-text-stroke: 0.35px; }
+/* Lo escrito: hojas viejas con renglones, arrancadas de un cuaderno con espiral, y el contorno oscuro de todo lo dibujado en el cuarto.
+   Todo mide renglones enteros (--r), así cada verso apoya en su raya. --cabeza: cuántos quedan sin rayar arriba. */
+.hoja__papel, .pagina, .bollo__papel, .tomo__cara {
+  --cabeza: 2;
+  background: url("/habitacion/papel.webp") 50% 50% / 100% 100%, #e9e6dc;
+  background-blend-mode: luminosity;
+  color: #2a1b14;
+  font-family: var(--font-birome), cursive;
+  -webkit-text-stroke: 0.3px; /* la birome es finita: así se lee bien también en chico */
+}
+.hoja__papel::before, .pagina::before, .bollo__papel::before, .tomo__cara::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--r) * var(--cabeza)) 0 0;
+  pointer-events: none;
+  background: linear-gradient(rgba(70, 80, 100, 0.34) 1.2px, transparent 1.2px) 0 calc(var(--r) * 0.785) / 100% var(--r);
+}
+/* Los agujeros del espiral. */
+.hoja__papel, .pagina, .bollo__papel { --agujero: 6px; mask: radial-gradient(circle var(--agujero) at calc(var(--agujero) * 2.5) 50%, transparent 96%, #000) 0 0 / 100% calc(var(--agujero) * 4.17); }
+.tinta { position: relative; top: var(--salta); opacity: var(--fuerza); }
+.renglon { display: block; white-space: pre; }
+.hoja { filter: drop-shadow(0 0 0.8px #2a1408) drop-shadow(0 12px 14px rgba(15, 6, 0, 0.5)); }
 .hoja__papel {
-  --r: calc(var(--w) * 0.107);
+  --r: calc(var(--w) * 0.098);
+  position: relative;
   display: block;
   height: 100%;
   overflow: hidden;
-  padding: calc(var(--r) * 0.7) 8% 0 17%;
+  --cabeza: 1.4;
+  --agujero: calc(var(--w) * 0.012);
+  padding: calc(var(--r) * 1.4) 5% 0 12%;
   text-align: left;
-  font-size: calc(var(--w) * 0.108);
+  font-size: calc(var(--r) * 1.05);
   line-height: var(--r);
-  background-image: linear-gradient(90deg, transparent 12%, rgba(178, 60, 30, 0.38) 12% 12.7%, transparent 12.7%), repeating-linear-gradient(transparent 0 calc(var(--r) - 1px), rgba(92, 112, 100, 0.3) calc(var(--r) - 1px) var(--r));
-  background-position: 0 0, 0 calc(var(--r) * 0.55);
-  box-shadow: 0 14px 26px rgba(15, 6, 0, 0.5), inset 0 0 26px rgba(150, 95, 35, 0.28);
-  clip-path: polygon(0 0, 100% 0, 100% 90%, 89% 100%, 0 100%);
+  clip-path: polygon(0.6% 0.4%, 34% 0, 70% 0.8%, 99.6% 0, 100% 42%, 99.2% 90%, 90% 99.4%, 52% 100%, 0 99.2%, 0.8% 55%);
 }
-.hoja__papel::after { content: ""; position: absolute; right: 0; bottom: 0; width: 11%; height: 10%; background: linear-gradient(135deg, #cfb583 45%, #b99a63 50%, transparent 51%); }
-.hoja__papel strong { display: block; margin-bottom: var(--r); font-size: 1.3em; font-weight: 400; line-height: var(--r); }
-.hoja__papel strong { min-height: calc(var(--r) * 2); margin-bottom: 0; }
-.hoja__versos > span { display: block; overflow: hidden; white-space: nowrap; opacity: 0.75; }
+.hoja__papel::after { content: ""; position: absolute; right: 0; bottom: 0; width: 10%; height: 9.4%; background: linear-gradient(135deg, #c9c4b4 45%, #98917e 50%, transparent 51%); }
+.hoja__papel strong { display: block; min-height: calc(var(--r) * 2); font-size: 1.1em; font-weight: 400; line-height: var(--r); }
+.hoja__versos > span { display: block; overflow: hidden; white-space: nowrap; opacity: 0.72; }
 
 .lectura { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 20px; padding: 24px 20px var(--abajo); --abajo: 24px; }
 /* Con música, el cuaderno sube para no quedar debajo del reproductor. */
 .con-musica .lectura { --abajo: 108px; }
+/* Una o dos hojas sueltas, una al lado de la otra. */
 .cuaderno {
   /* El renglón se achica para que la letra entre sin scroll y el verso más largo, sin partirse. */
-  --r: clamp(19px, calc((100vh - 110px - var(--abajo)) / (var(--renglones) + 4)), min(33px, 1300px / var(--largo)));
+  --r: clamp(18px, calc((100 * var(--vh) - 110px - var(--abajo)) / (var(--renglones) + 6)), min(32px, 1060px / var(--largo)));
   position: relative;
-  width: min(470px, 100%);
-  padding: 9px;
-  border-radius: 7px;
-  background: linear-gradient(#87301d, #6a2216);
-  box-shadow: 0 40px 80px rgba(10, 4, 0, 0.65);
+  width: min(560px, 100%);
 }
-.cuaderno--doble { width: min(1060px, 100%); }
-.cuaderno__hojas {
-  display: flex;
-  max-height: calc(100vh - 50px - var(--abajo));
-  overflow-y: auto;
-  border-radius: 3px;
-  box-shadow: inset 0 0 60px rgba(150, 95, 35, 0.25);
-}
+.cuaderno--doble { width: min(1120px, 100%); }
+.cuaderno__hojas { display: flex; align-items: stretch; gap: 14px; max-height: calc(100 * var(--vh) - 40px - var(--abajo)); overflow-y: auto; padding: 10px 6px 26px; filter: drop-shadow(0 0 0.8px #2a1408) drop-shadow(0 14px 14px rgba(10, 4, 0, 0.5)); }
 .pagina {
   position: relative;
   flex: 1;
   min-width: 0;
-  padding: var(--r) 26px calc(var(--r) * 1.6) 58px;
-  font-size: var(--r);
-  letter-spacing: -0.015em;
-  word-spacing: -0.05em;
-  font-weight: 400;
+  padding: calc(var(--r) * 2) 30px calc(var(--r) * 2) 62px;
+  font-size: calc(var(--r) * 1.05);
   line-height: var(--r);
-  background-position: 0 0, 0 calc(var(--r) * -0.17);
-  background-image: linear-gradient(90deg, transparent 43px, rgba(178, 60, 30, 0.4) 43px 44.5px, transparent 44.5px), repeating-linear-gradient(transparent 0 calc(var(--r) - 1px), rgba(92, 112, 100, 0.3) calc(var(--r) - 1px) var(--r));
+  rotate: -0.5deg;
+  /* El borde de la izquierda, donde se arrancó. */
+  clip-path: polygon(100% 0, 100% 100%, 0.5% 100.0%, 0.15% 98.6%, 0.5% 97.1%, 0% 95.7%, 0% 94.3%, 1.1% 92.9%, 0% 91.4%, 0.5% 90.0%, 1.1% 88.6%, 0% 87.1%, 1.1% 85.7%, 0.15% 84.3%, 0% 82.9%, 0% 81.4%, 0.5% 80.0%, 0.5% 78.6%, 0% 77.1%, 0.15% 75.7%, 0% 74.3%, 1.1% 72.9%, 0.5% 71.4%, 0% 70.0%, 1.1% 68.6%, 0% 67.1%, 0.15% 65.7%, 1.1% 64.3%, 0% 62.9%, 1.1% 61.4%, 1.1% 60.0%, 0.5% 58.6%, 0% 57.1%, 0.15% 55.7%, 0% 54.3%, 1.1% 52.9%, 0.15% 51.4%, 0.5% 50.0%, 0.5% 48.6%, 0.15% 47.1%, 1.1% 45.7%, 0% 44.3%, 1.1% 42.9%, 0.5% 41.4%, 1.1% 40.0%, 0.15% 38.6%, 0% 37.1%, 1.1% 35.7%, 1.1% 34.3%, 0.15% 32.9%, 0.5% 31.4%, 0% 30.0%, 1.1% 28.6%, 0% 27.1%, 1.1% 25.7%, 0% 24.3%, 1.1% 22.9%, 0.15% 21.4%, 0.5% 20.0%, 1.1% 18.6%, 0.5% 17.1%, 0.5% 15.7%, 0.5% 14.3%, 1.1% 12.9%, 0.5% 11.4%, 0.5% 10.0%, 0.5% 8.6%, 0.15% 7.1%, 0.15% 5.7%, 0.15% 4.3%, 0% 2.9%, 1.1% 1.4%, 0.3% 0);
 }
-.pagina + .pagina { box-shadow: inset 26px 0 26px -20px rgba(70, 35, 10, 0.5); }
-.cuaderno--doble .pagina:first-child { box-shadow: inset -26px 0 26px -20px rgba(70, 35, 10, 0.4); }
-/* El espiral, en el medio. */
-.pagina + .pagina::before { content: ""; position: absolute; left: -11px; top: 14px; bottom: 14px; width: 22px; background: radial-gradient(ellipse 11px 3px at 50% 50%, transparent 60%, #a37a35 64% 96%, transparent) 0 0 / 22px 17px; }
+.pagina + .pagina { rotate: 0.7deg; translate: 0 6px; }
+/* Estuvo doblada en tres, y le apoyaron el mate. */
+.pagina__cabeza::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(transparent 33%, rgba(90, 50, 15, 0.17) 33.2%, rgba(255, 250, 225, 0.4) 33.5%, transparent 34.4%, transparent 66.2%, rgba(90, 50, 15, 0.15) 66.4%, rgba(255, 250, 225, 0.36) 66.7%, transparent 67.6%); }
+.pagina:last-child::after { content: ""; position: absolute; left: 14%; bottom: 5%; width: 104px; aspect-ratio: 1; border-radius: 50%; pointer-events: none; background: radial-gradient(circle closest-side, transparent 82%, rgba(112, 82, 22, 0.34) 87%, rgba(112, 82, 22, 0.12) 92%, rgba(112, 82, 22, 0.28) 96%, transparent); mask: conic-gradient(#000 0 58%, rgba(0, 0, 0, 0.25) 66% 80%, #000 90%); }
 .pagina__cabeza { display: flex; justify-content: space-between; gap: 12px; height: calc(var(--r) * 2); }
-.pagina h2 { font-size: calc(var(--r) * 1.6); font-weight: 400; white-space: nowrap; -webkit-text-stroke: 0.7px; transform: rotate(-1deg); }
-.pagina__anio { opacity: 0.55; }
+.pagina h2, .bollo__texto h2, .tomo__texto h2 { font-size: 1.1em; font-weight: 400; line-height: var(--r); white-space: nowrap; text-decoration: underline 1.6px rgba(178, 48, 36, 0.75); text-underline-offset: 0.12em; }
+.pagina__anio { opacity: 0.6; }
 .pagina p { margin-bottom: var(--r); }
-.pagina p span { display: block; min-height: var(--r); padding-left: 1em; text-indent: -1em; margin-left: var(--corre); transform: rotate(var(--tuerce)); transform-origin: 0 100%; animation: escribir 0.5s calc(0.32s + var(--n) * 16ms) both ease-out; }
-@keyframes escribir { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 -5% 0 0); } }
+.pagina p > span { display: block; min-height: var(--r); padding-left: 1.8em; text-indent: -1.8em; margin-left: var(--corre); animation: escribir 0.42s calc(0.32s + var(--n) * 22ms) both ease-out; }
+@keyframes escribir { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 -5% -20% 0); } }
 
 .cuaderno__cerrar { position: absolute; top: -14px; right: -14px; z-index: 2; width: 36px; height: 36px; background: var(--papel); color: var(--tinta); font-size: 23px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45); }
 .cuaderno__play { position: absolute; right: 30px; bottom: 18px; padding: 2px 14px 4px; background: #e9a23f; color: #35190a; font: 400 27px/1.05 var(--font-birome), cursive; box-shadow: 0 3px 8px rgba(40, 18, 5, 0.35); transform: rotate(-2deg); transition: transform 0.2s; }
 .cuaderno__play:hover { transform: rotate(0) scale(1.05); }
+
+/* ───────────── El bollo de papel ───────────── */
+
+.bollo, .escritos { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(24, 12, 5, 0.6); animation: aparecer 0.3s; }
+.en-bollo .cuarto, .en-escritos .cuarto { filter: blur(3px); }
+.bollo__hoja {
+  /* Entra entera a lo alto y a lo ancho: cada letra mide menos de 0,4 de renglón. */
+  --r: clamp(17px, calc((100 * var(--vh) - 170px) / var(--renglones)), min(30px, calc((88 * var(--vw) - 120px) / (var(--columnas) * var(--largo) * 0.4 + 2))));
+  position: relative;
+  max-width: calc(88 * var(--vw));
+  transform: rotate(-1.2deg);
+  filter: drop-shadow(0 0 1px #2a1408) drop-shadow(0 22px 26px rgba(10, 4, 0, 0.6));
+}
+.bollo__papel { position: relative; --cabeza: 1.5; }
+.bollo__arrugas { position: absolute; inset: 0; opacity: 0.42; mix-blend-mode: multiply; pointer-events: none; background: url("/habitacion/arrugas.webp") 50% 50% / 100% 100%; }
+.bollo__texto { position: relative; max-height: calc(100 * var(--vh) - 60px); overflow-y: auto; padding: calc(var(--r) * var(--cabeza)) 54px calc(var(--r) * 0.6) 64px; font-size: calc(var(--r) * 1.05); line-height: var(--r); outline: none; }
+.bollo__texto h2, .tomo__texto h2 { margin-bottom: var(--r); }
+.bollo__versos { columns: var(--columnas); column-gap: calc(var(--r) * 2); }
+.bollo__versos p { padding-bottom: var(--r); }
+.bollo__versos .va-entera { break-inside: avoid; }
+
+/* ───────────── El libro de escritos ───────────── */
+
+.escritos { gap: 26px; perspective: 2200px; }
+.escritos .redondo:disabled { opacity: 0; }
+.tomo { --alto: min(620px, calc(78 * var(--vh)), calc(58 * var(--vw))); --r: calc(var(--alto) * 0.0385); position: relative; width: calc(var(--alto) * 1.38); height: var(--alto); transform-style: preserve-3d; transform: translateX(-25%); transition: transform 0.9s cubic-bezier(0.45, 0.05, 0.3, 1); animation: sacar-tomo 0.6s var(--salida); }
+.tomo--abierto { transform: none; }
+@keyframes sacar-tomo { from { opacity: 0; transform: translate(10%, 12%) rotate(5deg) scale(0.35); } }
+.tomo__contratapa { position: absolute; left: 50%; top: -1.2%; width: 51%; height: 102.4%; border-radius: 0 7px 7px 0; background: #1d3c30; box-shadow: 0 30px 60px rgba(10, 4, 0, 0.6); }
+.tomo__contratapa::after { content: ""; position: absolute; inset: 1.2% 2.4% 1.2% 0; background: #dedace; box-shadow: 2px 0 0 #bdb8a8, 4px 0 0 #dedace, 5px 0 0 #aaa492; }
+.tomo__hoja { position: absolute; left: 50%; top: 0; width: 49%; height: 100%; z-index: var(--z); transform-origin: 0 50%; transform-style: preserve-3d; transition: transform 0.95s cubic-bezier(0.45, 0.05, 0.3, 1), z-index 0s 0.42s; cursor: pointer; }
+.tomo__hoja.esta-pasada { transform: rotateY(-180deg); }
+.tomo__cara { position: absolute; inset: 0; backface-visibility: hidden; }
+.tomo__cara::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(70, 35, 10, 0.42), transparent 12%); }
+.tomo__cara--atras { transform: rotateY(180deg); }
+.tomo__cara--atras::before { transform: scaleX(-1); }
+/* 40 letras por renglón y 23 renglones: lo mismo que LIBRO en papeles.ts. */
+.tomo__texto { position: absolute; z-index: 1; inset: calc(var(--r) * 2) 0 0 10%; font-size: var(--r); letter-spacing: -0.02em; word-spacing: -0.05em; line-height: var(--r); }
+.tomo__texto--centro { inset: calc(var(--r) * 11) 0 auto 7.5%; display: grid; justify-items: center; font-size: calc(var(--r) * 1.25); }
+.tomo__hoja--tapa { top: -1.2%; width: 51%; height: 102.4%; }
+.tomo__hoja--tapa .tomo__cara { border-radius: 0 7px 7px 0; overflow: hidden; background: #23483a; }
+.tomo__hoja--tapa .tomo__cara::before, .tomo__hoja--tapa .tomo__cara::after { display: none; }
+.tomo__hoja--tapa .tomo__cara img { width: 100%; height: 100%; object-fit: cover; }
+.tomo__hoja--tapa .tomo__cara--atras { border-radius: 7px 0 0 7px; border: solid #1d3c30; border-width: calc(var(--alto) * 0.012) 0 calc(var(--alto) * 0.012) calc(var(--alto) * 0.014); background: linear-gradient(270deg, rgba(40, 15, 0, 0.45), transparent 12%), #b3562a; }
 
 /* ───────────── Animaciones ───────────── */
 
 @keyframes aparecer { from { opacity: 0; } }
 @keyframes subir { from { opacity: 0; transform: translateY(16px); } }
 @keyframes girar { to { transform: rotate(360deg); } }
+
+/* ───────────── Celular ───────────── */
+
+/* Con el teléfono parado, la página va girada: entra el cuarto completo y se mira acostándolo. Ver pantalla.ts. */
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) {
+  .habitacion { --vw: 1dvh; --vh: 1vw; inset: 0 auto auto 100vw; width: 100dvh; height: 100vw; transform: rotate(90deg); transform-origin: 0 0; }
+}
+/* Acostado, de alto hay menos de la mitad que en un monitor: lo que va encima del cuarto se achica. */
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px) {
+  .reproductor { left: 10px; bottom: 10px; width: 300px; transform: scale(0.62); transform-origin: 0 100%; }
+  .con-musica :is(.plato, .lectura) { --abajo: 12px; }
+  .en-letras .reproductor { z-index: 10; }
+  .redes { top: 8px; right: 104px; }
+  .redes a { width: 30px; height: 30px; background: rgba(239, 223, 182, 0.8); }
+  .redes svg { width: 18px; height: 18px; }
+  .gajos { top: 8px; right: 10px; scale: 0.72; transform-origin: 100% 0; }
+  .cartelito { font-size: 22px; }
+  .papelito--volver { left: auto; right: 14px; bottom: 12px; }
+  .libro-mano { padding: 14px 16px; font-size: 19px; }
+  .libro-mano h2 { font-size: 27px; }
+  .libro-mano__ayuda { margin: 8px 0; }
+  .suelta { --w: min(calc(14.5 * var(--vw)), calc(24 * var(--vh))); }
+  .suelta--larga { --w: min(calc(17 * var(--vw)), calc(28 * var(--vh))); }
+  .suelta__titulo { padding: 1px 7px 3px; max-width: 112%; font-size: 15px; line-height: 0.85; bottom: -7px; }
+  .plato { --l: min(calc(46 * var(--vh)), calc(30 * var(--vw))); gap: 6px; padding-top: 8px; }
+  .plato__ficha { margin-left: 190px; font-size: 18px; }
+  .plato__ficha h2 { font-size: 26px; }
+  .plato__ficha p { min-height: 24px; }
+  .plato__temas { grid-template: repeat(3, auto) / repeat(3, auto); gap: 0 4px; margin: 0; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .habitacion *, .habitacion *::before, .habitacion *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }

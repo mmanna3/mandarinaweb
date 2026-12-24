@@ -1,291 +1,179 @@
-import { useCallback, useEffect, useState, type CSSProperties, type PointerEvent, useRef } from "react";
-import { DISCOS, anio, duracion, tapa, tieneLetra, type Disco } from "./datos";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { DISCOS, anio, tapa, tieneLetra, type Disco } from "./datos";
+import { caja } from "./pantalla";
 import type { Spotify } from "./useSpotify";
+import { apoyarPua, sacarVinilo } from "./vivo/sonidos";
 
 interface Props {
   spotify: Spotify;
+  /** Si viene, se pone directo ese disco. */
+  inicial?: string;
   onCerrar: () => void;
   onLetra: (cancion: string) => void;
+  /** Se está cambiando el disco: lo que sonaba hace silencio. */
+  onCambio: (cambiando: boolean) => void;
 }
 
-/** Del disco más nuevo al más viejo, cada uno en su orden. */
-const TODAS = [...DISCOS].reverse().flatMap((disco) => disco.temas.map((tema) => ({ tema, disco })));
-const TEMAS = TODAS.map((x) => x.tema);
+/** Del más nuevo al más viejo. */
+const TAPAS = [...DISCOS].reverse();
+/** Dónde flota cada tapa (en % de la pantalla) y cuánto se tuerce. Abajo a la izquierda va el reproductor. */
+const LUGARES = [
+  [13, 23, -5], [31.5, 20, 3], [50, 24, -2], [68.5, 20, 5], [86, 25, -4],
+  [14, 53, 4], [32, 50, -4], [50.5, 54, 3], [68, 50, -3], [87, 54, 5],
+  [37, 80, 4], [54, 83, -4], [70.5, 80, 3], [87, 83, -3],
+] as const;
+/** Cuánto tarda en salir del sobre y quedar girando. */
+const DURA = 2500;
 
-const Triangulo = ({ pausa = false }) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d={pausa ? "M7 5h4v14H7zM13 5h4v14h-4z" : "M8 5.5v13l11-6.5z"} fill="currentColor" />
-  </svg>
-);
+/** Un círculo hecho a mano. */
+const redondel = (x: number, y: number, r: number, semilla = 0) =>
+  `M${Array.from({ length: 72 }, (_, i) => { const a = (i / 72) * Math.PI * 2, m = Math.min(0.3, r * 0.018), d = r + m * Math.sin(a * 3 + semilla) + m * 0.6 * Math.sin(a * 7 + semilla * 2.3); return `${(x + Math.cos(a) * d).toFixed(2)} ${(y + Math.sin(a) * d).toFixed(2)}`; }).join("L")}z`;
 
-function Lomo({ disco }: { disco: Disco }) {
-  const style = {
-    "--lomo-bg": disco.borde,
-    "--lomo-fg": disco.bordeTexto,
-    "--largo": disco.titulo.length,
-    "--lomo-arte": `url("${tapa(disco)}")`,
-  } as CSSProperties;
-  return (
-    <span className="lomo" style={style} aria-hidden="true">
-      <span className="lomo__texto">
-        <span className="lomo__titulo">{disco.titulo}</span>
-        <span className="lomo__anio">{anio(disco.fecha)}</span>
-      </span>
-    </span>
-  );
-}
+const quieto = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function Discoteca({ spotify, onCerrar, onLetra }: Props) {
-  const [vista, setVista] = useState<"discos" | "canciones">("discos");
-  const [abierto, setAbierto] = useState<number | null>(null);
-  const { actual, sonando, reproducir } = spotify;
+export function Discoteca({ spotify, inicial, onCerrar, onLetra, onCambio }: Props) {
+  const [elegido, setElegido] = useState<Disco | null>(() => DISCOS.find((d) => d.id === inicial) ?? null);
+  const tapas = useRef(new Map<string, HTMLElement>());
 
   useEffect(() => {
-    if (abierto !== null) return;
-    const tecla = (e: KeyboardEvent) => e.key === "Escape" && onCerrar();
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") { if (elegido) setElegido(null); else onCerrar(); } };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [abierto, onCerrar]);
+  }, [elegido, onCerrar]);
 
   return (
-    <div className="discoteca" role="dialog" aria-modal="true" aria-label="Discoteca de Mandarina Extrema">
-      <div className="discoteca__pared" onClick={onCerrar} />
-      <button type="button" className="cerrar" onClick={onCerrar} aria-label="Volver a la habitación" autoFocus>
-        ×
-      </button>
+    <div className="discoteca" role="dialog" aria-modal="true" aria-label="Discos de Mandarina Extrema">
+      <div className="letras__fondo" onClick={onCerrar} />
+      {!elegido && <button type="button" className="cerrar" onClick={onCerrar} aria-label="Volver a la habitación" autoFocus>×</button>}
 
-      <div className="discoteca__centro">
-        <header className="barra">
-          <div className="placa">
-            <i className="placa__tornillo" />
-            <h2>
-              DISCOTECA<span>de Mandarina Extrema</span>
-            </h2>
-            <i className="placa__tornillo" />
-          </div>
-          <div className="solapas">
-            {(["discos", "canciones"] as const).map((v) => (
-              <button key={v} type="button" className="solapa" aria-pressed={vista === v} onClick={() => setVista(v)}>
-                {v === "discos" ? "Discos" : "Todas las canciones"}
-              </button>
-            ))}
-          </div>
-        </header>
-
-        <div className="mueble">
-          <div className="mueble__corona" />
-          <div className="mueble__fondo">
-            {vista === "discos" ? (
-              <div className="estante">
-                {DISCOS.map((d, i) => (
-                  <button
-                    key={d.id}
-                    type="button"
-                    className={`ranura${abierto === i ? " ranura--afuera" : ""}${d.temas.some((t) => t.id === actual?.id) ? " ranura--puesto" : ""}`}
-                    style={{ "--i": i } as CSSProperties}
-                    title={`${d.titulo} (${anio(d.fecha)})`}
-                    aria-label={`${d.titulo}, ${anio(d.fecha)}`}
-                    onClick={() => setAbierto(i)}
-                  >
-                    <Lomo disco={d} />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <ol className="lista">
-                {TODAS.map(({ tema, disco }, i) => {
-                  const puesto = actual?.id === tema.id;
-                  return (
-                    <li key={tema.id}>
-                      <button type="button" className={puesto ? "es-actual" : ""} onClick={() => reproducir(TEMAS, i)}>
-                        <span className="lista__tapa">
-                          <img src={tapa(disco)} alt="" loading="lazy" />
-                          <Triangulo pausa={puesto && sonando} />
-                        </span>
-                        <span className="lista__titulo">
-                          {tema.titulo}
-                          <small>
-                            {disco.temas.length > 1 ? disco.titulo : "single"} · {anio(disco.fecha)}
-                          </small>
-                        </span>
-                        <span className="lista__dur">{duracion(tema.ms)}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </div>
-          <div className="mueble__tabla" />
-          <div className="mueble__zocalo" />
-        </div>
+      <div className={`tapas${elegido ? " tapas--lejos" : ""}`} inert={!!elegido}>
+        {TAPAS.map((d, i) => {
+          const [x, y, giro] = LUGARES[i % LUGARES.length];
+          return (
+            <button key={d.id} type="button" className={`suelta${d.temas.length > 1 ? " suelta--larga" : ""}`} style={{ "--x": x, "--y": y, "--giro": `${giro}deg`, "--i": i } as CSSProperties} onClick={() => setElegido(d)} aria-label={`Poner ${d.titulo}, ${anio(d.fecha)}`}>
+              <span className="suelta__flota">
+                <img ref={(el) => { if (el) tapas.current.set(d.id, el); }} src={tapa(d)} alt="" draggable={false} />
+                <span className="suelta__titulo">{d.titulo}</span>
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      {abierto !== null && (
-        <EnLaMano indice={abierto} spotify={spotify} onIr={setAbierto} onCerrar={() => setAbierto(null)} onLetra={onLetra} />
-      )}
+      {elegido && <Tocadiscos key={elegido.id} disco={elegido} origen={() => (inicial === elegido.id ? undefined : tapas.current.get(elegido.id))} spotify={spotify} onCerrar={() => setElegido(null)} onLetra={onLetra} onCambio={onCambio} />}
     </div>
   );
 }
 
-interface EnLaManoProps {
-  indice: number;
+interface TocadiscosProps {
+  disco: Disco;
+  /** La tapa que se tocó: el sobre sale de ahí. */
+  origen: () => HTMLElement | undefined;
   spotify: Spotify;
-  onIr: (i: number) => void;
   onCerrar: () => void;
   onLetra: (cancion: string) => void;
+  onCambio: (cambiando: boolean) => void;
 }
 
-/** El disco en la mano: entra de lomo, gira hasta la tapa y se puede dar vuelta. */
-function EnLaMano({ indice, spotify, onIr, onCerrar, onLetra }: EnLaManoProps) {
-  const disco = DISCOS[indice];
-  const { actual, sonando, reproducir } = spotify;
-  const [pose, setPose] = useState<"entra" | "tapa" | "dorso">("entra");
-  const [arrastre, setArrastre] = useState(0);
-  const inicio = useRef<{ x: number; y: number } | null>(null);
+/** El sobre en primer plano: sale el vinilo, se apoya en el plato, baja la púa y empieza a sonar. */
+function Tocadiscos({ disco, origen, spotify, onCerrar, onLetra, onCambio }: TocadiscosProps) {
+  const { actual, sonando, reproducir, preparar } = spotify;
+  const puesto = disco.temas.find((t) => t.id === actual?.id), suena = !!puesto && sonando;
+  const [paso, setPaso] = useState<"sale" | "gira" | "suena">(() => (quieto() ? "suena" : "sale"));
+  const sobre = useRef<HTMLDivElement>(null), vinilo = useRef<HTMLButtonElement>(null), base = useRef<HTMLDivElement>(null);
+  const acciones = useRef({ reproducir, onCambio });
+  acciones.current = { reproducir, onCambio };
 
-  const mover = useCallback((n: number) => onIr((indice + n + DISCOS.length) % DISCOS.length), [indice, onIr]);
-  const girar = () => setPose((p) => (p === "dorso" ? "tapa" : "dorso"));
+  useLayoutEffect(() => {
+    // Si ya estaba puesto un tema de este disco, sigue donde estaba.
+    const tocar = () => { if (!suena) acciones.current.reproducir(disco.temas, puesto ? disco.temas.indexOf(puesto) : 0); };
+    if (paso === "suena") return tocar();
+    if (!puesto) preparar(disco.temas);
+    acciones.current.onCambio(true);
+    const l = sobre.current!.offsetWidth, o = origen(), a = o && caja(o), b = caja(sobre.current!);
+    const desde = a ? `translate(${a.x + a.ancho / 2 - b.x - b.ancho / 2}px, ${a.y + a.alto / 2 - b.y - b.alto / 2}px) scale(${o.offsetWidth / l})` : `translate(${0.72 * l}px, ${0.3 * l}px) scale(.6)`;
+    const E = "cubic-bezier(.4,0,.2,1)", opciones: KeyframeAnimationOptions = { duration: DURA, fill: "backwards" }, x = (n: number) => `${n * l}px`;
+    const animaciones = [
+      // El sobre viene al medio, espera a que salga el disco y se corre.
+      sobre.current!.animate([{ transform: desde, opacity: a ? 1 : 0, easing: E }, { transform: `translateX(${x(0.72)}) scale(1.06)`, opacity: 1, offset: 0.2 }, { transform: `translateX(${x(0.72)}) scale(1.06)`, offset: 0.4, easing: E }, { transform: "none", offset: 0.68 }, { transform: "none" }], opciones),
+      vinilo.current!.animate([
+        { transform: `translateX(${x(-0.47)}) scale(.94)`, opacity: 0 }, { transform: `translateX(${x(-0.47)}) scale(.94)`, opacity: 0, offset: 0.2 },
+        { transform: `translateX(${x(-0.47)}) scale(.94)`, opacity: 1, offset: 0.21, easing: E },
+        { transform: `translateX(${x(0.11)}) scale(.94) rotate(40deg)`, offset: 0.42, easing: "ease-in-out" },
+        { transform: `translate(${x(0.24)}, ${x(-0.17)}) scale(1.1) rotate(70deg)`, offset: 0.56, easing: "ease-in-out" },
+        { transform: `translate(0, ${x(-0.05)}) scale(1.07) rotate(90deg)`, offset: 0.71, easing: "ease-in" },
+        { transform: "none", offset: 0.79 }, { transform: "none" },
+      ], opciones),
+      base.current!.animate([{ transform: `translateX(${x(1.4)})`, opacity: 0 }, { transform: `translateX(${x(1.4)})`, opacity: 0, offset: 0.3, easing: "cubic-bezier(.2,.8,.2,1)" }, { transform: "none", opacity: 1, offset: 0.62 }, { transform: "none" }], opciones),
+    ];
+    let listo = false;
+    const relojes = [
+      setTimeout(sacarVinilo, DURA * 0.21),
+      setTimeout(() => { setPaso("gira"); }, DURA * 0.79),
+      setTimeout(apoyarPua, DURA * 0.94),
+      setTimeout(() => { listo = true; setPaso("suena"); if (puesto) tocar(); acciones.current.onCambio(false); }, DURA),
+    ];
+    return () => { relojes.forEach(clearTimeout); animaciones.forEach((x) => x.cancel()); if (!listo) acciones.current.onCambio(false); };
+    // Solo al elegir el disco.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  useEffect(() => {
-    setPose("entra");
-    let b = 0;
-    const a = requestAnimationFrame(() => (b = requestAnimationFrame(() => setPose("tapa"))));
-    return () => {
-      cancelAnimationFrame(a);
-      cancelAnimationFrame(b);
-    };
-  }, [disco.id]);
-
-  useEffect(() => {
-    const tecla = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCerrar();
-      else if (e.key === "ArrowLeft") mover(-1);
-      else if (e.key === "ArrowRight") mover(1);
-    };
-    window.addEventListener("keydown", tecla);
-    return () => window.removeEventListener("keydown", tecla);
-  }, [mover, onCerrar]);
-
-  const soltar = (e: PointerEvent) => {
-    const s = inicio.current;
-    inicio.current = null;
-    setArrastre(0);
-    if (!s) return;
-    const dx = e.clientX - s.x;
-    if (Math.abs(dx) > 60) mover(dx < 0 ? 1 : -1);
-    else if (Math.abs(dx) < 8 && Math.abs(e.clientY - s.y) < 8) girar();
-  };
-
-  const puesto = disco.temas.find((t) => t.id === actual?.id);
-  const suena = Boolean(puesto && sonando);
-  const elegido = puesto ?? disco.temas[0];
-  const style = { "--arrastre": `${arrastre}px`, "--sobre-bg": disco.fondo } as CSSProperties;
+  // Una vez que sonó, la púa sube si se pausa o si sigue otro tema que no es de este disco.
+  const [sono, setSono] = useState(false);
+  if (suena && !sono) setSono(true);
+  // En el iPhone, Safari no deja arrancar un tema que tardó en cargar: la púa se levanta y queda el ▶ para tocar.
+  const [tarda, setTarda] = useState(false);
+  useEffect(() => { if (paso !== "suena" || sono) return; const t = setTimeout(() => setTarda(true), 3500); return () => clearTimeout(t); }, [paso, sono]);
+  const gira = paso === "gira" || (paso === "suena" && (suena || !(sono || tarda)));
+  const tema = puesto ?? disco.temas[0];
 
   return (
-    <div className="mano" role="dialog" aria-modal="true" aria-label={disco.titulo} style={style}>
-      <div className="mano__fondo" onClick={onCerrar} />
-      <button type="button" className="cerrar" onClick={onCerrar} aria-label="Guardar el disco" autoFocus>
-        ×
-      </button>
-
-      <div
-        className="mano__escena"
-        onPointerDown={(e) => {
-          inicio.current = { x: e.clientX, y: e.clientY };
-          e.currentTarget.setPointerCapture(e.pointerId);
-        }}
-        onPointerMove={(e) => inicio.current && setArrastre(e.clientX - inicio.current.x)}
-        onPointerUp={soltar}
-        onPointerCancel={() => {
-          inicio.current = null;
-          setArrastre(0);
-        }}
-      >
-        <div className={`sobre sobre--${pose}${arrastre ? " sobre--arrastra" : ""}`}>
-          <div className={`vinilo${suena ? " vinilo--gira" : ""}`}>
-            <div className="vinilo__disco">
-              <img src={tapa(disco)} alt="" draggable={false} />
-            </div>
-            <div className="vinilo__brillo" />
-          </div>
-          <div className="sobre__cara sobre__tapa">
-            <img src={tapa(disco)} alt={`Tapa de ${disco.titulo}`} draggable={false} />
-          </div>
-          <div className="sobre__cara sobre__dorso">
-            <div className="sobre__encabezado">
-              <b>Mandarina Extrema</b>
-              <span>{disco.titulo}</span>
-            </div>
-            <ol onPointerDown={(e) => e.stopPropagation()}>
-              {disco.temas.map((t, i) => (
-                <li key={t.id}>
-                  <button
-                    type="button"
-                    tabIndex={pose === "dorso" ? 0 : -1}
-                    className={actual?.id === t.id ? "es-actual" : ""}
-                    onClick={() => reproducir(disco.temas, i)}
-                  >
-                    <span>{i + 1}</span>
-                    <span>{t.titulo}</span>
-                    <span>{duracion(t.ms)}</span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-            <div className="sobre__pie">
-              {disco.temas.length > 1 ? `${disco.temas.length} temas` : "Single"} · {anio(disco.fecha)}
-            </div>
-          </div>
-          <div className="sobre__cara sobre__canto">
-            <Lomo disco={disco} />
-          </div>
+    <div className={`plato${gira ? " plato--gira" : ""}${paso === "suena" ? " plato--listo" : ""}`} role="dialog" aria-modal="true" aria-label={disco.titulo}>
+      <button type="button" className="cerrar" onClick={onCerrar} aria-label="Ver los otros discos" autoFocus>×</button>
+      <div className="plato__mesa">
+        <div ref={base} className="plato__base" aria-hidden="true">
+          <svg viewBox="0 0 135 110">
+            <defs>
+              <linearGradient id="madera" x2="0" y2="1"><stop stopColor="#a9683a" /><stop offset="1" stopColor="#7c4524" /></linearGradient>
+            </defs>
+            <g stroke="#2a1408" strokeWidth="1.1">
+              <path d="M3.4 12v90q.2 5.2 5.4 5.2 60-.9 118 .1 5-.4 5.2-5.3V12z" fill="#56301a" />
+              <path d="M8.2 3.3q62-.9 118.6.1 5 .3 5.2 5.2.8 46-.1 88-.2 5-5.2 5.3-58 .8-117.9-.2-5.1-.2-5.4-5.2-.8-46 .1-88 .1-4.9 4.7-5.2z" fill="url(#madera)" />
+              <path d="M8 20q40-5 118 1M7 88q50 6 121-2M9 55q8-2 14 0M106 60q12 3 22 0M8 38q9 2 12 1M104 95q10-2 23 1" fill="none" stroke="#5f3319" strokeWidth=".6" opacity=".7" />
+              <path d={redondel(52, 52.5, 48)} fill="#cdb07a" />
+              <path d={redondel(52, 52.5, 45.4, 2)} fill="#2b211b" />
+              <path d={redondel(117, 22, 10, 1)} fill="#cdb07a" /><path d={redondel(117, 22, 6.4, 3)} fill="#3a2a20" />
+              <path d={redondel(116, 90, 5.4, 4)} fill="#e8d6ae" /><path d="M116 90l2.6-3.6" fill="none" />
+            </g>
+          </svg>
         </div>
+        <button ref={vinilo} type="button" className="vinilo" disabled={paso !== "suena"} onClick={() => reproducir(disco.temas, disco.temas.indexOf(tema))} aria-label={suena ? "Pausar" : "Reproducir"}>
+          <span className="vinilo__disco"><img src={tapa(disco)} alt="" draggable={false} /></span>
+          <span className="vinilo__brillo" />
+          {paso === "suena" && !gira && <svg className="vinilo__play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.30 5.20q-.2 6.80.1 13.70 5.80-3.10 11.10-6.90-5.30-3.90-11.20-6.80z" /></svg>}
+        </button>
+        <svg className="plato__brazo" viewBox="0 0 135 110" aria-hidden="true">
+          <g className="plato__pua" stroke="#2a1408" strokeWidth="1" strokeLinejoin="round">
+            <path d="M115.4 10h3.2v53l-1.2 9h-2.6l.6-9z" fill="#dcd2bb" />
+            <rect x="113.4" y="4" width="7.2" height="9" rx="1.6" fill="#8c7a5c" />
+            <path d="M113 71h5.6l-.8 11h-4.6z" fill="#b3562a" />
+            <circle cx="117" cy="22" r="3" fill="#e8d6ae" />
+          </g>
+        </svg>
+        <div ref={sobre} className="sobre"><img src={tapa(disco)} alt={`Tapa de ${disco.titulo}`} draggable={false} /></div>
       </div>
 
-      <div className="mano__info" key={disco.id}>
-        <div className="mano__artista">{disco.temas.length === 1 ? disco.temas[0].artista : "Mandarina Extrema"}</div>
-        <div className="mano__titulo">{disco.titulo}</div>
-        <div className="mano__meta">
-          {puesto && disco.temas.length > 1
-            ? `Suena: ${puesto.titulo}`
-            : `${disco.temas.length > 1 ? `${disco.temas.length} temas` : `Single · ${duracion(disco.temas[0].ms)}`} · ${anio(disco.fecha)}`}
-        </div>
-      </div>
-
-      <div className="mano__controles">
-        <button type="button" className="redondo" onClick={() => mover(-1)} aria-label="Disco anterior">
-          ‹
-        </button>
-        <button type="button" className="play" onClick={() => reproducir(disco.temas, disco.temas.indexOf(elegido))}>
-          <Triangulo pausa={suena} />
-          {suena ? "Pausar" : "Reproducir"}
-        </button>
-        <button type="button" className="redondo" onClick={() => mover(1)} aria-label="Disco siguiente">
-          ›
-        </button>
-      </div>
-
-      <div className="mano__extra">
-        <span>
-          {indice + 1} / {DISCOS.length}
-        </span>
-        <button type="button" onClick={girar}>
-          {pose === "dorso" ? "Ver tapa" : "Ver contratapa"}
-        </button>
-        {(disco.temas.length === 1 || puesto) && tieneLetra(elegido.cancion) && (
-          <button type="button" onClick={() => onLetra(elegido.cancion)}>
-            Leer la letra
-          </button>
+      <div className="plato__ficha">
+        <h2>{disco.titulo} <small>{anio(disco.fecha)}</small></h2>
+        {disco.temas.length > 1 && (
+          <ol className="plato__temas">
+            {disco.temas.map((t, i) => <li key={t.id}><button type="button" disabled={paso !== "suena"} className={t === puesto ? "es-actual" : undefined} onClick={() => reproducir(disco.temas, i)}>{i + 1}. {t.titulo}</button></li>)}
+          </ol>
         )}
-        {disco.temas.length === 1 && elegido.video && (
-          <a href={elegido.video} target="_blank" rel="noreferrer">
-            Ver el video
-          </a>
-        )}
-        <a href={`https://open.spotify.com/album/${disco.id}`} target="_blank" rel="noreferrer">
-          Abrir en Spotify
-        </a>
+        <p>
+          {(disco.temas.length === 1 || puesto) && tieneLetra(tema.cancion) && <button type="button" onClick={() => onLetra(tema.cancion)}>Leer la letra</button>}
+          {disco.temas.length === 1 && tema.video && <a href={tema.video} target="_blank" rel="noopener noreferrer">Ver el video</a>}
+        </p>
       </div>
     </div>
   );

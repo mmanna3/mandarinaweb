@@ -5,6 +5,9 @@ import { BIB, FRASCOS } from "./medidas.js";
 export type Libro = (typeof libros)[number];
 export const LIBROS: Libro[] = libros;
 
+/** El libro de los escritos propios: en vez de título, el lomo lleva tres veces la mandarina. Se abre con Escritos.tsx. */
+export const ESCRITOS = "escritos";
+
 const claro = (hex: string) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255; };
 
 /** Parte un título en `n` renglones parejos. */
@@ -21,9 +24,12 @@ function renglones(texto: string, n: number) {
 
 /** Todos los lomos en una sola textura. Devuelve también dónde quedó cada uno. */
 export async function dibujarLomos() {
+  const mandarina = new Image();
+  mandarina.src = "/habitacion/mandarina.webp";
   const estilo = getComputedStyle(document.documentElement);
   const fuentes = { fina: estilo.getPropertyValue("--font-archivo") || "Arial Narrow", epica: estilo.getPropertyValue("--font-cinzel") || "Georgia", clasica: "Georgia, serif" };
   await Promise.all([document.fonts.load(`700 40px ${fuentes.fina}`), document.fonts.load(`600 40px ${fuentes.epica}`)]).catch(() => {});
+  await mandarina.decode().catch(() => {});
   const L = 2048, ALTO = 500, c = document.createElement("canvas");
   c.width = c.height = L;
   const g = c.getContext("2d")!, donde = new Map<string, [number, number, number, number]>();
@@ -44,13 +50,22 @@ export async function dibujarLomos() {
     g.fillRect(x, y, w, ALTO);
     g.fillStyle = filete;
     for (const b of i % 3 === 0 ? [16, 24, ALTO - 28, ALTO - 20] : i % 3 === 1 ? [20, ALTO - 24] : [14, 90, ALTO - 18]) g.fillRect(x, y + b, w, 3.5);
+    const lugarEnLomo: [number, number, number, number] = [x / L, 1 - (y + ALTO) / L, (x + w) / L, 1 - y / L];
+    if (l.id === ESCRITOS) {
+      const an = w * 1.12, al = (an * mandarina.naturalHeight) / (mandarina.naturalWidth || 1);
+      if (al) for (const k of [0, 1, 2]) g.drawImage(mandarina, x + (w - an) / 2, y + ALTO * (0.23 + 0.27 * k) - al / 2, an, al);
+      g.restore();
+      donde.set(l.id, lugarEnLomo);
+      x += w + 4;
+      return;
+    }
     // El título se lee de abajo hacia arriba, como en las ediciones en castellano.
     g.translate(x + w / 2, y + ALTO / 2);
     g.rotate(-Math.PI / 2);
     g.textAlign = "left";
     g.textBaseline = "middle";
     const familia = l.estante === 4 ? fuentes.epica : l.estante === 3 || /Nietzsche|Marx|Borges/.test(l.autor) ? fuentes.clasica : fuentes.fina, peso = familia === fuentes.epica ? 600 : 700;
-    const apellido = l.autor.replace(/^(J\. ?R\. ?R\. |J\. K\. |George R\. R\. |Juan Domingo |Jorge Luis |A\. de |John Kennedy |Yuval Noah |Gabriel |Juan Carlos )/, "").replace(/^(Friedrich|Sigmund|Karl|Julio|Charles|Khaled|George|Ernesto|Rodolfo|José|Roberto) /, "").toUpperCase();
+    const apellido = l.autor.replace(/^(J\. ?R\. ?R\. |J\. K\. |George R\. R\. |Juan Domingo |Jorge Luis |A\. de |John Kennedy |Yuval Noah |Gabriel |Juan Carlos )/, "").replace(/^(Friedrich|Sigmund|Karl|Julio|Charles|Khaled|George|Ernesto|Rodolfo|José|Roberto|Rick) /, "").toUpperCase();
     let ta = Math.min(24, w * 0.4);
     g.font = `600 ${ta}px ${fuentes.fina}`;
     ta *= Math.min(1, 110 / g.measureText(apellido).width);
@@ -70,7 +85,7 @@ export async function dibujarLomos() {
     g.textAlign = "center";
     mejor.r.forEach((q, k) => g.fillText(q, -ALTO / 2 + 36 + anchoAutor + 16 + largo / 2 + 3, (k - (mejor.r.length - 1) / 2) * mejor.t * 1.02 + 2));
     g.restore();
-    donde.set(l.id, [x / L, 1 - (y + ALTO) / L, (x + w) / L, 1 - y / L]);
+    donde.set(l.id, lugarEnLomo);
     x += w + 4;
   });
   const t = new THREE.CanvasTexture(c);
@@ -118,7 +133,7 @@ export function lugares() {
   LIBROS.forEach((l, i) => {
     const f = FRASCOS.find((q) => q.antesDe === l.id);
     if (f) x[l.estante] = Math.max(x[l.estante], BIB.x + f.x + f.r + 0.002);
-    m.set(l.id, new THREE.Vector3(x[l.estante] + l.grosor / 2, BIB.base + l.estante * BIB.paso + l.alto / 2, BIB.z + BIB.fondo - 0.025 - ((i * 7) % 5) * 0.004 - l.ancho / 2));
+    m.set(l.id, new THREE.Vector3(x[l.estante] + l.grosor / 2, BIB.base + l.estante * BIB.paso + l.alto / 2, BIB.z + BIB.fondo - (l.id === ESCRITOS ? 0.008 : 0.025 + ((i * 7) % 5) * 0.004) - l.ancho / 2));
     x[l.estante] += l.grosor + 0.0008;
   });
   return m;

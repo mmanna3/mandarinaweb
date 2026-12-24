@@ -15,7 +15,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  pruebas:
+    uses: ./.github/workflows/pruebas.yml
+
   build:
+    needs: pruebas
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

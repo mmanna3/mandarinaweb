@@ -124,7 +124,7 @@ export function crearPochi(u: Uniformes, nuevoId: () => number) {
   const camino = [casa, V(-0.72, 0.02, 1.5), V(-0.95, 0.02, 2.15), V(-1.15, 0, 3.4)];
   let colaT = 0, t = 0, lejos = 0, meta = 0, parpadeo = 2, cerrado = 0, mimo = 0, gx = 0.25, gy = 0, orejaT = 3, alerta = 0;
   // Cuando se cansa de los mimos: `enojo` le baja las orejas, y `salida` es una escapada a romper algo.
-  let enojo = 0, metaEnojo = 0, salida: { puntos: THREE.Vector3[]; duras: number[]; mira: THREE.Vector3; t: number; pegar: (() => void) | null } | null = null, zarpa: { t: number; pegar: (() => void) | null } | null = null;
+  let enojo = 0, metaEnojo = 0, salida: { puntos: THREE.Vector3[]; duras: number[]; mira: THREE.Vector3; t: number; pegar: (() => void) | null } | null = null, zarpa: { t: number; pegar: (() => void) | null; hacia: number } | null = null, mordida: { t: number; pegar: (() => void) | null } | null = null;
   const FRENTE = -1.18, suaviza = (x: number, a: number, b: number) => { const k = limitar((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
   const PEGA = 0.8, giroA = (a: THREE.Vector3, b: THREE.Vector3) => Math.atan2(-(b.z - a.z), b.x - a.x);
   // Las garras: salen de la mano solo para el zarpazo.
@@ -177,11 +177,11 @@ export function crearPochi(u: Uniformes, nuevoId: () => number) {
     } else if (antes > 0) { grupo.position.copy(casa); grupo.rotation.set(0, POCHI.giro, 0); }
     if (!salida) manos.forEach((m, k) => (m.rotation.z = lejos > 0 ? -0.5 + Math.sin(f * Math.PI * 2 + k) * 0.7 : k === 0 && mimo > 0.5 ? Math.max(0, Math.sin(t * 5)) * 0.12 : 0));
     if (zarpa) {
-      // Se para mirando para adelante, saca las garras y le pega al aire: no hay nadie ahí.
+      // Se para mirando para adelante (o hacia quien la molesta), saca las garras y pega.
       const k = (zarpa.t += dt / 1.8), e = suaviza(k, 0, 0.2) * (1 - suaviza(k, 0.8, 1)), sube = suaviza(k, 0.14, 0.38), baja = suaviza(k, 0.46, 0.56), cierra = 1 - suaviza(k, 0.78, 0.96);
       if (k > 0.46 && zarpa.pegar) { zarpa.pegar(); zarpa.pegar = null; }
       grupo.position.copy(casa); grupo.position.y += 0.035 * e;
-      grupo.rotation.set(0, POCHI.giro + (FRENTE - POCHI.giro) * e, 0.2 * e - 0.1 * baja * cierra);
+      grupo.rotation.set(0, POCHI.giro + (zarpa.hacia - POCHI.giro) * e, 0.2 * e - 0.1 * baja * cierra);
       const temblor = Math.sin(t * 34) * 0.05 * sube * (1 - baja);
       manos[0].rotation.set(0, (-0.75 * sube + 1.75 * baja) * cierra + temblor, (1.25 * sube - 0.85 * baja) * cierra);
       garras[0].scale.setScalar(Math.max(0.001, 1.25 * suaviza(k, 0.28, 0.4) * cierra));
@@ -200,6 +200,13 @@ export function crearPochi(u: Uniformes, nuevoId: () => number) {
     gx += (mx - gx) * Math.min(1, dt * 3.2); gy += (my - gy) * Math.min(1, dt * 3.2);
     cabeza.rotation.set(gy + mimo * 0.12, gx, mimo * 0.16 * Math.sin(t * 1.4) + Math.sin(t * 0.5) * 0.03, "YXZ");
     cabeza.position.y = 0.212 + r * 0.25 + alerta * 0.012;
+    if (mordida) { // la mano la tiene en el lomo: gira la cabeza para atrás y tira el tarascón
+      const k = (mordida.t += dt / 0.9), e = suaviza(k, 0, 0.35) * (1 - suaviza(k, 0.55, 1));
+      if (k > 0.35 && mordida.pegar) { mordida.pegar(); mordida.pegar = null; }
+      cabeza.position.set(0.168 - 0.075 * e, cabeza.position.y + 0.06 * e, 0.03 + 0.02 * e);
+      cabeza.rotation.x -= 0.45 * e; cabeza.rotation.y += (-1.15 - cabeza.rotation.y) * e;
+      if (k >= 1) mordida = null;
+    }
     for (const o of ojos) { o.pupila.position.set(limitar((mx - gx) * 0.02, -0.004, 0.004), limitar(-(my - gy) * 0.02, -0.003, 0.003), 0); o.pupila.scale.x = 1 - enojo * 0.45 + alerta * 1.1 + 0.25 * Math.max(0, Math.sin(t * 0.4)); }
     if ((parpadeo -= dt) < 0) { cerrado = 1; parpadeo = 2 + Math.random() * 5; }
     cerrado = Math.max(0, cerrado - dt * 6);
@@ -210,18 +217,19 @@ export function crearPochi(u: Uniformes, nuevoId: () => number) {
     orejas.forEach((o, k) => { const s = k ? 1 : -1; o.rotation.z = -s * (0.24 + enojo * 0.75); o.rotation.y = s * (0.25 + enojo * 0.5); });
     colaT += dt * (1 + mimo * 0.6 + alerta + enojo * 3.5);
     cola(colaT, 0.4 + mimo + enojo * 1.6);
-    return !!salida || !!zarpa || enojo !== enojoAntes || lejos !== antes || mimo > 0.02 || (susto && alerta < 0.99);
+    return !!salida || !!zarpa || !!mordida || enojo !== enojoAntes || lejos !== antes || mimo > 0.02 || (susto && alerta < 0.99);
   };
   actualizar(0.001, { mirada: null, mimos: false, susto: false });
   return {
     grupo, piezas, actualizar,
     /** 0 mansa, 1 furiosa. */
     enojar: (x: number) => { metaEnojo = x; },
-    ocupada: () => !!salida || !!zarpa,
-    rasgunar: (pegar: () => void) => { zarpa = { t: 0, pegar }; },
+    ocupada: () => !!salida || !!zarpa || !!mordida,
+    rasgunar: (pegar: () => void, hacia = FRENTE) => { zarpa = { t: 0, pegar, hacia }; },
+    morder: (pegar: () => void) => { mordida = { t: 0, pegar }; },
     /** Va saltando por esos puntos y en el último le pega a lo que está en `mira`. */
     romper: (puntos: THREE.Vector3[], mira: THREE.Vector3, pegar: () => void) => { const ps = [casa, ...puntos]; salida = { puntos: ps, duras: puntos.map((p, i) => 0.3 + 0.2 * p.distanceTo(ps[i])), mira, t: 0, pegar }; },
-    calmar: () => { metaEnojo = 0; salida = zarpa = null; garras[0].scale.setScalar(0.001); if (lejos === 0) { grupo.position.copy(casa); grupo.rotation.set(0, POCHI.giro, 0); } manos.forEach((m) => m.rotation.set(0, 0, 0)); },
+    calmar: () => { metaEnojo = 0; salida = zarpa = mordida = null; cabeza.position.set(0.168, 0.212, 0.03); garras[0].scale.setScalar(0.001); if (lejos === 0) { grupo.position.copy(casa); grupo.rotation.set(0, POCHI.giro, 0); } manos.forEach((m) => m.rotation.set(0, 0, 0)); },
     enCasa: () => lejos === 0 && !salida, seFue: () => lejos >= 3,
   };
 }

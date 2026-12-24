@@ -1,30 +1,33 @@
 import type { Collider, ColliderDesc, RigidBody } from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { crearFisica } from "./fisica";
-import { CEPAS } from "./frasco";
 import { almohadon, cortina, mandarina, ruido } from "./formas.js";
 import { crearFuego, crearMapaTela, type Quemable } from "./fuego";
 import { habilitarSonido, pulsar } from "./guitarra";
-import { dibujarLomos, geometriaLibro, LIBROS, lugares, type Libro } from "./libros";
+import { dibujarLomos, ESCRITOS, geometriaLibro, LIBROS, lugares, type Libro } from "./libros";
 import { BIB, CAM, CENICERO, FRASCOS, LAMPARA, MATE, MONSTERA, MOUSE, MUEBLE, PORTA, SILLON, TECLADO, VENTANA, CUARTO, REPISA, LUGARES_ESTANTE } from "./medidas.js";
 import { BAJO, geometriaLampara, geometriaMouse, geometriaPorta, GOLPES, hojasMonstera, peluche } from "./objetos";
 import { crearParticulas } from "./particulas";
 import { geometriaMate, geometriaPorro, pintar as colorear, PORRO, texturaMate } from "./piezas";
-import { crearChicas } from "./chicas";
+import { crearChicas, type Ataque } from "./chicas";
 import { crearPochi } from "./pochi";
 import { crearComposicion, crearMaterial, crearUniformes } from "./sombreado";
-import { alarma, arrancar, bufido, cuac, explosion, lluvia as sonarLluvia, madera, maullido, rajadura, ronroneo, tecla as sonarTecla, trueno, vidrio, zarpazo } from "./sonidos";
+import { alarma, arrancar, arrugado, bufido, lluvia as sonarLluvia, madera, maullido, mordisco, rajadura, ronroneo, tecla as sonarTecla, trueno, vidrio, zarpazo } from "./sonidos";
 import { CORTINAS, type Logro } from "../../../data/logros";
 import { crearMunecos } from "./munecos";
 import { crearCielo } from "./cielo";
+import { punto as enPagina } from "../pantalla";
 import { crearVidrios } from "./ventana";
 import { crearViaje, type Viaje } from "./viaje";
 import { dibujarTapas, geometriaVinilo, VINILOS } from "./vinilos";
+import { crearRegadera, REBALSA } from "./regadera";
 import { crearYerba } from "./yerba";
 
 const CLAVE = "mandarina:habitacion:v1";
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const FRENTE = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -Math.PI / 2); // la tapa hacia quien mira
+/** Lo que hace falta para seguir jugando: nunca puede quedar donde no se lo ve. */
+const CLAVES = new Set(["mate", "porro", "bollo", "lampara", "mouse", ESCRITOS]);
 const suave = (t: number) => t * t * (3 - 2 * t);
 const limitar = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
@@ -43,6 +46,8 @@ interface Movil extends Quemable {
   clase: Clase;
   /** Lo que se lee al pasar por encima. */
   ficha?: { titulo: string; autor: string };
+  /** El id en Spotify, si es un disco de la banda. */
+  album?: string;
   /** La imagen de la tapa, que se carga recién cuando se lo agarra. */
   tapa?: string;
   malla: THREE.Mesh;
@@ -61,14 +66,14 @@ interface Movil extends Quemable {
 
 export interface Estado {
   sobre: { titulo: string; autor: string; x: number; y: number } | null;
-  mano: { titulo: string; autor: string; disco: boolean } | null;
+  mano: { titulo: string; autor: string; disco: boolean; /** Si es de la banda, el id del álbum. */ album?: string; /** Es el libro de los escritos, que se puede abrir. */ escritos: boolean } | null;
   acercado: boolean;
+  /** Está frente a la guitarra o el teclado. */
+  instrumento: boolean;
   desordenado: boolean;
   fuego: boolean;
   sinLampara: boolean;
   noche: boolean;
-  /** Hay un libro agarrado sobre la biblioteca: si se suelta, vuelve a su lugar. */
-  guardar: boolean;
   /** Está el cuarto derretido. */
   viajando: boolean;
   /** Hay algo agarrado con el mouse. */
@@ -87,18 +92,20 @@ export interface Opciones {
   onFrasco: (cepa: string) => void;
   /** Tocaron el estante de los muñecos. */
   onEstante: (cortados: number) => void;
+  /** Tocaron el bollo de papel, que está en ese punto de la pantalla. */
+  onBollo: (x: number, y: number) => void;
   /** Se ganó un gajo (ver data/logros.ts). */
   onLogro: (id: Logro) => void;
   /** Se ordenó la habitación: los gajos vuelven a cero. */
   onOrdenar: () => void;
 }
 
-export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, onCuerdas, onTecla, onFrasco, onEstante, onLogro, onOrdenar }: Opciones) {
+export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, onCuerdas, onTecla, onFrasco, onEstante, onBollo, onLogro, onOrdenar }: Opciones) {
   const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const r = new THREE.WebGLRenderer({ canvas: lienzo, alpha: true, premultipliedAlpha: true, antialias: false });
   r.setClearColor(0, 0);
   r.autoClear = true;
-  const [u, lomos, texMate, pelMandarina, logo, mascaraCielo, ciudad] = await Promise.all([crearUniformes(), dibujarLomos(), texturaMate(), peluche("/mandarina.png", 0.17, 0.03), new THREE.TextureLoader().loadAsync("/mandarina.png"), ...["mascara-cielo", "ciudad"].map((n) => new THREE.TextureLoader().loadAsync(`/habitacion/${n}.webp`))]);
+  const [u, lomos, texMate, pelMandarina, logo, mascaraCielo, ciudad] = await Promise.all([crearUniformes(), dibujarLomos(), texturaMate(), peluche("/habitacion/mandarina.webp", 0.17, 0.03), new THREE.TextureLoader().loadAsync("/habitacion/mandarina.webp"), ...["mascara-cielo", "ciudad"].map((n) => new THREE.TextureLoader().loadAsync(`/habitacion/${n}.webp`))]);
   mascaraCielo.generateMipmaps = ciudad.generateMipmaps = ciudad.flipY = false;
   mascaraCielo.minFilter = ciudad.minFilter = THREE.LinearFilter;
   const cielo = crearCielo(mascaraCielo, ciudad, quieto);
@@ -122,9 +129,9 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   /** Si la placa no da abasto, lo que se mueve se dibuja con menos resolución: es mejor eso que verlo a los saltos. */
   let calidad = 1, lentos = 0;
   const medir = () => {
-    const m = marco.parentElement!.getBoundingClientRect();
-    if (m.width < 1 || m.height < 1) return; // escondida o a medio acomodar: no hay dónde dibujar
-    [vw, vh] = [m.width, m.height];
+    const { offsetWidth: w, offsetHeight: h } = marco.parentElement!;
+    if (w < 1 || h < 1) return; // escondida o a medio acomodar: no hay dónde dibujar
+    [vw, vh] = [w, h];
     [Wc, Hc] = [marco.offsetWidth, marco.offsetHeight];
     Object.assign(base, { x: (Wc - vw) / 2, y: Hc - vh, w: vw });
     const dpr = Math.min(devicePixelRatio || 1, 2) * calidad;
@@ -151,8 +158,8 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   const rayo = new THREE.Raycaster();
   /** De la posición del puntero al lugar en la imagen, de 0 a 1. */
   const lugar = (e: { clientX: number; clientY: number }) => {
-    const m = marco.parentElement!.getBoundingClientRect();
-    return [(vista.x + ((e.clientX - m.left) / vw) * vista.w) / Wc, (vista.y + ((e.clientY - m.top) / vw) * vista.w) / Hc];
+    const [x, y] = enPagina(e);
+    return [(vista.x + (x / vw) * vista.w) / Wc, (vista.y + (y / vw) * vista.w) / Hc];
   };
   const apuntar = ([x, y]: number[]) => { const d = dirDe(x, y).normalize(); rayo.set(cam.position, d); return d; };
   const enPantalla = (p: THREE.Vector3) => { const q = p.clone().project(cam); return [((q.x + 1) / 2) * vw, ((1 - q.y) / 2) * vh]; };
@@ -174,7 +181,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   const matSol = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 
   medir0();
-  function medir0() { const m = marco.parentElement!.getBoundingClientRect(); [Wc, Hc, vw, vh] = [marco.offsetWidth, marco.offsetHeight, m.width, m.height]; }
+  function medir0() { const p = marco.parentElement!; [Wc, Hc, vw, vh] = [marco.offsetWidth, marco.offsetHeight, p.offsetWidth, p.offsetHeight]; }
   const borde = Math.max(0, (Wc - vw) / 2 / Wc) + 0.015;
   const fis = await crearFisica({ ojo: cam.position, izq: dirDe(borde, 0.8), der: dirDe(1 - borde, 0.8) });
   const { RAPIER, mundo } = fis;
@@ -218,7 +225,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     const cuerpo = mundo.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(hogar.p.x, hogar.p.y, hogar.p.z).setRotation(hogar.q).setCcdEnabled(true).setLinearDamping(0.15).setAngularDamping(plano ? 0.6 : 1.1));
     mundo.createCollider(forma.setDensity(dens).setFriction(0.75).setRestitution(plano ? 0.08 : 0.25), cuerpo);
     if (clase !== "cosa") cuerpo.setEnabled(false); else cuerpo.sleep();
-    const m: Movil = { id: nombre, radio, dura, libro, clase, ficha: libro && { titulo: libro.titulo, autor: libro.autor }, tapa: libro && `/libros/${libro.id}.webp`, malla, mat, cuerpo, hogar, estado: clase === "cosa" ? "suelto" : "guardado", sale: 0, antes: V(), aplaste: 0, vAplaste: 0 };
+    const m: Movil = { id: nombre, radio, dura, libro, clase, ficha: libro?.titulo ? { titulo: libro.titulo, autor: libro.autor } : undefined, tapa: libro && `/libros/${libro.id}.webp`, malla, mat, cuerpo, hogar, estado: clase === "cosa" ? "suelto" : "guardado", sale: 0, antes: V(), aplaste: 0, vAplaste: 0 };
     malla.position.copy(hogar.p);
     malla.quaternion.copy(hogar.q);
     malla.visible = clase !== "oculto";
@@ -245,7 +252,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     const t = a * 2 * Math.PI, f = b * Math.PI, d = [Math.sin(f) * Math.cos(t), Math.cos(f), Math.sin(f) * Math.sin(t)], k = 0.055 * (1 + 0.3 * ruido(d[0] * 2.5, d[1] * 2.5, d[2] * 2.5) + 0.1 * ruido(d[0] * 7, d[1] * 7, d[2] * 7));
     return d.map((x) => x * k);
   }));
-  agregar("bollo", geoBol, crearMaterial(u, ++id, { color: "#e6d3a3" }), RAPIER.ColliderDesc.ball(0.05), { p: V(0.56, 0.068, 1.5), q: new THREE.Quaternion() }, 0.05, undefined, 0.06, 7);
+  const bollo = agregar("bollo", geoBol, crearMaterial(u, ++id, { color: "#e6d3a3" }), RAPIER.ColliderDesc.ball(0.05), { p: V(0.56, 0.068, 1.5), q: new THREE.Quaternion() }, 0.05, undefined, 0.06, 7);
   const mate = agregar("mate", geometriaMate(), crearMaterial(u, ++id, { mapa: texMate }), RAPIER.ColliderDesc.roundCylinder(0.05, 0.036, 0.01), { p: V(MATE.x, 0.08, MATE.z), q: new THREE.Quaternion() }, 1.4);
   const porro = agregar("porro", geometriaPorro(), crearMaterial(u, ++id, {}), RAPIER.ColliderDesc.cuboid(PORRO.largo / 2, 0.0098, 0.0098), { p: V(CENICERO.x + 0.066, 0.06, CENICERO.z + 0.03), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -0.42, 0)) }, 0.6, undefined, 0.03);
   // Choca como una cajita y no como un cilindro: si no, rueda para siempre.
@@ -258,7 +265,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   const tapas = dibujarTapas();
   for (const v of VINILOS) {
     const m = agregar(v.id, geometriaVinilo(v), crearMaterial(u, ++id, { mapa: tapas }), RAPIER.ColliderDesc.cuboid(v.grosor / 2, v.alto / 2, v.ancho / 2), { p: v.p, q: new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), v.giro) }, 0.35, undefined, 0.15, 17, "vinilo");
-    Object.assign(m, { ficha: v.titulo && { titulo: v.titulo, autor: "Mandarina Extrema" }, tapa: v.tapa });
+    Object.assign(m, { ficha: v.titulo && { titulo: v.titulo, autor: "Mandarina Extrema" }, tapa: v.tapa, album: v.album });
   }
   hojasMonstera().forEach((h, i) => {
     const m = agregar(`hoja${i}`, h.geo, crearMaterial(u, ++id, {}), RAPIER.ColliderDesc.cuboid(h.tam.x * 0.36, 0.008, h.tam.z * 0.42), { p: h.p, q: h.q }, 0.06, undefined, 0.11, 8, "hoja");
@@ -332,7 +339,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
 
   // ───── Fuego, mate y porro ─────
   const fuego = crearFuego({ u, part, objetos: moviles, telas: cortinas });
-  /** El fuego se está apagando con el mate. */
+  /** El fuego se está apagando con el mate o con el agua de la planta. */
   let conMate = false;
   let encendido = true, carga = 1, paradoDesde = 0;
   const yerba = crearYerba(u, ++id, fis, (p) => {
@@ -341,17 +348,22 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   });
   escena.add(yerba.malla);
   const forma = (g: THREE.BufferGeometry, c: string) => colorear(g, c);
-  /** Pedacitos: vidrio, relleno de peluche con plumas, y astillas. */
+  /** Pedacitos de vidrio, del globo de la lámpara y de madera. */
   const astillas = {
     vidrio: crearYerba(u, ++id, fis, undefined, forma(new THREE.TetrahedronGeometry(0.02).scale(1, 0.25, 0.7), "#c9d8cc")),
     globo: crearYerba(u, ++id, fis, undefined, forma(new THREE.TetrahedronGeometry(0.022).scale(1, 0.3, 0.8), "#e6d5ab")),
-    pluma: crearYerba(u, ++id, fis, undefined, forma(new THREE.OctahedronGeometry(0.018, 0).scale(1.5, 0.22, 0.6), "#7fae9c"), 2.2),
-    relleno: crearYerba(u, ++id, fis, undefined, forma(new THREE.IcosahedronGeometry(0.014, 0), "#efe6cd"), 3.4),
     madera: crearYerba(u, ++id, fis, undefined, forma(new THREE.BoxGeometry(0.05, 0.007, 0.01), "#a8652f")),
   };
   const pedacitos = Object.values(astillas), azar = (x = 1) => (Math.random() - 0.5) * x;
   for (const x of pedacitos) escena.add(x.malla);
   const esparcir = (que: (typeof pedacitos)[number], n: number, p: THREE.Vector3, tam: number, v: THREE.Vector3, abre: number) => { for (let i = 0; i < n; i++) que.soltar(p.clone().add(V(azar(tam), azar(tam), azar(tam * 0.4))), v.clone().add(V(azar(abre), azar(abre), azar(abre)))); };
+
+  const regadera = crearRegadera(u, () => ++id, part, quieto, (nivel) => {
+    if (nivel === REBALSA && fuego.apagar(V(MONSTERA.x, 0.05, MONSTERA.z + 0.2))) conMate = true;
+    guardarEstado();
+  });
+  escena.add(regadera.grupo);
+  const regar = () => { regadera.regar(); despertar(); };
 
   // ───── Lámpara ─────
   const enCasa = () => lampara.malla.position.distanceTo(lampara.hogar.p) < 0.07 && V(0, 1, 0).applyQuaternion(lampara.malla.quaternion).y > 0.95;
@@ -484,13 +496,13 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   // ───── Estado ─────
   let enMano: Movil | null = null, sobre: Movil | null = null, metaNoche = 0, guardar = false, ultimoEstado = "";
   let tocando = false, mimos = 0, cursor: number[] | null = null;
-  const deLibro = (m: Movil | null) => (m ? { titulo: "", autor: "", ...m.ficha, disco: m.clase === "vinilo" } : null);
+  const deLibro = (m: Movil | null) => (m ? { titulo: "", autor: "", ...m.ficha, disco: m.clase === "vinilo", album: m.album, escritos: m.id === ESCRITOS } : null);
   const lejos = (m: Movil) => m.estado === "afuera" || (m.clase !== "cosa" ? m.estado !== "guardado" : m.malla.position.distanceTo(m.hogar.p) > 0.05);
   const avisar = () => {
     // Solo se lee el título de los libros y los discos.
     const t = !fuego.hay() && !enMano && !agarre && !tocando && sobre?.ficha ? sobre : null;
     const xy = t ? enPantalla(t.malla.position.clone().add(V(0, (t.libro ? t.libro.alto / 2 : 0.04) + (t.clase === "vinilo" ? 0.17 : 0), t.estado === "guardado" && t.libro ? t.libro.ancho / 2 : 0))) : [0, 0], n = t?.ficha;
-    const e: Estado = { sobre: n ? { titulo: n.titulo, autor: n.autor, x: Math.round(limitar(xy[0], 150, vw - 190)), y: Math.round(xy[1]) } : null, mano: deLibro(enMano), acercado, noche: !alumbra(), guardar, viajando: !!viaje, agarrando: !!agarre, fuego: fuego.hay(), sinLampara: lamparaRota, desordenado: caricias > 2 || moviles.some(lejos) || cortinas.some((c) => Math.abs(c.meta) > 0.05) || yerba.hay() || !encendido || lamparaRota || mouseRoto || porta.golpes > 0 || cortados > 0 || vidrios.hay() || pedacitos.some((x) => x.hay()) || fuego.hay() || fuego.danio() };
+    const e: Estado = { sobre: n ? { titulo: n.titulo, autor: n.autor, x: Math.round(limitar(xy[0], 150, vw - 190)), y: Math.round(xy[1]) } : null, mano: deLibro(enMano), acercado, instrumento: acercado && foco !== "biblioteca", noche: !alumbra(), viajando: !!viaje, agarrando: !!agarre, fuego: fuego.hay(), sinLampara: lamparaRota, desordenado: caricias > 2 || moviles.some(lejos) || cortinas.some((c) => Math.abs(c.meta) > 0.05) || yerba.hay() || !encendido || lamparaRota || mouseRoto || porta.golpes > 0 || cortados > 0 || vidrios.hay() || pedacitos.some((x) => x.hay()) || fuego.hay() || fuego.danio() || regadera.nivel() === REBALSA };
     const s = JSON.stringify(e);
     if (s !== ultimoEstado) { ultimoEstado = s; onEstado(e); }
   };
@@ -547,12 +559,20 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     } else if (azarosa === 1 || (azarosa === 0 && Math.random() < 0.5)) pegarAlAire();
     else { mimos = 4.5; pochi.enojar(0); }
   };
+  /** Una de las chicas la acarició de más. No cuenta para el gajo: ese hay que ganárselo. */
+  const defenderse = (como: Ataque) => {
+    mimos = 0;
+    bufido(); pochi.enojar(1);
+    const pega = como === "mordisco" ? mordisco : zarpazo;
+    if (quieto) pega(); else if (como === "mordisco") pochi.morder(pega); else pochi.rasgunar(pega, -2.4);
+    setTimeout(() => { pochi.enojar(caricias > 2 ? 1 : 0); if (vivo) despertar(); }, 3200);
+  };
   const guardarEstado = () => {
     clearTimeout(porGuardar);
     porGuardar = window.setTimeout(() => {
       const o: Record<string, number[]> = {};
       for (const m of moviles) if (m.estado === "suelto" && lejos(m)) { const p = m.cuerpo.translation(), q = m.cuerpo.rotation(); o[m.id] = [p.x, p.y, p.z, q.x, q.y, q.z, q.w].map((n) => +n.toFixed(4)); }
-      try { localStorage.setItem(CLAVE, JSON.stringify({ o, c: cortinas.map((c) => +c.meta.toFixed(3)), n: prendida ? 0 : 1, g: caricias, l: lamparaRota ? 1 : 0, r: mouseRoto ? 1 : 0, k: porta.golpes, d: cortados, v: vidrios.guardar(), z: moviles.filter((m) => m.estado === "afuera").map((m) => m.id), e: Object.fromEntries(Object.entries(astillas).map(([k, x]) => [k, x.guardar()])), y: yerba.guardar(), f: fuego.guardar(), a: encendido ? 0 : 1, m: +Math.max(0, carga).toFixed(2) })); } catch { /* sin permiso para guardar: la próxima arranca ordenada */ }
+      try { localStorage.setItem(CLAVE, JSON.stringify({ o, c: cortinas.map((c) => +c.meta.toFixed(3)), n: prendida ? 0 : 1, g: caricias, l: lamparaRota ? 1 : 0, r: mouseRoto ? 1 : 0, k: porta.golpes, d: cortados, v: vidrios.guardar(), z: moviles.filter((m) => m.estado === "afuera").map((m) => m.id), e: Object.fromEntries(Object.entries(astillas).map(([k, x]) => [k, x.guardar()])), y: yerba.guardar(), f: fuego.guardar(), a: encendido ? 0 : 1, m: +Math.max(0, carga).toFixed(2), w: regadera.nivel() })); } catch { /* sin permiso para guardar: la próxima arranca ordenada */ }
     }, 400);
   };
   const recuperar = () => {
@@ -570,7 +590,9 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
         m.cuerpo.setRotation({ x: x[3], y: x[4], z: x[5], w: x[6] }, false);
         m.cuerpo.sleep();
         ponerTapa(m);
+        if (CLAVES.has(m.id) && tapadoPorMuebles(m)) devolver(m);
       }
+      regadera.recuperar(d.w);
       cortinas.forEach((c, i) => { if (Number.isFinite(d.c?.[i])) { c.meta = limitar(d.c[i], -0.1, 1); c.x.fill(c.meta); } });
       prendida = !d.n;
       caricias = Number.isInteger(d.g) ? limitar(d.g, 0, 1e4) : 0;
@@ -623,7 +645,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
 
   // ───── Agarrar y soltar ─────
   type Agarre = { m?: Movil; c?: Cortina; de?: number; meta: THREE.Vector3; q: THREE.Quaternion; punto: number[]; quieto: number; donde: THREE.Vector3; vuelca: boolean; rastro: [number, number, number][] };
-  let agarre: Agarre | null = null, toque: { x: number; y: number; m?: Movil; c?: Cortina; punto: number[]; biblio: boolean; teclado?: boolean; pochi?: boolean; frasco?: string; porta?: boolean; guitarra?: boolean; estante?: boolean; id: number; movio: boolean } | null = null;
+  let agarre: Agarre | null = null, toque: { x: number; y: number; m?: Movil; c?: Cortina; punto: number[]; biblio: boolean; teclado?: boolean; pochi?: boolean; frasco?: string; porta?: boolean; guitarra?: boolean; estante?: boolean; planta?: boolean; id: number; movio: boolean } | null = null;
 
   const frascos = FRASCOS.map((f) => ({ ...f, x: BIB.x + f.x, y: BIB.base + f.estante * BIB.paso, z: BIB.z + BIB.fondo - 0.028 - f.r }));
   /** El frasco que está en esa dirección, y a qué distancia. */
@@ -634,6 +656,8 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   const chocaFijo = (d: THREE.Vector3, sinBiblioteca = false) =>
     mundo.castRayAndGetNormal(new RAPIER.Ray(cam.position, d), 9, true, undefined, undefined, undefined, undefined, (c: Collider) => fis.solidos.has(c.handle) && !(sinBiblioteca && (c.handle === fis.biblioteca || c.handle === fis.mueble)));
 
+  const TALLOS = [V(MONSTERA.x, 0.3, MONSTERA.z), V(MONSTERA.x, 0.85, MONSTERA.z)];
+  const hojasPuestas = () => moviles.filter((x) => x.clase === "hoja" && x.estado === "guardado");
   const buscar = (punto: number[]) => {
     const d = apuntar(punto);
     const [h] = rayo.intersectObjects(moviles.filter((m) => m.malla.visible).map((m) => m.malla), false);
@@ -645,10 +669,12 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     const m = h && porMalla.get(h.object), fr = acercado && biblio ? frascoEn() : null;
     if (porta.malla.visible) { const [g] = rayo.intersectObject(porta.malla, false); if (g && !(h && h.distance < g.distance) && g.distance < (otro?.timeOfImpact ?? 9)) return { porta: true, biblio: true }; }
     if (fr && !(h && h.distance < fr.d)) return { frasco: fr.cepa, biblio: true };
+    // Las hojas solo las arranca Pochi: tocar la planta es regarla. Los discos de la banda que se ven por atrás se pueden sacar igual.
+    const entreHojas = () => rayo.ray.distanceSqToSegment(TALLOS[0], TALLOS[1]) < 0.09 ** 2 || hojasPuestas().some((x) => rayo.ray.distanceToPoint(x.malla.position) < 0.07);
+    if (m?.estado === "guardado" && (m.clase === "hoja" ? h.distance < (fijo?.timeOfImpact ?? 9) + 0.03 : m.clase === "vinilo" && !m.album && entreHojas())) return { planta: true, biblio: false };
     if (m && (m.estado === "mano" || h.distance < ((m.estado === "guardado" ? otro : fijo)?.timeOfImpact ?? 9) + 0.03)) return { m, biblio: m.estado === "guardado" && m.clase === "libro" };
     // Las hojas tienen agujeros: alcanza con apuntar cerca.
-    const hoja = moviles.find((x) => x.clase === "hoja" && x.estado === "guardado" && rayo.ray.distanceToPoint(x.malla.position) < 0.07);
-    if (hoja) return { m: hoja, biblio: false };
+    if (fijo?.collider.handle === fis.maceta || entreHojas()) return { planta: true, biblio: false };
     if (fijo?.collider.handle === fis.teclado) return { teclado: true, biblio: false };
     if (fijo && fijo.collider.handle === fis.gata.handle) return { pochi: true, biblio: false };
     const t = (VENTANA.z + 0.02 - cam.position.z) / d.z, p = cam.position.clone().addScaledVector(d, t), b = (VENTANA.barral - p.y) / (VENTANA.barral - VENTANA.piso);
@@ -671,7 +697,6 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     m.estado = "agarrado";
     m.cuerpo.setEnabled(true);
     m.cuerpo.setGravityScale(0, true);
-    if (nuevo && m.clase === "hoja") arrancar();
     const plano = m.clase === "libro" || m.clase === "vinilo", q = plano ? FRENTE.clone() : m === mate || m === lampara || m === mandarinita ? new THREE.Quaternion() : m.clase === "hoja" ? new THREE.Quaternion().setFromEuler(new THREE.Euler(0.9, 0, 0.3)) : m === porro || m === mouse ? m.hogar.q.clone() : m.malla.quaternion.clone();
     if (m === mate) fuePochi = false;
     agarre = { m, meta: V(), q, punto, quieto: 0, donde: V(), vuelca: false, rastro: [] };
@@ -747,15 +772,19 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   const acercar = (a: keyof typeof FOCOS = "biblioteca") => { foco = a; acercado = true; paneo = paneoY; despertar(); };
   const alejar = () => { acercado = false; sobre = null; despertar(); };
 
+  const desarrugar = () => { arrugado(); const [x, y] = enPantalla(bollo.malla.position); onBollo(x, y); };
+
   // ───── Puntero ─────
   const enBoton = (e: Event) => (e.target as Element).closest?.("[data-ui]");
-  const marcar = (h: { m?: Movil; c?: Cortina; biblio: boolean; teclado?: boolean; pochi?: boolean; frasco?: string; porta?: boolean; guitarra?: boolean; estante?: boolean }) => {
+  let plantaMarcada = false;
+  const marcar = (h: { planta?: boolean; m?: Movil; c?: Cortina; biblio: boolean; teclado?: boolean; pochi?: boolean; frasco?: string; porta?: boolean; guitarra?: boolean; estante?: boolean }) => {
     if (piezasEstante[0].mat.propios.resalta.value !== (h.estante ? 0.35 : 0)) { for (const x of piezasEstante) x.mat.propios.resalta.value = h.estante ? 0.35 : 0; despertar(); }
+    if (plantaMarcada !== !!h.planta) { plantaMarcada = !!h.planta; for (const x of hojasPuestas()) x.mat.propios.resalta.value = plantaMarcada ? 0.35 : 0; despertar(); }
     const m = h.m;
     const nuevo = m && (acercado || m.estado !== "guardado" || m.clase !== "libro") ? m : null;
     if (nuevo !== sobre) { if (sobre) sobre.mat.propios.resalta.value = 0; sobre = nuevo; if (nuevo && nuevo.estado !== "mano") nuevo.mat.propios.resalta.value = 0.4; despertar(); }
-    marco.dataset.cursor = agarre || toque?.movio ? "agarrando" : h.porta ? "tocar" : h.m?.estado === "guardado" && h.m.clase === "libro" && !acercado ? "acercar" : h.m || h.c ? "agarrar" : (h.biblio || h.teclado || h.guitarra || h.estante) && !acercado ? "acercar" : h.teclado || h.guitarra || h.frasco ? "tocar" : h.pochi ? "acariciar" : "";
-    marco.classList.toggle("sobre-movil", !!(h.m || h.c || h.biblio || h.teclado || h.pochi || h.porta || h.guitarra || h.estante));
+    marco.dataset.cursor = agarre || toque?.movio ? "agarrando" : h.porta || h.planta ? "tocar" : h.m?.estado === "guardado" && h.m.clase === "libro" && !acercado ? "acercar" : h.m || h.c ? "agarrar" : (h.biblio || h.teclado || h.guitarra || h.estante) && !acercado ? "acercar" : h.teclado || h.guitarra || h.frasco ? "tocar" : h.pochi ? "acariciar" : "";
+    marco.classList.toggle("sobre-movil", !!(h.m || h.c || h.biblio || h.teclado || h.pochi || h.porta || h.guitarra || h.estante || h.planta));
   };
   let previo: number[] | null = null;
   const rasguear = (p: number[]) => {
@@ -784,13 +813,13 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     }
     toque = { x: e.clientX, y: e.clientY, ...h, punto, id: e.pointerId, movio: false };
     if (h.teclado && acercado) tocando = tocar(punto);
-    if (h.m || h.c || h.biblio || h.teclado || h.pochi || h.porta || h.guitarra || h.estante) { marco.setPointerCapture(e.pointerId); e.preventDefault(); }
+    if (h.m || h.c || h.biblio || h.teclado || h.pochi || h.porta || h.guitarra || h.estante || h.planta) { marco.setPointerCapture(e.pointerId); e.preventDefault(); }
     else if (acercado) toque.biblio = false;
   };
   const mover = (e: PointerEvent) => {
     if (inactivo()) return;
     const punto = lugar(e);
-    if (e.pointerType !== "touch" || toque) paneoY = limitar((e.clientY / vh - 0.15) / 0.7, 0, 1);
+    if (e.pointerType !== "touch" || toque) paneoY = limitar((enPagina(e)[1] / vh - 0.15) / 0.7, 0, 1);
     if (acercado) despertar();
     cursor = punto;
     rasguear(punto);
@@ -823,12 +852,13 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     if (agarre) soltar(Math.hypot(e.clientX - t.x, e.clientY - t.y) < 6);
     else if (e.type === "pointerup" && !t.movio) {
       if (t.porta) golpearPorta();
-      else if (t.m?.clase === "hoja" && t.m.estado === "guardado") { const m = t.m; arrancar(); aparecer(m, m.hogar.p, V(azar(0.8), 0.9, 0.7), V(azar(5), azar(5), azar(5))); m.cuerpo.setRotation(m.hogar.q, true); guardarEstado(); }
+      else if (t.planta) regar();
       else if (t.m?.estado === "guardado") { if (acercado || t.m.clase !== "libro") mostrar(t.m); else acercar(); }
       else if (t.m?.estado === "mano") { /* tocar el libro que ya se está mirando no hace nada */ }
       else if (t.m?.clase === "libro" || t.m?.clase === "vinilo") mostrar(t.m);
       else if (t.m === lampara && !lamparaRota) { prendida = !prendida; guardarEstado(); }
       else if (t.m === mouse && !mouseRoto) { rajadura(); mouse.cuerpo.wakeUp(); mouse.cuerpo.setLinvel({ x: 0, y: 0.35, z: 0 }, true); } // clic, clic
+      else if (t.m === bollo) desarrugar();
       else if (t.m === mate) { mate.cuerpo.wakeUp(); mate.cuerpo.setLinvel({ x: 0.35, y: 1.1, z: 0.1 }, true); mate.cuerpo.setAngvel({ x: 1, y: 0, z: -9 }, true); }
       else if (t.m === porro) { encendido = !encendido; porro.mat.propios.ascua.value = encendido ? 1 : 0; part.emitir("vapor", brasa(), 0.03, 1.2, V(0, 0.25, 0), 0.08); guardarEstado(); }
       else if (t.m) { t.m.cuerpo.wakeUp(); t.m.cuerpo.applyImpulse(V((Math.random() - 0.5) * 0.4, 2, 0.15).multiplyScalar(t.m.cuerpo.mass()), true); t.m.cuerpo.setAngvel({ x: 2, y: Math.random() * 3, z: Math.random() * 4 - 2 }, true); guardarEstado(); }
@@ -840,7 +870,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
       else if (t.frasco) onFrasco(t.frasco);
       else if (acercado && !t.biblio && !t.teclado && !t.guitarra) alejar();
       else if (t.biblio && !acercado) acercar();
-      if (t.m || t.c || t.biblio || t.teclado || t.pochi || t.porta || t.guitarra || t.estante) comerClic = performance.now();
+      if (t.m || t.c || t.biblio || t.teclado || t.pochi || t.porta || t.guitarra || t.estante || t.planta) comerClic = performance.now();
     }
     if (t.movio) comerClic = performance.now();
     marco.dataset.cursor = "";
@@ -891,6 +921,18 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     return mueve;
   };
 
+  /** Lo importante no se cae atrás del sillón: si va para ahí, rebota en la cortina y pasa por encima del respaldo. */
+  const zafar = (m: Movil) => {
+    const p = m.cuerpo.translation(), v = m.cuerpo.linvel();
+    if (Math.abs(p.x - SILLON.x) > SILLON.ancho / 2 + 0.1 || p.z > SILLON.z + 0.16 || p.y < SILLON.asiento || p.y > 1.4 || v.z < -1.2) return;
+    m.cuerpo.setLinvel({ x: v.x, y: p.y < SILLON.respaldo + 0.16 ? 0.9 : Math.max(v.y, -0.5), z: Math.max(v.z, 1.2) }, true);
+  };
+  /** Los muebles lo tapan por completo. */
+  const tapadoPorMuebles = (m: Movil) => {
+    const p = m.cuerpo.translation();
+    return [[0, 0], [0, 0.05], [-0.04, 0.02], [0.04, 0.02]].every(([x, y]) => { const d = V(p.x + x, p.y + y, p.z).sub(cam.position), l = d.length(), h = chocaFijo(d.normalize()); return !!h && h.timeOfImpact < l - 0.04; });
+  };
+  const escondido = new Map<Movil, number>();
   const simular = (dt: number) => {
     if (agarre?.m === mate) { // quieto en el aire, se vuelca; si se lo lleva rápido, se endereza
       const a = agarre, corrio = a.meta.distanceTo(a.donde);
@@ -910,7 +952,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
         b.setAngvel({ x: q.x * k, y: q.y * k, z: q.z * k }, true);
       }
       const vuelan = moviles.filter((m) => m.estado === "suelto" && m !== agarre?.m && !m.cuerpo.isSleeping());
-      for (const m of vuelan) { m.antes.copy(m.cuerpo.linvel() as THREE.Vector3); pasar(m); }
+      for (const m of vuelan) { m.antes.copy(m.cuerpo.linvel() as THREE.Vector3); pasar(m); if (CLAVES.has(m.id)) zafar(m); }
       mundo.step();
       for (const m of vuelan) if (m.estado === "suelto") {
         if (m !== porro && m.clase !== "hoja") pegar(m, m.antes);
@@ -919,6 +961,14 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
         if (g > 0.6) m.vAplaste = Math.max(m.vAplaste, Math.min(5, g * 1.5)); }
     }
     for (const m of moviles) if (m.estado === "suelto") { const p = m.cuerpo.translation(); if (p.y < -0.5 || p.y > 4 || Math.abs(p.x) > 4 || p.z > 3 || p.z < -0.5) devolver(m); }
+    // Y si igual terminó donde no se lo ve (atrás de la tele, por ejemplo), vuelve a su lugar.
+    for (const m of moviles) if (CLAVES.has(m.id) && m.estado === "suelto") {
+      const p = m.cuerpo.translation();
+      if (Math.abs(p.x - SILLON.x) < SILLON.ancho / 2 && p.z < SILLON.z && p.y < SILLON.asiento) { devolver(m); continue; }
+      const t = V().copy(m.cuerpo.linvel() as THREE.Vector3).length() < 0.08 && lejos(m) ? (escondido.get(m) ?? 0) + dt : 0;
+      escondido.set(m, t);
+      if (t > 0.5) { escondido.set(m, 0); if (tapadoPorMuebles(m)) devolver(m); }
+    }
   };
 
   const correrCortinas = (dt: number) => {
@@ -965,7 +1015,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     // Los vinilos guardados no hacen sombra: están todos juntos adentro del mueble.
     for (const c of cortinas) u.abertura.value[c.lado < 0 ? "x" : "y"] = VENTANA.abierta * (1 - limitar(c.x[Math.round(NB / 2)], 0, 1));
     const visibles = moviles.filter((m) => m.malla.visible && (m.estado === "mano" || (m.clase === "vinilo" && m.estado === "guardado")));
-    const sueltas = [...moviles, ...cortinas, ...pochi.piezas, ...chicas.piezas, ...vidrios.piezas, ...piezasEstante, porta];
+    const sueltas = [...moviles, ...cortinas, ...pochi.piezas, ...chicas.piezas, ...vidrios.piezas, ...piezasEstante, ...regadera.piezas, porta];
     for (const m of visibles) m.malla.visible = false;
     escena.overrideMaterial = matSol;
     r.setRenderTarget(tSol);
@@ -1022,6 +1072,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     u.hora.value = (ahora / 1000) % 1000;
     if (volcar(dt)) mueve = true;
     if (yerba.paso(dt)) mueve = true;
+    if (regadera.paso(dt)) mueve = true;
     for (const x of pedacitos) if (x.paso(dt)) mueve = true;
     if (porta.tiembla > 0) { porta.tiembla = Math.max(0, porta.tiembla - dt); ponerPorta(); mueve = true; }
     if (quemar(dt)) mueve = true;
@@ -1031,6 +1082,8 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     const miraA = cursor && !quieto ? cam.position.clone().addScaledVector(dirDe(cursor[0], cursor[1]).normalize(), 4.2) : null;
     // Las chicas esperan a que se esté mirando la habitación: así siempre se las ve entrar.
     if (!inactivo() && chicas.actualizar(dt, { quieto, susto: fuego.hay(), pochi: pochi.enCasa() && !pochi.ocupada() ? pochi.grupo.position : null })) mueve = true;
+    const ataque = chicas.ataque();
+    if (ataque) defenderse(ataque);
     if (chicas.mimando()) mimos = Math.max(mimos, 0.25);
     if (pochi.actualizar(quieto ? 0.0001 : dt, { mirada: miraA, mimos: mimos > 0 && pochi.enCasa(), susto: fuego.hay() || u.bruma.value > 0.25 })) mueve = true;
     // Con todo quieto la física no avanza sola, y sin un paso no se entera de que Pochi volvió: no se la podría tocar.
@@ -1086,13 +1139,16 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     if (cielo.dias() > 0) lograr("dia");
     if (fuego.cortinas() >= CORTINAS) lograr("cortinas");
     cielo.guardar();
+    if (regadera.secar()) { guardarEstado(); despertar(); }
     if (!document.hidden && !pedido && (quieto || inactivo())) pedido = requestAnimationFrame(cuadroA);
   }, 1000);
   const callarse = () => { if (document.hidden) sonarLluvia(0); };
   document.addEventListener("visibilitychange", callarse);
 
   return {
-    acercar, alejar, tocar,
+    acercar, alejar, tocar, desarrugar, regar,
+    /** El bollo se vuelve a arrugar. */
+    arrugar: () => arrugado(0.35),
     /** Diez segundos con la habitación derretida. */
     viajar: () => { terminarViaje(); acercado = false; vista.k = 0; encuadrar(); viaje = crearViaje(u, marco, quieto); marco.classList.add("viajando"); despertar(); avisar(); },
     /** Cuántos muñecos quedaron sin cabeza. */
@@ -1104,12 +1160,11 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     luz: () => { if (lamparaRota) return; prendida = !prendida; guardarEstado(); despertar(); avisar(); },
     cortinas: () => { const m = cortinas.some((c) => c.meta < 0.5) ? 1 : 0; for (const c of cortinas) { c.fila = 0; c.meta = m; } guardarEstado(); despertar(); },
     guardarLibro: () => { if (enMano) devolver(enMano); despertar(); avisar(); },
-    dejarLibro: () => { if (!enMano) return; empezar(enMano, [0.5, 0.86]); setTimeout(() => { soltar(true); despertar(); avisar(); }, 380); },
-    ordenar: () => { caricias = mimos = volcado = 0; enojada = fuePochi = conMate = false; logrados.clear(); cortados = 0; munecos.dejar(0); cielo.descansar(); pochi.calmar(); fuego.limpiar(); yerba.limpiar(); for (const x of pedacitos) x.limpiar(); arreglarLampara(); arreglarMouse(); vidrios.limpiar(); porta.golpes = porta.tiembla = 0; ponerPorta(); rafaga = 0; cielo.u.charco.value.z = 0; encendido = true; carga = 1; porro.mat.propios.ascua.value = 1; for (const m of moviles) if (lejos(m)) devolver(m); for (const c of cortinas) { c.fila = 0; c.meta = 0; } guardarEstado(); despertar(); onOrdenar(); },
+    ordenar: () => { caricias = mimos = volcado = 0; enojada = fuePochi = conMate = false; logrados.clear(); cortados = 0; munecos.dejar(0); cielo.descansar(); pochi.calmar(); fuego.limpiar(); yerba.limpiar(); regadera.limpiar(); for (const x of pedacitos) x.limpiar(); arreglarLampara(); arreglarMouse(); vidrios.limpiar(); porta.golpes = porta.tiembla = 0; ponerPorta(); rafaga = 0; cielo.u.charco.value.z = 0; encendido = true; carga = 1; porro.mat.propios.ascua.value = 1; for (const m of moviles) if (lejos(m)) devolver(m); for (const c of cortinas) { c.fila = 0; c.meta = 0; } guardarEstado(); despertar(); onOrdenar(); },
     cielo,
     /** Para las pruebas automáticas. */
     teclas: () => [0.3, TECLADO.blancas - 0.7, 14.5].map((i) => enPantalla(V(-TECLADO.largo / 2 + 0.02 + i * anchoTecla, TECLADO.alto + 0.005, TECLADO.zTeclas + 0.05).applyQuaternion(qTec).add(oTec))),
-    mirar: () => ({ moviles: moviles.map((m) => ({ id: m.id, estado: m.estado, p: m.malla.position.toArray().map((n) => +n.toFixed(3)), xy: enPantalla(m.malla.position).map(Math.round), duerme: m.cuerpo.isSleeping() })), cortinas: cortinas.map((c) => +c.x[15].toFixed(2)), quieto: !pedido, calidad, acercado, lamparaRota, mouseRoto, alumbra: alumbra(), vidrios: vidrios.piezas.map((v) => v.estado), porta: porta.golpes, xyPorta: enPantalla(porta.malla.position), cortados, xyEstante: enPantalla(munecos.grupo.position.clone().add(V(0.2, 0.12, 0))), cortinasQuemadas: +fuego.cortinas().toFixed(2), logrados: [...logrados], arden: moviles.filter((m) => m.mat.propios.ascua.value > 0 && m.dura).map((m) => m.id), quemados: moviles.filter((m) => m.mat.propios.carbon.value > 0.3).length, viaje: !!viaje, frascos: frascos.map((f) => enPantalla(V(f.x, f.y + f.alto * 0.4, f.z + f.r))), fuego: Math.round(fuego.total()), yerba: yerba.malla.count, carga: +carga.toFixed(2), encendido, chicas: chicas.mirar(), pochi: pochi.enCasa(), caricias, ocupada: pochi.ocupada(), xyPochi: enPantalla(pochi.grupo.position.clone().add(V(0, 0.1, 0))) }),
+    mirar: () => ({ moviles: moviles.map((m) => ({ id: m.id, album: m.album, estado: m.estado, p: m.malla.position.toArray().map((n) => +n.toFixed(3)), xy: enPantalla(m.malla.position).map(Math.round), lomo: m.album && enPantalla(m.malla.position.clone().add(V(0, 0, VINILOS.find((v) => v.id === m.id)!.ancho / 2))), duerme: m.cuerpo.isSleeping() })), cortinas: cortinas.map((c) => +c.x[15].toFixed(2)), quieto: !pedido, calidad, acercado, lamparaRota, mouseRoto, alumbra: alumbra(), vidrios: vidrios.piezas.map((v) => v.estado), porta: porta.golpes, xyPorta: enPantalla(porta.malla.position), cortados, xyEscritos: (({ malla, libro }) => enPantalla(malla.position.clone().add(V(0.012, 0, libro!.ancho / 2))))(moviles.find((m) => m.id === ESCRITOS)!), xyEstante: enPantalla(munecos.grupo.position.clone().add(V(0.2, 0.12, 0))), cortinasQuemadas: +fuego.cortinas().toFixed(2), logrados: [...logrados], arden: moviles.filter((m) => m.mat.propios.ascua.value > 0 && m.dura).map((m) => m.id), quemados: moviles.filter((m) => m.mat.propios.carbon.value > 0.3).length, viaje: !!viaje, frascos: frascos.map((f) => enPantalla(V(f.x, f.y + f.alto * 0.4, f.z + f.r))), fuego: Math.round(fuego.total()), yerba: yerba.malla.count, carga: +carga.toFixed(2), encendido, chicas: chicas.mirar(), agua: regadera.nivel(), regando: regadera.regando(), xyPlanta: enPantalla(V(MONSTERA.x, 0.15, MONSTERA.z + 0.13)), pochi: pochi.enCasa(), caricias, ocupada: pochi.ocupada(), xyPochi: enPantalla(pochi.grupo.position.clone().add(V(0, 0.1, 0))) }),
     destruir: () => {
       vivo = false;
       cancelAnimationFrame(pedido);

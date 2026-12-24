@@ -1,14 +1,8 @@
-/** Cuerdas pulsadas (Karplus-Strong). Cada rasguido nuevo pasa al acorde siguiente. */
-const ACORDES = [
-  [45, 52, 57, 60, 64, 69], // La menor
-  [41, 48, 53, 57, 60, 65], // Fa
-  [48, 52, 55, 60, 64, 67], // Do
-  [43, 47, 50, 55, 59, 67], // Sol
-];
-let ctx: AudioContext | null = null, salida: AudioNode, acorde = -1, ultimo = -Infinity;
-/** Qué cuerdas sonaron del acorde de ahora, y si los anteriores se tocaron todos enteros. */
-let sonaron = new Set<number>(), racha = true;
-const ENTERO = 3;
+import { crearRasguido } from "./rasguido";
+
+/** Cuerdas pulsadas (Karplus-Strong). */
+let ctx: AudioContext | null = null, salida: AudioNode;
+const rasguido = crearRasguido();
 const notas = new Map<number, AudioBuffer>();
 
 /** Los navegadores solo dejan sonar después de un clic o un toque. */
@@ -46,23 +40,13 @@ function nota(midi: number) {
 /** Toca esas cuerdas. Devuelve si con eso se completaron los cuatro acordes seguidos. */
 export function pulsar(cuerdas: number[]) {
   if (!ctx || ctx.state !== "running") return false;
-  const ahora = performance.now();
-  // Si se deja de tocar un rato, se empieza de nuevo por el primero.
-  if (ahora - ultimo > 4000) acorde = -1;
-  if (ahora - ultimo > 550) {
-    racha = acorde < 0 || acorde === ACORDES.length - 1 || (racha && sonaron.size >= ENTERO);
-    acorde = (acorde + 1) % ACORDES.length;
-    sonaron = new Set();
-  }
-  const antes = sonaron.size;
-  for (const c of cuerdas) sonaron.add(c);
-  ultimo = ahora;
+  const { notas: acorde, completo } = rasguido(cuerdas, performance.now());
   cuerdas.forEach((c, i) => {
     const s = ctx!.createBufferSource(), v = ctx!.createGain();
-    s.buffer = nota(ACORDES[acorde][c]);
+    s.buffer = nota(acorde[c]);
     v.gain.value = 0.75 + Math.random() * 0.25;
     s.connect(v).connect(salida);
     s.start(ctx!.currentTime + i * 0.022);
   });
-  return racha && acorde === ACORDES.length - 1 && antes < ENTERO && sonaron.size >= ENTERO;
+  return completo;
 }

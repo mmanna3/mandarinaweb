@@ -5,9 +5,13 @@
     "**/*"
   ],
   "exclude": [
-    "dist"
+    "dist",
+    ".pruebas",
+    "playwright-report"
   ],
   "compilerOptions": {
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "jsx": "react-jsx",
     "jsxImportSource": "react"
   }

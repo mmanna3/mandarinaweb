@@ -8,7 +8,7 @@ export const LOGROS = [
   { id: "porros", nombre: "Fumar 2 porros" },
   { id: "dia", nombre: "Estar despierto un día completo" },
   { id: "mate", nombre: "Volcar el mate" },
-  { id: "fuego", nombre: "Apagar el fuego con el mate" },
+  { id: "fuego", nombre: "Apagar el fuego" },
   { id: "cortinas", nombre: "Quemar las cortinas" },
   { id: "desayuno", nombre: "Escuchar Canción para desayunar" },
   { id: "sensei", nombre: "Tocar El Sensei" },

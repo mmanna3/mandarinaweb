@@ -1,5 +1,8 @@
 # build output
 dist/
+.pruebas/
+test-results/
+playwright-report/
 # generated types
 .astro/
 

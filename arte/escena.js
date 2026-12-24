@@ -6,7 +6,8 @@ import { azar, caja, cilindro, elegir, fbm, hoja, malla, mat, ruido, semilla, su
 import { BIB, CENICERO, CUARTO, FICUS, FOTOS, FRASCOS, GUITARRA, HOJAS, LAMPARA, MONSTERA, MUEBLE, OCUPADO, PORTA, SILLON, TECLADO, TELE, VENTANA, VERDES } from '../src/components/habitacion/vivo/medidas.js';
 
 import { cenicero } from './flores.js';
-import { CEPAS, crearFrasco } from '../src/components/habitacion/vivo/frasco.ts';
+import { CEPAS } from '../src/data/cepas.ts';
+import { crearFrasco } from '../src/components/habitacion/vivo/frasco.ts';
 import { birome, teclado } from './musica.js';
 import * as F from '../src/components/habitacion/vivo/formas.js';
 
