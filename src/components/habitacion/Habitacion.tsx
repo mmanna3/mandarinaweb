@@ -21,6 +21,12 @@ const REDES = [
 const CUERDAS: [number[], number[]][] = [[[92.3, 17.741], [91.188, 40.268]], [[92.379, 17.735], [91.263, 40.3]], [[92.458, 17.728], [91.338, 40.332]], [[92.538, 17.722], [91.414, 40.364]], [[92.618, 17.716], [91.49, 40.396]], [[92.698, 17.71], [91.566, 40.428]]];
 const INICIAL: Estado = { sobre: null, mano: null, acercado: false, desordenado: false, noche: false, guardar: false, fuego: false };
 
+/** Las estrellas que titilan en el cielo de la ventana: lugar (en una imagen de 1440 × 810) y tamaño. */
+const ESTRELLAS = [
+  [246, 146, 4], [249, 207, 5], [321, 172, 3.5], [322, 199, 4.5], [335, 143, 5.5], [372, 178, 4], [391, 141, 6.5], [418, 203, 3.5], [441, 160, 5], [470, 190, 4], [474, 134, 3.5], [516, 174, 6], [548, 146, 4], [574, 197, 5], [612, 158, 4],
+  [252, 262, 5], [284, 240, 3.5], [306, 292, 4], [331, 251, 6], [369, 244, 4.5], [394, 283, 3.5], [427, 247, 6], [452, 291, 4], [481, 256, 4], [521, 238, 4.5], [578, 236, 5.5], [604, 291, 3.5],
+];
+
 export default function Habitacion() {
   const [lugar, setLugar] = useState<Lugar>("cuarto");
   const [letra, setLetra] = useState<string | null>(null);
@@ -95,6 +101,20 @@ export default function Habitacion() {
             <img key={cepa + n} className={`cuarto__fondo cuarto__detalle cuarto__frasco${n === "noche" ? " cuarto__noche" : ""}`} src={`/habitacion/frasco-${cepa}-${n}.webp`} style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }} alt="" />
           )))}
         </>}
+        <svg className="estrellas" viewBox="0 0 1440 810" aria-hidden="true">
+          <defs>
+            <radialGradient id="halo-luna"><stop offset="0" stopColor="#dbe9ff" stopOpacity=".62" /><stop offset=".3" stopColor="#bcd4fa" stopOpacity=".26" /><stop offset=".65" stopColor="#a9c5f0" stopOpacity=".07" /><stop offset="1" stopColor="#a9c5f0" stopOpacity="0" /></radialGradient>
+          </defs>
+          {/* Encima de la luna pintada en el fondo (arte/texturas.js), para que brille de verdad. */}
+          <circle className="luna__halo" cx="288" cy="177" r="105" fill="url(#halo-luna)" />
+          <path className="luna" d="M281.9 150A25.3 25.3 0 1 1 262.2 189.5A22.1 22.1 0 0 0 281.9 150Z" />
+          {ESTRELLAS.map(([x, y, r], i) => (
+            <g key={i} transform={`translate(${x} ${y})`} style={{ "--t": 1.7 + ((i * 7) % 11) * 0.23, "--d": -((i * 13) % 27) * 0.37, "--c": 5 + ((i * 5) % 9) * 0.7 } as CSSProperties}>
+              <circle r={r * 0.25} />
+              <path d={`M0 ${-r * 1.25}L${r * 0.13} ${-r * 0.13}L${r * 1.25} 0L${r * 0.13} ${r * 0.13}L0 ${r * 1.25}L${-r * 0.13} ${r * 0.13}L${-r * 1.25} 0L${-r * 0.13} ${-r * 0.13}Z`} />
+            </g>
+          ))}
+        </svg>
         <canvas ref={lienzo} className="cuarto__vivo" aria-hidden="true" />
         <svg ref={cuerdas} className="cuerdas" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {CUERDAS.map(([a, b], i) => <line key={i} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />)}

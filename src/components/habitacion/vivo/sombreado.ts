@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { REVELADO } from "./color.js";
-import { CAM, DETALLE, LUZ, PROF, QUEMA } from "./medidas.js";
+import { CAM, DETALLE, LUZ, PROF, QUEMA, VENTANA, VIDRIOS } from "./medidas.js";
 
 /** Lee una imagen sin que el navegador le toque los números: son datos, no colores. */
 async function datos(url: string) {
@@ -52,6 +52,8 @@ export async function crearUniformes() {
     tQuema: { value: null as THREE.Data3DTexture | null },
     /** Centro de las llamas y cuánto alumbran. */
     fogata: { value: new THREE.Vector4(0, 0.4, 1, 0) },
+    /** Cuánto dejan pasar las cortinas, desde el medio de la ventana hacia cada lado. */
+    abertura: { value: new THREE.Vector2(0.8, 0.8) },
     bruma: { value: 0 },
     hora: { value: 0 },
   };
@@ -172,6 +174,15 @@ export function crearComposicion(u: Uniformes, tColor: THREE.Texture, tTrazos: T
     fragmentShader: `${COMUN} ${REVELADO}
       uniform sampler3D tQuema; uniform vec4 fogata; uniform float bruma, hora;
       uniform sampler2D tColor, tTrazos; uniform vec3 ojo; uniform mat3 giro; uniform float esc;
+      uniform vec2 abertura;
+      // La luna entra por los vidrios: desde cada punto se va para atrás hasta la ventana y se mira si ahí hay vidrio, marco o cortina.
+      float luna(vec3 p, float b){
+        float l = p.z - .2; if (l < 0.) return 0.;
+        float x = p.x - 1.2 * l - ${f(VENTANA.x)}, y = p.y + 1.05 * l; b += .012 * l;
+        float ancho = ${f(VIDRIOS.ancho / 3)}, u = abs(fract(x / ancho + .5) - .5) * ancho;
+        return smoothstep(-abertura.x - b, -abertura.x + b, x) * (1. - smoothstep(abertura.y - b, abertura.y + b, x)) * (1. - smoothstep(ancho * .5 - .03 - b, ancho * .5 - .03 + b, u))
+          * smoothstep(.02 - b, .02 + b, abs(y - ${f(VIDRIOS.medio)})) * smoothstep(.92 - b, .92 + b, y) * (1. - smoothstep(${f(VIDRIOS.arriba)} - b, ${f(VIDRIOS.arriba)} + b, y)) * (1. - smoothstep(2.2, 3.1, l));
+      }
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
       float ns(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
       void main(){
@@ -206,11 +217,20 @@ export function crearComposicion(u: Uniformes, tColor: THREE.Texture, tTrazos: T
           vec3 luz = vec3(.5, .2, .045) * fogata.w / (.8 + df * df * 1.6);
           fuego += luz * (1. - negro * .6); pintura += luz * (.25 + pintura) * .9;
         }
+        vec3 dirL = giro * vec3((q.x * 2. - 1.) * ${f((th * 16) / 9)}, (1. - q.y * 2.) * ${f(th)}, -1.), pL = ojo + dirL * profundidad(q);
+        // Lo que ilumina, y el rayo mismo en el aire. Con la lámpara prendida no se ve.
+        float hayLuna = noche * (1. - bruma * .8);
+        float t0 = (3.1 - ojo.z) / dirL.z, t1 = profundidad(q), aire = 0.;
+        if (t1 > t0 && hayLuna > 0.) { for (int k = 0; k < 16; k++) aire += luna(ojo + dirL * mix(t0, t1, (float(k) + .2 + .6 * h(gl_FragCoord.xy)) / 16.), .03); aire *= (t1 - t0) / 16.; }
+        float pega = luna(pL, .012) * (.85 + .15 * ns(g * 70.)) * hayLuna, velo = pega * .15;
+        vec3 claro = vec3(.74, .88, 1.) * (pega * .22 * mix(1., .25 + dot(pintura, vec3(.45)), c.a) + aire * .12 * hayLuna);
         pintura = mix(pintura, pintura * vec3(.3, .2, .14), tinta) + (h(g * vec2(1920., 1080.)) - .5) * .022;
         float oscuro = 1. - (1. - sombra) * (1. - tinta * .75) * (1. - negro);
         float alfa = c.a + (1. - c.a) * oscuro;
-        vec3 sale = pintura * c.a + (vec3(.07, .035, .015) * oscuro + ceniza + fuego) * (1. - c.a);
+        vec3 sale = pintura * c.a + (vec3(.07, .035, .015) * oscuro + ceniza + fuego) * (1. - c.a) + claro * (1. - tinta * .6);
         float humo = bruma * smoothstep(-.15, .75, g.y + .12 * ns(g * 5. + vec2(hora * .06, 0.))) * .62;
+        // Además de aclarar, tiñe: así se ve blanca y azulada.
+        sale = mix(sale, vec3(.76, .87, 1.) * (c.a > .5 ? .35 + dot(pintura, vec3(.3)) : .9), velo); alfa += (1. - alfa) * velo;
         gl_FragColor = vec4(mix(sale, vec3(.2, .15, .11) * mix(1., .55, noche), humo), alfa + (1. - alfa) * humo);
       }`,
   });

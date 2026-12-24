@@ -111,7 +111,11 @@ export const ventana = () => lienzo(1536, 1715, (g, w, h) => {
   c.addColorStop(0, '#1b2a33'); c.addColorStop(0.45, '#54483f'); c.addColorStop(0.72, '#b5642c'); c.addColorStop(1, '#e09a45');
   g.fillStyle = c; g.fillRect(0, 0, w, h);
   g.fillStyle = '#f3dca4'; for (let i = 0; i < 90; i++) { g.globalAlpha = azar(0.3, 0.9); g.fillRect(azar(w), azar(760), 4, 4); } g.globalAlpha = 1;
-  g.beginPath(); g.arc(1200, 545, 78, -1.15, 2.1); g.arc(1166, 528, 68, 1.75, -0.78, true); g.fill();
+  // La luna, arriba a la izquierda, con su resplandor: de ahí viene el rayo que entra al cuarto.
+  const [lx, ly] = [262, 188], halo = g.createRadialGradient(lx + 40, ly + 15, 0, lx + 40, ly + 15, 330);
+  halo.addColorStop(0, 'rgba(190,212,245,.3)'); halo.addColorStop(0.35, 'rgba(175,200,238,.15)'); halo.addColorStop(0.7, 'rgba(165,192,232,.04)'); halo.addColorStop(1, 'rgba(160,190,230,0)');
+  g.fillStyle = halo; g.fillRect(0, 0, 620, 540);
+  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(lx + 14, ly + 6, 88, -1.613, 2.54); g.arc(lx - 24, ly - 13, 77, 2.035, -1.109, true); g.fill();
   for (const [base, col, luz] of [[960, '#6b4632', 0.14], [1090, '#4a2e22', 0.24], [1240, '#2a1a16', 0.34]]) {
     for (let x = -20; x < w;) {
       const bw = azar(80, 170), by = base - azar(20, 260);

@@ -665,6 +665,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   let viaje: Viaje | null = null;
   const terminarViaje = () => { viaje?.destruir(); viaje = null; marco.classList.remove("viajando"); };
   const pintar = () => {
+    for (const c of cortinas) u.abertura.value[c.lado < 0 ? "x" : "y"] = VENTANA.abierta * (1 - limitar(c.x[Math.round(NB / 2)], 0, 1));
     const visibles = moviles.filter((m) => m.estado === "mano");
     const sueltas = [...moviles, ...cortinas, ...pochi.piezas];
     for (const m of visibles) m.malla.visible = false;
