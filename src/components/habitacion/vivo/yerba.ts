@@ -7,9 +7,9 @@ import { crearMaterial, type Uniformes } from "./sombreado";
 
 const TOPE = 900, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-/** La yerba que se cae del mate: palitos y polvo que vuelan, pegan en lo primero que encuentran y ahí quedan. */
-export function crearYerba(u: Uniformes, id: number, fis: Fisica, alCaer: (p: THREE.Vector3) => void) {
-  const mat = crearMaterial(u, id, {}), geo = pintar(new THREE.OctahedronGeometry(0.0062, 0).scale(1.7, 0.55, 0.8), "#79873a");
+/** La yerba que se cae del mate: palitos y polvo que vuelan, pegan en lo primero que encuentran y ahí quedan. Con otra forma sirve también para vidrios, plumas y astillas. */
+export function crearYerba(u: Uniformes, id: number, fis: Fisica, alCaer: (p: THREE.Vector3) => void = () => {}, geo = pintar(new THREE.OctahedronGeometry(0.0062, 0).scale(1.7, 0.55, 0.8), "#79873a"), pesa = 9.8) {
+  const mat = crearMaterial(u, id, {});
   const malla = new THREE.InstancedMesh(geo, mat.solido, TOPE);
   malla.frustumCulled = false;
   malla.count = 0;
@@ -30,7 +30,7 @@ export function crearYerba(u: Uniformes, id: number, fis: Fisica, alCaer: (p: TH
       motas.forEach((x, i) => {
         if (!x.v) return;
         vuelan = true;
-        x.v.y -= 9.8 * dt;
+        x.v.y -= pesa * dt; if (pesa < 5) x.v.multiplyScalar(Math.max(0, 1 - 2.2 * dt));
         const l = x.v.length() * dt, d = x.v.clone().normalize();
         const h = fis.mundo.castRayAndGetNormal(new fis.RAPIER.Ray(x.p, d), l + 0.004, true, undefined, undefined, undefined, undefined, (c: Collider) => fis.solidos.has(c.handle));
         if (h && h.normal.y > 0.35) {
@@ -40,7 +40,8 @@ export function crearYerba(u: Uniformes, id: number, fis: Fisica, alCaer: (p: TH
           x.p.y += enManta ? 0.034 : 0.006 + Math.random() * 0.004;
           x.v = null;
           alCaer(x.p);
-        } else if (h) { x.v.addScaledVector(V(h.normal.x, h.normal.y, h.normal.z), -1.2 * x.v.dot(V(h.normal.x, h.normal.y, h.normal.z))); }
+        } else if (h && !h.normal.x && !h.normal.y && !h.normal.z) x.p.z += 0.02; // nació adentro de un mueble: sale para adelante
+        else if (h) { x.v.addScaledVector(V(h.normal.x, h.normal.y, h.normal.z), -1.2 * x.v.dot(V(h.normal.x, h.normal.y, h.normal.z))); }
         else x.p.addScaledVector(d, l);
         if (x.p.y < -0.2) x.v = null;
         ubicar(i);

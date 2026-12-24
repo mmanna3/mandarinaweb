@@ -55,6 +55,7 @@
 .en-letras .cuarto { transform-origin: 52% 92%; transform: scale(1.75); filter: brightness(0.7); }
 
 .en-frasco .cuarto { filter: brightness(0.4) blur(5px); }
+.en-foto .cuarto { filter: blur(3px); }
 
 .cuarto { touch-action: none; user-select: none; -webkit-user-select: none; }
 .cuarto__camara { position: absolute; inset: 0; transform-origin: 0 0; }
@@ -64,6 +65,8 @@
 /* Fondo sin lo que se mueve; encima va el lienzo en vivo, con la misma luz y la misma línea. */
 .cuarto__fondo { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
 .cuarto__noche { opacity: var(--noche, 0); filter: brightness(calc(1 - 0.32 * var(--tapada, 0))); }
+/* Con la lámpara apagada, pero de día (vivo/cielo.ts). */
+.cuarto__claro { opacity: calc(var(--noche, 0) * var(--claro, 0)); filter: brightness(calc(var(--brillo, 1) * (1 - 0.4 * var(--tapada, 0)))); }
 /* La biblioteca al doble de resolución (DETALLE, en vivo/medidas.js). */
 .cuarto__detalle { inset: auto; left: 56%; top: 12%; width: 44%; height: 74%; visibility: hidden; }
 .acercado .cuarto__detalle { visibility: visible; }
@@ -78,6 +81,16 @@
 /* Si hay un libro o una mandarina adelante, manda eso y no lo que está atrás. */
 .sobre-movil .objeto, .acercado .objeto, .acercado .pizarron a { pointer-events: none; }
 
+.estrellas { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; }
+.luna { fill: #fbfdff; filter: drop-shadow(0 0 3px #e6f0ff) drop-shadow(0 0 9px rgba(190, 215, 255, 0.85)); }
+.luna__halo { mix-blend-mode: screen; transform-origin: 288px 177px; animation: halo-luna 7s ease-in-out infinite; }
+@keyframes halo-luna { 50% { opacity: 0.75; scale: 1.07; } }
+.estrellas g circle { fill: #fff6dc; animation: estrella calc(var(--t) * 1s) ease-in-out calc(var(--d) * 1s) infinite; }
+.estrellas g path { fill: #fffbea; opacity: 0; animation: destello calc(var(--c) * 1s) ease-in-out calc(var(--d) * 1s) infinite; }
+/* El puntito late todo el tiempo, sin ritmo parejo; el destello en cruz aparece un instante cada tanto. */
+@keyframes estrella { 0%, 100% { opacity: 0.8; scale: 1; } 22% { opacity: 0.3; scale: 0.8; } 38% { opacity: 0.95; scale: 1.15; } 55% { opacity: 0.45; scale: 0.88; } 74% { opacity: 1; scale: 1.2; } }
+@keyframes destello { 0%, 80%, 100% { opacity: 0; scale: 0.2; rotate: 0deg; } 87% { opacity: 0.95; scale: 1; rotate: 12deg; } 91% { opacity: 0.4; scale: 0.6; } 94% { opacity: 0.8; scale: 0.85; rotate: 20deg; } }
+@media (prefers-reduced-motion: reduce) { .estrellas g circle { animation: none; opacity: 0.7; } .estrellas g path, .luna__halo { animation: none; } }
 .cuerdas { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; pointer-events: none; }
 .cuerdas line { stroke: #ffeec2; stroke-width: 1.2px; vector-effect: non-scaling-stroke; opacity: 0; }
 
@@ -113,7 +126,7 @@
   width: 5.24%;
   height: 1.685%;
   translate: -50% -50%;
-  filter: brightness(calc(1 - 0.62 * var(--noche, 0)));
+  filter: brightness(calc(1 - 0.62 * var(--penumbra, 0)));
 }
 .etiqueta__gira { animation: girar 1.8s linear infinite paused; }
 .suena .etiqueta__gira { animation-play-state: running; }
@@ -121,15 +134,15 @@
 .brillo-lampara {
   position: absolute;
   z-index: 4;
-  left: 70.39%;
-  top: 48.42%;
+  left: var(--lampara-x, 70.39%);
+  top: var(--lampara-y, 48.42%);
   width: 46%;
   aspect-ratio: 1;
   translate: -50% -50%;
   border-radius: 50%;
   background: radial-gradient(circle, rgba(255, 214, 130, 0.62) 0, rgba(255, 190, 95, 0.3) 14%, rgba(255, 165, 70, 0.12) 36%, transparent 68%);
   mix-blend-mode: screen;
-  filter: opacity(calc(1 - var(--noche, 0)));
+  filter: opacity(var(--lampara, 1));
   pointer-events: none;
   animation: titilar 7s ease-in-out infinite;
 }
@@ -162,7 +175,7 @@
 }
 
 /* El porro prendido: la brasa que respira y el humo (se dibuja en Humo.tsx). De dónde sale lo pone vivo/cuarto.ts. */
-.humo { position: absolute; z-index: 4; left: calc(var(--brasa-x) - 4.5%); top: calc(var(--brasa-y) - 38%); width: 9%; height: 38%; pointer-events: none; opacity: calc(var(--prendido, 0) * (1 - 0.35 * var(--noche, 0))); }
+.humo { position: absolute; z-index: 4; left: calc(var(--brasa-x) - 4.5%); top: calc(var(--brasa-y) - 38%); width: 9%; height: 38%; pointer-events: none; opacity: calc(var(--prendido, 0) * (1 - 0.35 * var(--penumbra, 0))); }
 .brasa { filter: opacity(var(--prendido, 0)); position: absolute; z-index: 4; left: var(--brasa-x); top: var(--brasa-y); width: 2.2%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 150, 50, 0.95) 0, rgba(255, 90, 20, 0.4) 18%, transparent 62%); mix-blend-mode: screen; pointer-events: none; animation: brasa 4.6s ease-in-out infinite; }
 @keyframes brasa { 0%, 100% { opacity: 0.45; } 38% { opacity: 1; } 55% { opacity: 0.8; } 70% { opacity: 0.55; } }
 
@@ -215,10 +228,11 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 
 /* Lo clickeable: una zona invisible y, al pasar, la misma imagen iluminada con su máscara. */
 .objeto { position: absolute; z-index: 4; border: 0; background: none; border-radius: 14px; }
-.objeto--discoteca { left: 47.8%; top: 43.5%; width: 26.4%; height: 33.5%; }
+.objeto--discoteca { left: 49.4%; top: 45.6%; width: 12.8%; height: 9%; }
+.objeto--foto { width: 1.9%; height: 4%; border-radius: 3px; }
+.objeto--foto:hover { box-shadow: 0 0 0 0.12cqw #ffe9b0, 0 0 1.2cqw rgba(255, 225, 150, 0.7); }
 .objeto--letras { left: 34%; top: 82%; width: 38.5%; height: 13.2%; }
 .objeto--tele { left: 8.8%; top: 69%; width: 12.6%; height: 27%; }
-.objeto--lampara { left: 68.35%; top: 44.8%; width: 4.1%; aspect-ratio: 1; border-radius: 50%; }
 
 .resalte {
   position: absolute;
@@ -249,7 +263,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
   transition: opacity 0.25s, transform 0.4s var(--salida);
   pointer-events: none;
 }
-.objeto--discoteca .cartelito { top: 42%; }
+.objeto--foto .cartelito { font-size: 24px; }
 .objeto:hover .cartelito, .objeto:focus-visible .cartelito { opacity: 1; transform: translate(-50%, -60%) rotate(-2deg); }
 
 .redes { position: absolute; top: 18px; right: 20px; display: flex; gap: 6px; transition: opacity 0.4s; }
@@ -259,10 +273,33 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .redes svg { width: 23px; height: 23px; }
 
 /* Libros y orden. */
-/* El estante de los muñecos, en la pared izquierda (lo genera arte/estante.mjs). La sombra cae del lado contrario a la lámpara. */
-.repisa { left: 0.25%; top: 17.2%; width: 12.5%; border-radius: 0; padding: 0; }
-.repisa img { display: block; width: 100%; height: auto; filter: brightness(calc(0.93 - 0.55 * var(--noche, 0))) saturate(calc(1 - 0.3 * var(--noche, 0))) drop-shadow(-0.35cqw 0.5cqw 0.3cqw rgba(45, 18, 4, 0.5)); }
-.repisa:hover img, .repisa:focus-visible img { filter: brightness(calc(1.08 - 0.5 * var(--noche, 0))) drop-shadow(-0.35cqw 0.5cqw 0.3cqw rgba(45, 18, 4, 0.5)); }
+/* El estante de los muñecos, en la pared izquierda. Las partes las genera arte/estante.mjs y las mueve Repisa.tsx. */
+.repisa { left: 0.25%; top: 17.2%; width: 12.5%; aspect-ratio: 778 / 402; border-radius: 0; padding: 0; }
+.repisa__munecos { position: absolute; inset: 0; pointer-events: none; filter: brightness(calc(0.93 - 0.55 * var(--penumbra, 0))) saturate(calc(1 - 0.3 * var(--penumbra, 0))) drop-shadow(-0.35cqw 0.5cqw 0.3cqw rgba(45, 18, 4, 0.5)); }
+.repisa:hover .repisa__munecos, .repisa:focus-visible .repisa__munecos { filter: brightness(calc(1.04 - 0.5 * var(--penumbra, 0))) drop-shadow(-0.35cqw 0.5cqw 0.3cqw rgba(45, 18, 4, 0.5)); }
+.repisa__munecos img, .repisa__capa { position: absolute; }
+.repisa__munecos img { display: block; max-width: none; }
+.repisa__capa { inset: 0; }
+.repisa__pelusa { position: absolute; left: 67%; top: 42%; width: 3%; aspect-ratio: 1; border-radius: 45% 55% 60% 40%; background: #f4ecd4; box-shadow: 0 0 0 0.05cqw #22130b; opacity: 0; }
+.repisa__chispa { position: absolute; left: 27%; top: 57%; width: 5%; aspect-ratio: 1; translate: -50% -50%; opacity: 0; background: radial-gradient(circle, #fff6c8 0 18%, #ffb52e 30%, #e0521a 46%, transparent 60%); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 95%, 50% 72%, 21% 95%, 32% 57%, 2% 35%, 39% 35%); }
+.repisa__cruces { position: absolute; overflow: visible; fill: none; stroke: #22130b; stroke-width: 6; stroke-linecap: round; opacity: 0; }
+
+/* El rasguñón de Pochi, encima de todo. */
+.rasguno { position: fixed; z-index: 30; width: min(62vmin, 620px); translate: -50% -50%; rotate: 9deg; overflow: visible; pointer-events: none; animation: rasguno-se-va 3s forwards; }
+.rasguno path { fill: #8f1d12; stroke: #22130b; stroke-width: 2.4; stroke-linejoin: round; clip-path: inset(0 -10% 100% -10%); animation: rasgar 0.13s ease-in forwards; }
+@keyframes rasgar { to { clip-path: inset(-5% -10% -5% -10%); } }
+@keyframes rasguno-se-va { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ───────────── Una foto de la pared, ampliada ───────────── */
+.foto { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(24, 12, 5, 0.62); animation: aparecer 0.3s; }
+.foto figure { position: relative; width: min(860px, 80vw, 118vh); padding: 22px 22px 0; background: #f0e4c6; color: #3a1f10; rotate: -1.6deg; box-shadow: 0 30px 70px rgba(10, 4, 0, 0.7); animation: revelar-foto 0.55s var(--salida); }
+.foto img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; filter: sepia(0.14) saturate(0.95) contrast(0.98); }
+.foto figcaption { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 14px 4px 20px; font: 400 32px/1 var(--font-birome), cursive; }
+.foto figcaption a { font-size: 25px; color: #a8431f; text-decoration: underline; text-underline-offset: 4px; }
+.foto__paso { position: absolute; top: 50%; width: 52px; height: 52px; border-radius: 50%; background: #efdfb6; color: #3a1f10; font: 400 34px/1 var(--font-birome), cursive; }
+.foto__paso--antes { left: 3vw; }
+.foto__paso--despues { right: 3vw; }
+@keyframes revelar-foto { from { transform: scale(0.12) translate(-6%, -60%) rotate(9deg); opacity: 0.3; } }
 
 .libro-cartel, .libro-aviso, .papelito {
   position: absolute;

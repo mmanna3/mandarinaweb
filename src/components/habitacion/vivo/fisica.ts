@@ -47,11 +47,9 @@ export async function crearFisica(limites: { ojo: THREE.Vector3; izq: THREE.Vect
   caja(0.54, 0.41, 0.36, [TELE.x, 0.435, TELE.z], g);
 
   const arriba = MUEBLE.alto + 0.02;
-  caja(MUEBLE.ancho + 0.05, arriba, MUEBLE.fondo + 0.03, [MUEBLE.x, arriba / 2, MUEBLE.z + MUEBLE.fondo / 2]);
+  const mueble = caja(MUEBLE.ancho + 0.05, arriba, MUEBLE.fondo + 0.03, [MUEBLE.x, arriba / 2, MUEBLE.z + MUEBLE.fondo / 2]);
   caja(0.56, 0.14, 0.42, [MUEBLE.x - 0.47, arriba + 0.07, MUEBLE.z + 0.235]);
   caja(0.3, 0.3, 0.03, [MUEBLE.x - 0.04, arriba + 0.15, MUEBLE.z + 0.09], new THREE.Euler(-0.2, 0.06, 0));
-  poner(RAPIER.ColliderDesc.ball(0.135), [MUEBLE.x + 0.67, arriba + 0.17, MUEBLE.z + 0.2]);
-  cilindro(0.08, 0.045, [MUEBLE.x + 0.67, arriba, MUEBLE.z + 0.2]);
   // El bol: fondo y un anillo de tablitas inclinadas.
   const bol = [MUEBLE.x + 0.4, arriba, MUEBLE.z + 0.29];
   cilindro(0.06, 0.022, bol);
@@ -72,6 +70,6 @@ export async function crearFisica(limites: { ojo: THREE.Vector3; izq: THREE.Vect
   const teclado = caja(TECLADO.largo, 0.08, 0.31, [TECLADO.x, TECLADO.alto - 0.04, TECLADO.z], gt);
   caja(0.6, TECLADO.alto - 0.08, 0.05, [TECLADO.x, (TECLADO.alto - 0.08) / 2, TECLADO.z], gt);
   const gata = poner(RAPIER.ColliderDesc.roundCuboid(0.15, 0.04, 0.06, 0.035), [POCHI.x, POCHI.y + 0.087, POCHI.z], new THREE.Euler(0, POCHI.giro, 0));
-  return { RAPIER, mundo, solidos, biblioteca: biblioteca.handle, teclado: teclado.handle, cenicero: cenicero.handle, gata };
+  return { RAPIER, mundo, solidos, biblioteca: biblioteca.handle, mueble: mueble.handle, teclado: teclado.handle, cenicero: cenicero.handle, gata };
 }
 export type Fisica = Awaited<ReturnType<typeof crearFisica>>;

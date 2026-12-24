@@ -1,4 +1,4 @@
-// Uso: node render.mjs [--capa dia|noche|detalle-dia|detalle-noche|frascos] [--boceto [--noche]] [--alternativas] [--ancho 2560] [--muestras 400] [--salida carpeta]
+// Uso: node render.mjs [--capa dia|noche|claro|detalle-dia|detalle-noche|detalle-claro|frascos|cielo] [--boceto [--noche|--claro]] [--alternativas] [--ancho 2560] [--muestras 400] [--salida carpeta]
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, normalize } from 'node:path';
@@ -45,10 +45,12 @@ const aBuffer = (u) => Buffer.from(u.split(',')[1], 'base64');
 const revelar = async (pag) => { const x = await pag.evaluate((ms, m) => window.revelar(ms, m), segundos * 1000, muestras); console.log(`${x.pasadas} pasadas`); return aBuffer(x.url); };
 /** Con --capa se rehace una sola, para probar rápido. */
 const toca = ([, n], detalle) => [n, undefined].includes(arg('capa')?.replace('detalle-', '')) && (!arg('capa') || arg('capa').startsWith('detalle-') === detalle);
+/** Con la lámpara prendida, apagada de noche y apagada de día. */
+const CAPAS = [['', 'dia'], ['&noche', 'noche'], ['&noche&claro', 'claro']];
 const web = join(raiz, 'public/habitacion');
 try {
   if (boceto || alternativas) {
-    const { pag, puntos } = await abrir(`${alternativas ? '&alternativas' : ''}${process.argv.includes('--noche') ? '&noche' : ''}`);
+    const { pag, puntos } = await abrir(`${alternativas ? '&alternativas' : ''}${process.argv.includes('--noche') ? '&noche' : ''}${process.argv.includes('--claro') ? '&noche&claro' : ''}`);
     await writeFile(join(salida, 'puntos.json'), JSON.stringify(puntos));
     await writeFile(join(salida, 'habitacion.png'), await revelar(pag));
     if (alternativas) {
@@ -59,7 +61,7 @@ try {
     // Las capas de la web, sin lo que se mueve: con luz y de noche, enteras y con el detalle de la biblioteca.
     await mkdir(web, { recursive: true });
     const exacto = (u, n) => sharp(aBuffer(u)).removeAlpha().webp({ lossless: true, effort: 5 }).toFile(join(web, `${n}.webp`));
-    await Promise.all([['', 'dia'], ['&noche', 'noche']].filter((c) => toca(c, false)).map(async ([k, n]) => {
+    await Promise.all(CAPAS.filter((c) => toca(c, false)).map(async ([k, n]) => {
       const { pag, puntos } = await abrir(`&fijo&volumen${k}`);
       await sharp(await revelar(pag)).webp({ quality: 84 }).toFile(join(web, `${n}.webp`));
       await exacto(await pag.evaluate(() => window.luz()), `luz-${n}`);
@@ -75,13 +77,20 @@ try {
       }
       await pag.close();
     }));
-    await Promise.all([['', 'dia'], ['&noche', 'noche']].filter((c) => toca(c, true)).map(async ([k, n]) => {
+    await Promise.all(CAPAS.filter((c) => toca(c, true)).map(async ([k, n]) => {
       const { pag } = await abrir(`&fijo&detalle${k}`);
       await sharp(await revelar(pag)).webp({ quality: 80 }).toFile(join(web, `detalle-${n}.webp`));
       if (!k) await exacto(await pag.evaluate(() => { const c = document.querySelector('canvas'); return window.profundidad(c.width, c.height); }), 'detalle-prof');
       await pag.close();
     }));
-    if (['frascos', undefined].includes(arg('capa'))) await Promise.all(FRASCOS.flatMap(({ cepa }) => [['', 'dia'], ['&noche', 'noche']].map(async ([k, n]) => {
+    // El cielo se pinta en vivo: por dónde se ve, y la ciudad que tiene abajo.
+    if (['cielo', undefined].includes(arg('capa'))) {
+      const { pag } = await abrir('&fijo');
+      await sharp(aBuffer(await pag.evaluate(() => window.mascara('cielo')))).greyscale().webp({ lossless: true, effort: 5 }).toFile(join(web, 'mascara-cielo.webp'));
+      await exacto(await pag.evaluate(() => window.ciudad()), 'ciudad');
+      await pag.close();
+    }
+    if (['frascos', 'claro', undefined].includes(arg('capa'))) await Promise.all(FRASCOS.flatMap(({ cepa }) => CAPAS.filter(([, n]) => arg('capa') !== 'claro' || n === 'claro').map(async ([k, n]) => {
       const { pag } = await abrir(`&fijo&frasco=${cepa}${k}`);
       await sharp(await revelar(pag)).webp({ quality: 82 }).toFile(join(web, `frasco-${cepa}-${n}.webp`));
       await pag.close();

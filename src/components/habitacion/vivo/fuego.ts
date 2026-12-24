@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { crearMaterial, Uniformes } from "./sombreado";
-import { CENICERO, QUEMA, SILLON, VENTANA } from "./medidas.js";
+import { BIB, CENICERO, MUEBLE, QUEMA, SILLON, VENTANA } from "./medidas.js";
 import type { Particulas } from "./particulas";
 import { chispazo, chistido, rugido } from "./sonidos";
 
@@ -36,7 +36,7 @@ export function crearFuego({ u, part, objetos, telas }: { u: Uniformes; part: Pa
   const en = (p: THREE.Vector3) => { const i = Math.floor((p.x - QUEMA.min[0]) / C), j = Math.floor(p.y / C), k = Math.floor(p.z / C); return i < 0 || j < 0 || k < 0 || i >= NX || j >= NY || k >= NZ ? -1 : ind(i, j, k); };
   const donde = (n: number, p = V()) => p.set(QUEMA.min[0] + ((n % NX) + 0.5) * C, (Math.floor(n / NX) % NY + 0.5) * C, (Math.floor(n / (NX * NY)) + 0.5) * C);
 
-  // Qué se quema: la alfombra (con sus papeles) y la cáscara del sillón.
+  // Qué se quema: la alfombra (con sus papeles), la cáscara del sillón y las tablas de la biblioteca y del mueble de los discos.
   const caja = (p: THREE.Vector3, c: number[], m: number[]) => Math.max(Math.abs(p.x - c[0]) - m[0] / 2, Math.abs(p.y - c[1]) - m[1] / 2, Math.abs(p.z - c[2]) - m[2] / 2);
   const { x: sx, z: sz, ancho, fondo, asiento, respaldo, brazo } = SILLON, inflamables: number[] = [], p0 = V();
   for (let n = 0; n < TOTAL; n++) {
@@ -50,6 +50,15 @@ export function crearFuego({ u, part, objetos, telas }: { u: Uniformes; part: Pa
     if (d < 0.07 && d > -0.085) dura[n] = 34;
     // La parte de la manta que cuelga por delante.
     if (caja(p0, [sx + 0.42, 0.33, sz + fondo + 0.05], [0.74, 0.4, 0.2]) < 0) dura[n] = 16;
+    const bx = p0.x - BIB.x, bz = p0.z - BIB.z, mx = p0.x - MUEBLE.x, mz = p0.z - MUEBLE.z, G = C * 0.62;
+    if (Math.abs(bx) < BIB.ancho / 2 + G && bz > -0.03 && bz < BIB.fondo + G && p0.y < BIB.alto + G) {
+      const tabla = Math.min(...Array.from({ length: BIB.filas + 1 }, (_, i) => Math.abs(p0.y - 0.07 - i * BIB.paso)));
+      if (tabla < G || Math.abs(Math.abs(bx) - BIB.ancho / 2) < G || bz < C * 0.8) dura[n] = 46;
+    }
+    if (Math.abs(mx) < MUEBLE.ancho / 2 + G && mz > -0.03 && mz < MUEBLE.fondo + G && p0.y > 0.08 && p0.y < MUEBLE.alto + 0.03) {
+      const pared = Math.min(...[-2, -1, 0, 1, 2].map((i) => Math.abs(mx - (i * MUEBLE.ancho) / 4)));
+      if (Math.min(Math.abs(p0.y - 0.115), Math.abs(p0.y - 0.52), Math.abs(p0.y - MUEBLE.alto)) < G || pared < G || mz < C * 0.8) dura[n] = 46;
+    }
     if (dura[n]) inflamables.push(n);
   }
   carga.set(dura.map((d) => (d ? 1 : 0)));
@@ -80,7 +89,7 @@ export function crearFuego({ u, part, objetos, telas }: { u: Uniformes; part: Pa
     const q = V();
     for (let x = p.x - r; x <= p.x + r + 1e-6; x += C) for (let y = p.y - r; y <= p.y + r + 1e-6; y += C) for (let z = p.z - r; z <= p.z + r + 1e-6; z += C) { const n = en(q.set(x, y, z)); if (n >= 0) { const d = donde(n).distanceTo(p); if (d <= r + C * 0.5) f(n, d); } }
   };
-  const quemaObjeto = (o: Quemable) => o.dura > 0 && o.estado !== "mano";
+  const quemaObjeto = (o: Quemable) => o.dura > 0 && o.estado !== "mano" && o.malla.visible;
 
   const avanzar = () => {
     sucio = true;
@@ -131,7 +140,7 @@ export function crearFuego({ u, part, objetos, telas }: { u: Uniformes; part: Pa
       if (!l.arde) { // ¿le llega fuego de algún lado?
         if (l.resta <= 0 || !(total > 0)) continue;
         let x = 0;
-        if (o.estado !== "guardado" && c.y < 1.45) cerca(c, o.radio, (m) => { if (edad[m] > 0 && carga[m] > 0) x += 0.035; });
+        if (arden.length) cerca(c, o.radio, (m) => { if (edad[m] > 0 && carga[m] > 0) x += 0.035; });
         for (const t of paños) if (Math.abs(c.z - VENTANA.z) < 0.25) for (const m of t.arden) if (enPaño(t, m, q).distanceTo(c) < o.radio + 0.06) x += 0.05;
         if (x) calentarObjeto(o, Math.min(0.12, x));
         continue;
@@ -170,7 +179,9 @@ export function crearFuego({ u, part, objetos, telas }: { u: Uniformes; part: Pa
       if (Math.random() < I + 0.25) una(donde(n, q).add(V(a() * C, 0.005, a() * C)), I);
     }
     for (const t of paños) for (const n of t.arden) if (Math.random() < dt * 7) una(enPaño(t, n, q).add(V(a() * 0.05, 0, 0.03)), Math.min(1, t.edad[n]), 1.25);
-    for (const o of objetos) { const l = llamas.get(o.id); if (l?.arde) for (let v = dt * 26; v > Math.random(); v--) una(q.copy(o.malla.position).add(V(a() * o.radio * 1.1, a() * o.radio * 0.7, a() * o.radio * 0.8 + 0.02)), Math.min(1, l.edad / 1.5) * Math.min(1, l.resta * 6), 1 + o.radio); }
+    // Con muchos objetos prendidos, menos llamas por cada uno.
+    const prendidos = objetos.reduce((s, o) => s + (llamas.get(o.id)?.arde ? 1 : 0), 0), rinde = 26 * Math.min(1, 14 / Math.max(1, prendidos)) ** 0.8;
+    for (const o of objetos) { const l = llamas.get(o.id); if (l?.arde) for (let v = dt * rinde; v > Math.random(); v--) una(q.copy(o.malla.position).add(V(a() * o.radio * 1.1, a() * o.radio * 0.7, a() * o.radio * 0.8 + 0.02)), Math.min(1, l.edad / 1.5) * Math.min(1, l.resta * 6), 1 + o.radio); }
     if (Math.random() < dt * (1.5 + 14 * grande)) chispazo(0.3 + 0.7 * grande);
   };
 
@@ -219,14 +230,17 @@ export function crearFuego({ u, part, objetos, telas }: { u: Uniformes; part: Pa
       return total > 0 || !!frente || b.value > 0 || f.w > 0;
     },
     /** La brasa del porro apoyada en `p`. Devuelve si está quemando algo. */
-    apoyar(p: THREE.Vector3, dt: number, debajo: Quemable | null) {
+    apoyar(p: THREE.Vector3, dt: number, debajo: Quemable | null, mueble = false) {
       brasaEn = -1;
       let toca = false;
       const humito = () => { if (Math.random() < dt * 5) part.emitir("humo", p, 0.018, 1.6 + Math.random(), V((Math.random() - 0.5) * 0.06, 0.28, 0), 0.05); };
       if (debajo) { const l = llama(debajo); if (!l.arde && l.resta > 0) { calentarObjeto(debajo, dt * 0.24); humito(); toca = true; } }
       else if (Math.hypot(p.x - CENICERO.x, p.z - CENICERO.z) > CENICERO.r + 0.012 || p.y > 0.12) {
-        const q = V(p.x, p.y - 0.018, p.z), n = en(q);
-        if (n >= 0 && dura[n] && carga[n] > 0 && !edad[n] && (p.y > 0.12 || p.y < 0.075)) { calentar(n, dt * 0.21); if (edad[n] > 0) cerca(p, 0.05, (m) => { if (m !== n) calentar(m, 0.45); }); brasaEn = n; sucio = true; humito(); toca = true; }
+        // Contra un mueble, lo que se quema es la tabla que tiene atrás.
+        const q = mueble ? V(p.x, p.y, p.z - 0.05) : V(p.x, p.y - 0.018, p.z);
+        let n = en(q);
+        if (mueble) { n = -1; let d = 0.075; cerca(q, 0.075, (m, e) => { if (dura[m] && e < d) { d = e; n = m; } }); }
+        if (n >= 0 && dura[n] && carga[n] > 0 && !edad[n] && (mueble || p.y > 0.12 || p.y < 0.075)) { calentar(n, dt * 0.21); if (edad[n] > 0) cerca(p, 0.05, (m) => { if (m !== n) calentar(m, 0.45); }); brasaEn = n; sucio = true; humito(); toca = true; }
       }
       if (Math.abs(p.z - VENTANA.z) < 0.11 && p.y > 0.1) for (const t of paños) { let mejor = -1, d = 0.075; for (let n = 0; n < TELA.a * TELA.b; n++) { const e = enPaño(t, n).distanceTo(p); if (e < d) { d = e; mejor = n; } } if (mejor >= 0 && t.carga[mejor] > 0 && !t.edad[mejor]) { calentarPaño(t, mejor, dt * 0.4); sucio = true; humito(); toca = true; } }
       if (toca && total <= 0) contar();

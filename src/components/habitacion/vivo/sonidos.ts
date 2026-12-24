@@ -111,6 +111,52 @@ export function viaje(dura: number) {
   sale.gain.setValueAtTime(0, t); sale.gain.linearRampToValueAtTime(0.055, t + 1.6); sale.gain.setValueAtTime(0.055, t + dura - 2); sale.gain.linearRampToValueAtTime(0, t + dura);
   eco.delayTime.value = 0.42; vuelta.gain.value = 0.55;
   f.connect(sale); f.connect(eco).connect(vuelta).connect(eco); vuelta.connect(sale); sale.connect(c.destination);
-  [110, 164.8, 220, 277.2, 415.3].forEach((hz, i) => { const o = c.createOscillator(), l = c.createOscillator(), g = c.createGain(); o.type = i % 2 ? "triangle" : "sawtooth"; o.frequency.value = hz; l.frequency.value = 0.13 + i * 0.07; g.gain.value = 14 + i * 5; l.connect(g).connect(o.detune); o.connect(f); for (const x of [o, l]) { x.start(t); x.stop(t + dura + 0.1); osc.push(x); } });
+  [110, 164.8, 220, 277.2, 392].forEach((hz, i) => { const o = c.createOscillator(), l = c.createOscillator(), g = c.createGain(); o.type = i % 2 ? "triangle" : "sawtooth"; o.frequency.value = hz; l.frequency.value = 0.13 + i * 0.07; g.gain.value = 14 + i * 5; l.connect(g).connect(o.detune); o.connect(f); for (const x of [o, l]) { x.start(t); x.stop(t + dura + 0.1); osc.push(x); } });
   return () => { sale.gain.cancelScheduledValues(c.currentTime); sale.gain.setTargetAtTime(0, c.currentTime, 0.1); };
 }
+
+const mas = (ms: number, f: () => void) => setTimeout(f, ms);
+/** Un tono que cae: golpes, campanitas de vidrio y graznidos. */
+function tono(tipo: OscillatorType, desde: number, hasta: number, dura: number, vol: number, hzFiltro = 0) {
+  const c = audio();
+  if (!c) return;
+  const o = c.createOscillator(), v = c.createGain(), t = c.currentTime;
+  o.type = tipo;
+  o.frequency.setValueAtTime(desde, t); o.frequency.exponentialRampToValueAtTime(hasta, t + dura);
+  v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + 0.004); v.gain.exponentialRampToValueAtTime(0.0004, t + dura);
+  if (hzFiltro) { const f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = hzFiltro; f.Q.value = 3; o.connect(f).connect(v); } else o.connect(v);
+  v.connect(c.destination);
+  o.start(t); o.stop(t + dura + 0.02);
+}
+export const vidrio = (fuerza = 1) => { roce("highpass", 2600, 5200, 0.35, 0.4 * fuerza, 0.7); for (let i = 0; i < 14; i++) mas(i * 38 + Math.random() * 60, () => tono("sine", 2400 + Math.random() * 4200, 2200 + Math.random() * 3000, 0.12 + Math.random() * 0.2, 0.05 * fuerza)); };
+export const rajadura = () => { roce("highpass", 3400, 2000, 0.08, 0.35, 1); mas(50, () => roce("bandpass", 4200, 2600, 0.05, 0.2, 2)); };
+export const madera = () => { tono("triangle", 210, 90, 0.14, 0.4); roce("bandpass", 900, 420, 0.1, 0.25, 1); };
+export const arrancar = () => { roce("bandpass", 1300, 2600, 0.1, 0.22, 1.4); mas(60, () => tono("triangle", 420, 160, 0.06, 0.18)); };
+export const cuac = (agudo = 1) => { tono("sawtooth", 330 * agudo, 210 * agudo, 0.17, 0.5, 1150 * agudo); };
+export const guillotina = () => { roce("bandpass", 3000, 6200, 0.16, 0.3, 3); mas(150, () => { tono("triangle", 150, 48, 0.3, 0.6); roce("highpass", 2600, 1500, 0.12, 0.25); }); };
+/** Pochi, sin paciencia. */
+export const bufido = () => { roce("highpass", 2300, 4200, 0.6, 0.3, 0.8); roce("bandpass", 1300, 900, 0.5, 0.15, 1.2); };
+export const zarpazo = () => { for (let i = 0; i < 4; i++) mas(i * 28, () => roce("highpass", 3600 - i * 300, 1500, 0.15, 0.3, 1.2)); };
+export const maullido = () => { tono("sawtooth", 520, 760, 0.16, 0.22, 1300); mas(130, () => tono("sawtooth", 780, 390, 0.42, 0.26, 1150)); };
+export const explosion = () => { roce("lowpass", 900, 70, 1.1, 0.9, 0.7); tono("sine", 130, 32, 0.6, 0.7); };
+/** Allá abajo, en la calle, a alguien le cayó una mandarina en el auto. */
+export const alarma = () => { for (let i = 0; i < 6; i++) mas(900 + i * 330, () => tono("square", i % 2 ? 620 : 880, i % 2 ? 610 : 870, 0.26, 0.05, 900)); };
+/** La lluvia contra la ventana: un fondo parejo y grave, más el repiqueteo. */
+export const lluvia = continuo((c) => {
+  const v = c.createGain(), a = soplo(c, "lowpass", 900, 0.4), b = soplo(c, "bandpass", 3800, 0.5), o = c.createOscillator(), g = c.createGain();
+  a.v.gain.value = 1; b.v.gain.value = 0.3; o.frequency.value = 0.13; g.gain.value = 0.12;
+  for (const x of [a, b]) { x.v.disconnect(); x.v.connect(v); }
+  o.connect(g).connect(b.v.gain); v.connect(c.destination); v.gain.value = 0;
+  a.s.start(0, 0.4); b.s.start(0, 1.1); o.start();
+  return v.gain;
+});
+export const trueno = (vol: number) => {
+  const c = audio();
+  if (!c) return;
+  const { s, f, v } = soplo(c, "lowpass", 170, 0.6), t = c.currentTime, dura = 3.6 + Math.random();
+  f.frequency.linearRampToValueAtTime(65, t + dura);
+  v.gain.setValueAtTime(0, t);
+  for (let x = 0.12; x < dura - 0.5; x += 0.18 + Math.random() * 0.3) v.gain.linearRampToValueAtTime(vol * (0.35 + 0.65 * Math.random()) * (1 - x / dura), t + x);
+  v.gain.linearRampToValueAtTime(0, t + dura);
+  s.start(t, Math.random()); s.stop(t + dura + 0.05);
+};

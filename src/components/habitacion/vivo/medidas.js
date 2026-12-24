@@ -24,6 +24,22 @@ export const MATE = { x: -1.05, z: 1.36 };
 /** Dónde se echa Pochi en el sillón. */
 export const POCHI = { x: -1.13, y: 0.47, z: 0.98, giro: 0.12 };
 export const MONSTERA = { x: -0.2, z: 0.72 };
+/** Las hojas que se arrancan: hacia dónde salen, cuánto se abren, a qué altura, largo, giro propio y color. */
+export const HOJAS = [[-0.9, 0.2, 0.5, 0.27, 0.356, 0.088, 0], [0.3, 0.17, 0.36, 0.27, 0.172, -0.063, 0], [0.75, 0.2, 0.52, 0.25, 0.398, -0.152, 3], [-0.2, 0.08, 0.68, 0.27, 0.463, 0.056, 1], [-2.6, 0.12, 0.66, 0.22, 0.266, 0.19, 1], [-1.9, 0.16, 0.68, 0.22, 0.464, 0.004, 2], [0.35, 0.17, 0.2, 0.22, 0.228, 0.004, 1], [-0.55, 0.2, 0.22, 0.23, 0.201, -0.128, 3]];
+export const VERDES = ['#4d5e23', '#5f6d2b', '#3d4f20', '#6f7a34'];
+export const LAMPARA = { x: 1.29, y: 0.95, z: 0.26, r: 0.135, alto: 0.17 };
+/** El mouse, al lado del tocadiscos. */
+export const MOUSE = { x: 0.75, y: 0.95, z: 0.375, giro: Math.PI - 0.5 };
+/** El portarretrato de la mandarina, en la biblioteca. */
+export const PORTA = { x: 2.02 + 0.315, y: 0.087 + 3 * 0.404 + 0.107, z: 0.03 + 0.22, giro: [-0.1, -0.12, 0] };
+/** Los vidrios: ancho total, altura de abajo, del travesaño y de arriba. */
+export const VIDRIOS = { ancho: 2.06, abajo: 0.1, medio: 1.92, arriba: 2.4 };
+/** Fotitos de la pared: lugar, giro y recorte cuadrado (x, y, lado, en fracciones del ancho). */
+export const FOTOS = [
+  { id: 'sesion', x: 0, y: 1.38, giro: -0.08, corte: [0.36, 0.02, 0.36] },
+  { id: 'masalla', x: 0.17, y: 1.35, giro: 0.06, corte: [0.45, 0.03, 0.5] },
+  { id: 'desayuno', x: 0.34, y: 1.39, giro: -0.04, corte: [0.14, 0.05, 0.6] },
+];
 export const GUITARRA = { x: 2.6 - 0.04, y: 1.72, z: 0.82, giro: -Math.PI / 2, escala: 1.12 };
 /** Parte de la imagen (en fracciones: x, y, ancho, alto) que además se dibuja al doble, para cuando la vista se acerca a la biblioteca. */
 export const DETALLE = [0.56, 0.12, 0.44, 0.74];
@@ -32,4 +48,9 @@ export const PROF = { min: 1 / 8, max: 1 / 2.5 };
 /** Grilla con la luz que llega a cada punto del cuarto, en seis direcciones. */
 export const LUZ = { n: [46, 24, 28], min: [-2.72, 0.03, 0.03], max: [2.57, 2.7, 3.0], tope: 4 };
 /** Grilla de lo que se puede quemar: celdas de 5 cm desde el rincón izquierdo del fondo. */
-export const QUEMA = { n: [107, 30, 48], celda: 0.05, min: [-2.75, 0, 0] };
+export const QUEMA = { n: [107, 46, 48], celda: 0.05, min: [-2.75, 0, 0] };
+/** Las estrellas que titilan en el cielo de la ventana: lugar (en una imagen de 1440 × 810) y tamaño. */
+export const ESTRELLAS = [
+  [246, 146, 4], [249, 207, 5], [321, 172, 3.5], [322, 199, 4.5], [335, 143, 5.5], [372, 178, 4], [391, 141, 6.5], [418, 203, 3.5], [441, 160, 5], [470, 190, 4], [474, 134, 3.5], [516, 174, 6], [548, 146, 4], [574, 197, 5], [612, 158, 4],
+  [252, 262, 5], [284, 240, 3.5], [306, 292, 4], [331, 251, 6], [369, 244, 4.5], [394, 283, 3.5], [427, 247, 6], [452, 291, 4], [481, 256, 4], [521, 238, 4.5], [578, 236, 5.5], [604, 291, 3.5],
+];

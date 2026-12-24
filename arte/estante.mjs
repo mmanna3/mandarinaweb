@@ -1,6 +1,7 @@
-// Uso: node estante.mjs → public/habitacion/estante.webp
+// Uso: node estante.mjs → public/habitacion/munecos/ y src/components/habitacion/munecos.json
 // Toma el dibujo original (estante/original.png), le saca el fondo y le cambia los dos rosas por los colores de la habitación.
 // Las líneas y las luces son las del dibujo: acá solo se dice de qué color va cada zona.
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
 
@@ -70,5 +71,59 @@ for (let i = 0; i < T; i++) {
   for (let k = 0; k < 3; k++) { const base = c ? (blanco ? [255, 246, 220][k] : c[0][k] + (c[1][k] - c[0][k]) * claro[i]) : NEGRO[k]; o[i * 4 + k] = base + (NEGRO[k] - base) * t; }
   o[i * 4 + 3] = !dentro || suelta ? 0 : c ? 255 : 255 * t;
 }
-const recorte = { left: 50 * K, top: 74 * K, width: 778 * K, height: 402 * K }; // x, y, ancho y alto en el dibujo
-await sharp(o, { raw: { width: W, height: H, channels: 4 } }).extract(recorte).resize({ width: 1400 }).webp({ quality: 88, alphaQuality: 95 }).toFile(join(aca, '../public/habitacion/estante.webp'));
+
+// ── Partes sueltas, para animarlas ──
+// Cada muñeco se recorta con un polígono apenas más grande que su contorno; lo que tapaba se vuelve a dibujar abajo.
+const R = { x: 50, y: 74, w: 778, h: 402 }, TINTA = '#22130b';
+const poli = (s, a = '') => `<polygon points="${s}" ${a}/>`, trazo = (d, w = 3, a = '') => `<path d="${d}" fill="none" stroke="${TINTA}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${a}/>`;
+const dibujar = (x) => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 940 ${H / K}">${x}</svg>`)).ensureAlpha().raw().toBuffer();
+const PARTES = {
+  hoja: poli('490,121 534,112 566,110 572,112 572,160 490,151'),
+  leon: `${poli('476,300 480,285 477,272 491,262 487,250 497,240 492,225 510,213 518,203 540,197 560,204 582,200 602,208 613,218 621,239 632,240 635,255 643,264 648,285 643,303 638,311 639,326 631,344 614,357 596,364 580,370 550,371 528,365 517,357 498,337 482,316')}`,
+  'pato-cabeza': poli('139,293 137,268 139,224 155,208 174,200 196,196 216,196 239,206 255,230 262,262 260,287 247,293 238,299 214,300 196,303 165,302 150,298'),
+  'pato-cuerpo': poli('134,335 139,312 160,297 250,287 257,313 263,318 262,345 264,362 270,362 270,398 262,411 250,408 246,420 234,442 218,438 200,425 184,414 172,400 152,386 140,362'),
+};
+const alfa = Object.fromEntries(await Promise.all(Object.entries(PARTES).map(async ([n, s]) => [n, await dibujar(`<g fill="#fff">${s}</g>`)])));
+// Lo que cae adentro del polígono pero es de otro (la tabla, la camisa) se queda donde está.
+const AJENO = { leon: ['tabla', 'canto', 'crema', 'bolsa'], 'pato-cabeza': ['tabla', 'trajePato', 'crema'], 'pato-cuerpo': ['tabla', 'canto', 'pato_'], hoja: [] };
+for (const [n, xs] of Object.entries(AJENO)) { const f = new Set(xs.map((x) => nombres.indexOf(x))); for (let i = 0; i < T; i++) if (f.has(rotulo[i]) && tinta[i] < 0.5) alfa[n][i * 4 + 3] = 0; }
+// La cabeza va arriba del cuerpo: lo que es de una no es del otro.
+for (let i = 3; i < T * 4; i += 4) if (alfa['pato-cabeza'][i] > 127) alfa['pato-cuerpo'][i] = 0;
+const abajo = await dibujar(`
+  ${poli('478,341 640,318 652,322 640,358 480,384', `fill="${C.tabla[0]}"`)}
+  ${poli('461,250 490,250 490,346 461,349', `fill="${C.madera[0]}"`)}${poli('461,250 474,250 474,348 461,349', `fill="${TINTA}"`)}${trazo('M490 250V345')}
+  ${poli('566,200 592,200 592,330 566,334', `fill="${TINTA}"`)}
+  <path d="M640 210C618 240 616 290 640 322L660 322L660 210Z" fill="${C.bolsa[0]}"/>${trazo('M632 214C614 242 614 292 640 322')}
+  <ellipse cx="560" cy="352" rx="76" ry="11" fill="${TINTA}"/>
+  ${poli('120,397 262,373 280,372 275,434 213,446 163,433 121,409', `fill="${C.tabla[0]}"`)}${trazo('M119 397L268 373', 3)}`);
+// Donde estaba el pato, la sombra también se va; pero la escuadra y el gato quedan.
+const limpiar = await dibujar(`<g fill="#fff">${poli('128,190 256,190 256,300 259,302 259,334 262,362 276,362 276,398 272,412 246,440 213,444 172,434 140,412 128,392')}${poli('497,334 523,332 524,352 500,352')}${poli('490,150 566,158 566,200 490,200')}</g><g fill="#000">${poli('57,226 79,226 82,262 122,338 142,390 180,466 57,430')}</g>`);
+const base = Buffer.from(o);
+for (let i = 0; i < T; i++) {
+  const k = i * 4, saca = ['hoja', 'leon', 'pato-cabeza', 'pato-cuerpo'].some((n) => alfa[n][k + 3] > 127) || (limpiar[k + 3] > 127 && limpiar[k] > 127);
+  if (saca) abajo.copy(base, k, k, k + 4);
+}
+// El cuerpo del león, detrás de la guillotina: solo se ve por el hueco.
+const cuerpoLeon = await dibujar(`
+  <path d="M536 214C520 188 548 178 541 162C537 153 528 158 531 166" fill="none" stroke="${TINTA}" stroke-width="12" stroke-linecap="round"/><path d="M536 214C520 188 548 178 541 162" fill="none" stroke="${C.leon[0]}" stroke-width="6" stroke-linecap="round"/>
+  <path d="M520 168C514 156 526 146 536 150C546 152 546 166 536 172Z" fill="${C.melena[1]}" stroke="${TINTA}" stroke-width="3"/>
+  <path d="M480 345C470 250 500 192 530 192C566 192 592 250 584 345Z" fill="${C.leon[0]}" stroke="${TINTA}" stroke-width="4"/><path d="M538 197C566 206 584 262 578 340L556 340C566 280 560 230 538 197Z" fill="${C.leon[1]}"/>
+  <path d="M500 262C510 244 556 244 566 262C574 292 562 318 532 320C504 318 492 292 500 262Z" fill="#efe6cd" stroke="${TINTA}" stroke-width="3"/>${trazo('M508 268q8 10 16 2q10 12 20 0q8 8 14 0M512 292q10 -8 18 2q10 -10 22 0', 2)}`);
+// Al pato le queda el relleno a la vista.
+const cuello = await dibujar(`<path d="M172 312C166 296 184 292 190 298C196 286 214 288 216 298C226 290 240 296 234 310Z" fill="#efe6cd" stroke="${TINTA}" stroke-width="3"/>`);
+const dirSalida = join(aca, '../public/habitacion/munecos'), cajas = {};
+await mkdir(dirSalida, { recursive: true });
+const sacar = async (n, datos, [x, y, w, h], ancho) => {
+  cajas[n] = [(x - R.x) / R.w, (y - R.y) / R.h, w / R.w, h / R.h].map((v) => +(v * 100).toFixed(3));
+  await sharp(datos, { raw: { width: W, height: H, channels: 4 } }).extract({ left: x * K, top: y * K, width: w * K, height: h * K }).resize({ width: Math.round(ancho) }).webp({ quality: 88, alphaQuality: 95 }).toFile(join(dirSalida, `${n}.webp`));
+};
+const ESC = 1400 / R.w, parte = (n, debajo) => { const b = Buffer.alloc(T * 4); for (let i = 0; i < T * 4; i += 4) { if (alfa[n][i + 3] > 127 && o[i + 3] > 0) { o.copy(b, i, i, i + 4); b[i + 3] = Math.min(o[i + 3], alfa[n][i + 3]); } else if (debajo) debajo.copy(b, i, i, i + 4); } return b; };
+await Promise.all([
+  sacar('fondo', base, [R.x, R.y, R.w, R.h], 1400),
+  sacar('leon-cuerpo', cuerpoLeon, [466, 140, 126, 210], 126 * ESC),
+  sacar('hoja', parte('hoja'), [488, 108, 84, 54], 84 * ESC),
+  sacar('leon', parte('leon'), [472, 194, 180, 180], 180 * ESC),
+  sacar('pato-cuerpo', parte('pato-cuerpo', cuello), [130, 284, 144, 162], 144 * ESC),
+  sacar('pato-cabeza', parte('pato-cabeza'), [134, 193, 130, 112], 130 * ESC * 1.6),
+]);
+await writeFile(join(aca, '../src/components/habitacion/munecos.json'), `${JSON.stringify(cajas, null, 2)}\n`);

@@ -60,6 +60,8 @@ export function useSpotify() {
   const pedido = useRef(0);
   const [actual, setActual] = useState<Tema | null>(null);
   const [sonando, setSonando] = useState(false);
+  /** Terminó el último tema (no es lo mismo que estar en pausa). */
+  const [terminado, setTerminado] = useState(false);
   const [error, setError] = useState(false);
 
   const poner = useCallback(async (temas: Tema[], i: number) => {
@@ -67,6 +69,7 @@ export function useSpotify() {
     cola.current = { temas, i };
     ultimo.current = 0;
     setActual(temas[i]);
+    setTerminado(false);
     setError(false);
     if (control.current) {
       control.current.loadUri(uri(temas[i]));
@@ -89,7 +92,7 @@ export function useSpotify() {
           const rebobino = isPaused && position === 0 && ultimo.current > duration - 1500 && ultimo.current > 0;
           ultimo.current = position;
           if (!llego && !rebobino) {
-            if (position > 0) termino.current = false;
+            if (position > 0) { termino.current = false; setTerminado(false); }
             setSonando(!isPaused);
             return;
           }
@@ -97,7 +100,7 @@ export function useSpotify() {
           termino.current = true;
           const { temas: lista, i: pos } = cola.current;
           if (pos + 1 < lista.length) void poner(lista, pos + 1);
-          else setSonando(false);
+          else { setSonando(false); setTerminado(true); }
         });
       });
     } catch {
@@ -124,7 +127,7 @@ export function useSpotify() {
     setError(false);
   }, []);
 
-  return { contenedor, actual, sonando, error, reproducir, cerrar };
+  return { contenedor, actual, sonando, terminado, error, reproducir, cerrar };
 }
 
 export type Spotify = ReturnType<typeof useSpotify>;

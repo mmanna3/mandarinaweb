@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import * as T from './texturas.js';
 import { azar, caja, cilindro, elegir, fbm, hoja, malla, mat, ruido, semilla, superficie, tubo } from './util.js';
 
-import { BIB, CENICERO, CUARTO, FICUS, FRASCOS, GUITARRA, MONSTERA, MUEBLE, OCUPADO, SILLON, TECLADO, TELE, VENTANA } from '../src/components/habitacion/vivo/medidas.js';
+import { BIB, CENICERO, CUARTO, FICUS, FOTOS, FRASCOS, GUITARRA, HOJAS, LAMPARA, MONSTERA, MUEBLE, OCUPADO, PORTA, SILLON, TECLADO, TELE, VENTANA, VERDES } from '../src/components/habitacion/vivo/medidas.js';
 
 import { cenicero } from './flores.js';
 import { CEPAS, crearFrasco } from '../src/components/habitacion/vivo/frasco.ts';
@@ -17,12 +17,12 @@ const grupo = (padre, pos = [0, 0, 0], rot = [0, 0, 0], escala = 1) => {
 const redondeada = (w, h, d, r, m, pos, rot) => malla(new RoundedBoxGeometry(w, h, d, 4, r), m, pos, rot);
 const repetir = (t, x, y) => { const c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(x, y); c.needsUpdate = true; return c; };
 
-/** Con `moviles: false` no se dibuja lo que en la web se puede agarrar: libros, cortinas, almohadones, mandarinas y bollo. */
-export function crearEscena({ logo, tapas, renglones, moviles = true, noche = false }) {
+/** Con `moviles: false` no se dibuja lo que en la web se puede agarrar: libros, vinilos, lámpara, portarretrato, hojas de la monstera, cortinas, almohadones, mandarinas y bollo. */
+export function crearEscena({ logo, tapas, fotitos = {}, renglones, moviles = true, noche = false }) {
   const e = new THREE.Scene();
   const roble = mat('#fff', 0.6, { map: T.madera('#a5672f', '#5b3014', { seed: 2 }) });
   const nogal = mat('#fff', 0.5, { map: T.madera('#7c4522', '#38190b', { seed: 5 }) });
-  const verdes = ['#4d5e23', '#5f6d2b', '#3d4f20', '#6f7a34'].map((c) => mat(c, 0.55));
+  const verdes = VERDES.map((c) => mat(c, 0.55));
   const laton = mat('#b98a3c', 0.35, { metalness: 0.7 });
   const negro = mat('#17100c', 0.45);
 
@@ -43,6 +43,7 @@ export function crearEscena({ logo, tapas, renglones, moviles = true, noche = fa
   const v = grupo(e, [VENTANA.x, 0, 0]);
   const [va, vy0, vy1] = [2.06, 0.1, 2.4], vm = (vy0 + vy1) / 2, vh = vy1 - vy0;
   v.add(malla(new THREE.PlaneGeometry(va, vh), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveMap: T.ventana(), emissiveIntensity: 0.62, roughness: 1 }), [0, vm, 0.004]));
+  v.children[0].name = 'cielo';
   for (const x of [-1, -1 / 3, 1 / 3, 1]) v.add(caja(Math.abs(x) === 1 ? 0.08 : 0.05, vh + 0.04, 0.055, roble, [x * va / 2, vm, 0.027]));
   for (const y of [vy0, vy1]) v.add(caja(va + 0.08, 0.08, 0.055, roble, [0, y, 0.028]));
   v.add(caja(va, 0.026, 0.04, roble, [0, 1.92, 0.022]));
@@ -133,13 +134,13 @@ export function crearEscena({ logo, tapas, renglones, moviles = true, noche = fa
 
   // ── Mueble de los discos ──
   semilla(21);
-  const dis = grupo(e, [MUEBLE.x, 0, MUEBLE.z]); dis.name = 'discoteca';
+  const dis = grupo(e, [MUEBLE.x, 0, MUEBLE.z]);
   const W = 1.72, H = 0.93, D = 0.44;
   dis.add(redondeada(W + 0.05, 0.04, D + 0.03, 0.01, roble, [0, H, D / 2]), caja(W, 0.03, D, nogal, [0, 0.115, D / 2]), caja(W, 0.022, D, nogal, [0, 0.52, D / 2]), caja(W, H - 0.1, 0.012, mat('#1d0f07'), [0, H / 2 + 0.05, 0.01]));
   for (let i = 0; i <= 4; i++) dis.add(caja(i % 4 ? 0.02 : 0.03, H - 0.1, D, roble, [-W / 2 + (i * W) / 4, H / 2 + 0.05, D / 2]));
   for (const x of [-1, 1]) for (const z of [0.05, D - 0.05]) dis.add(cilindro(0.022, 0.014, 0.12, nogal, [x * (W / 2 - 0.08), 0.055, z]));
   const lomos = ['#a8431f', '#c98a2e', '#6d2119', '#59612f', '#d9bd84', '#33211a', '#7f4a26', '#ddc99a', '#8b9160', '#c4651f', '#3e4a3a', '#5d2b1d'];
-  for (let f = 0; f < 2; f++) for (let c = 0; c < 4; c++) {
+  if (moviles) for (let f = 0; f < 2; f++) for (let c = 0; c < 4; c++) {
     const x0 = -W / 2 + (c * W) / 4 + 0.018, y0 = f ? 0.533 : 0.132;
     const tope = x0 + W / 4 - 0.036 - (f === 0 && c === 2 ? 0.13 : azar(0, 0.05));
     for (let x = x0; x < tope;) {
@@ -152,7 +153,7 @@ export function crearEscena({ logo, tapas, renglones, moviles = true, noche = fa
   const tapa = (t, x, y, z, rot, l = 0.33) => dis.add(malla(new RoundedBoxGeometry(l, l, 0.008, 1, 0.001), [0, 1, 2, 3, 4, 5].map((i) => (i === 4 ? mat('#fff', 0.5, { map: t }) : mat('#d3bb8a'))), [x, y, z], rot));
   tapa(tapas.departamento, -0.04, H + 0.17, 0.09, [-0.2, 0.06, 0], 0.3);
 
-  const toc = grupo(dis, [-0.47, H + 0.02, 0.235], [0, 0, 0], 1.12);
+  const toc = grupo(dis, [-0.47, H + 0.02, 0.235], [0, 0, 0], 1.12); toc.name = 'discoteca';
   toc.add(redondeada(0.5, 0.075, 0.37, 0.012, nogal, [0, 0.05, 0]), caja(0.48, 0.006, 0.35, mat('#caa467', 0.35, { metalness: 0.35 }), [0, 0.089, 0]));
   for (const x of [-0.2, 0.2]) for (const z of [-0.14, 0.14]) toc.add(cilindro(0.02, 0.024, 0.02, negro, [x, 0.008, z]));
   toc.add(cilindro(0.157, 0.157, 0.016, mat('#8f8063', 0.3, { metalness: 0.8 }), [-0.06, 0.1, 0]), cilindro(0.151, 0.151, 0.005, mat('#120d0b', 0.22), [-0.06, 0.111, 0], [0, 0, 0], 80));
@@ -164,7 +165,7 @@ export function crearEscena({ logo, tapas, renglones, moviles = true, noche = fa
   toc.add(cilindro(0.015, 0.017, 0.014, laton, [0.2, 0.1, 0.13]), cilindro(0.009, 0.01, 0.012, laton, [0.155, 0.1, 0.14]));
 
   // Lámpara globo.
-  const lampara = grupo(dis, [0.67, H + 0.02, 0.2]);
+  const lampara = grupo(dis, [LAMPARA.x - MUEBLE.x, LAMPARA.y, LAMPARA.z - MUEBLE.z]); lampara.visible = moviles; // la luz queda aunque no se dibuje
   lampara.add(cilindro(0.075, 0.085, 0.045, nogal, [0, 0.022, 0]));
   const globo = malla(new THREE.SphereGeometry(0.135, 48, 32), noche ? mat('#e9dcc0', 0.4) : new THREE.MeshStandardMaterial({ color: '#000', emissive: '#ffc873', emissiveIntensity: 7, roughness: 1 }), [0, 0.17, 0]);
   globo.name = 'globo'; globo.castShadow = false; lampara.add(globo);
@@ -226,7 +227,7 @@ export function crearEscena({ logo, tapas, renglones, moviles = true, noche = fa
   const yp = 0.087 + paso;
   bib.add(redondeada(0.13, 0.08, 0.05, 0.01, negro, [0.41, yp + 0.04, 0.2]), cilindro(0.028, 0.032, 0.05, mat('#40352b', 0.3, { metalness: 0.5 }), [0.41, yp + 0.036, 0.24], [Math.PI / 2, 0, 0]), caja(0.12, 0.018, 0.045, mat('#a58a5c', 0.4), [0.41, yp + 0.086, 0.2]));
   // El logo, chiquito, en un portarretratos.
-  const porta = grupo(bib, [0.315, 0.087 + 3 * paso + 0.107, 0.22], [-0.1, -0.12, 0]);
+  const porta = grupo(bib, [PORTA.x - BIB.x, PORTA.y, PORTA.z - BIB.z], PORTA.giro); porta.visible = moviles;
   porta.add(caja(0.27, 0.205, 0.014, roble), malla(new THREE.PlaneGeometry(0.235, 0.172), mat('#fff', 0.8, { map: T.logo(logo) }), [0, 0, 0.0085]));
 
   // Potus que cae desde arriba de la biblioteca.
@@ -263,8 +264,12 @@ export function crearEscena({ logo, tapas, renglones, moviles = true, noche = fa
     padre.add(tubo([base, [base[0] + Math.sin(ang) * abre * 0.3, base[1] + alto * 0.65, base[2] + Math.cos(ang) * abre * 0.3], p], 0.0055, verdes[1], 20));
     const h = malla(hoja(o), m, p); h.rotation.set(azar(0.15, 0.6), ang, azar(-0.2, 0.2), 'YXZ'); padre.add(h);
   };
-  for (const [a, ab, al, l] of [[-0.9, 0.2, 0.5, 0.27], [0.3, 0.17, 0.36, 0.27], [0.75, 0.2, 0.52, 0.25], [-0.2, 0.08, 0.68, 0.27], [-2.6, 0.12, 0.66, 0.22], [-1.9, 0.16, 0.68, 0.22], [0.35, 0.17, 0.2, 0.22], [-0.55, 0.2, 0.22, 0.23]])
-    hojaPlanta(mon, [0, 0.28, 0], a, ab, al, { largo: l, ancho: l * 0.5, caida: 0.95, cortes: 7, forma: 0.6, pliegue: 0.2 }, elegir(verdes));
+  for (const [a, abre, alto, l, rx, rz, v] of HOJAS) {
+    const p = [Math.sin(a) * abre, 0.28 + alto, Math.cos(a) * abre];
+    mon.add(tubo([[0, 0.28, 0], [p[0] * 0.3, 0.28 + alto * 0.65, p[2] * 0.3], p], 0.0055, verdes[1], 20));
+    const h = malla(superficie(12, 90, F.hojaMonstera(l)), verdes[v], p); h.rotation.set(rx, a, rz, 'YXZ'); if (moviles) mon.add(h);
+    for (let i = 0; i < 3; i++) azar(); // para que la planta de atrás siga saliendo igual
+  }
 
   // Planta de hojas anchas, en primer plano a la derecha.
   const fic = grupo(e, [FICUS.x, FICUS.y, FICUS.z], [0, 0, 0], FICUS.escala);
@@ -320,8 +325,11 @@ export function crearEscena({ logo, tapas, renglones, moviles = true, noche = fa
   // Fotitos pegadas en la pared.
   semilla(77);
   const fotos = grupo(e);
-  const foto = (x, y, rz, c1, c2) => { const g = grupo(fotos, [x, y, 0.045], [0, 0, rz]); g.add(caja(0.115, 0.14, 0.002, mat('#eadcb6')), caja(0.093, 0.09, 0.002, mat(c1), [0, 0.014, 0.0012]), malla(new THREE.CircleGeometry(0.026, 24), mat(c2), [0.012, 0.004, 0.0028])); };
-foto(0.0, 1.38, -0.08, '#5a4a2a', '#d08a33'); foto(0.17, 1.35, 0.06, '#7a2f1c', '#e2bd76'); foto(0.34, 1.39, -0.04, '#6c6a3a', '#2c1a10');
+  for (const { id, x, y, giro, corte: [cx, cy, l] } of FOTOS) {
+    const g = grupo(fotos, [x, y, 0.045], [0, 0, giro]), img = fotitos[id];
+    const t = img && T.recorte(img, cx * img.width, cy * img.height, l * img.width);
+    g.add(caja(0.115, 0.14, 0.002, mat('#eadcb6')), malla(new THREE.PlaneGeometry(0.097, 0.097), mat('#fff', 0.8, t ? { map: t } : {}), [0, 0.012, 0.0015]));
+  }
 
   // Dos frascos de flores entre los libros, y el cenicero al lado del cuaderno.
   semilla(71);
@@ -355,7 +363,8 @@ function orientar(e) {
  * Luces de área por acumulación: en cada pasada las luces se mueven un poco (y una "luz de rebote"
  * viene de una dirección al azar). El promedio da sombras suaves y oclusión ambiental.
  */
-export function iluminar(e, noche = false, { globo, partes }) {
+/** `claro`: con la lámpara apagada, pero de día. La luz es pareja y sin sol; el rayo se pone en vivo. */
+export function iluminar(e, noche = false, { globo, partes }, claro = false) {
   e.updateMatrixWorld(true);
   const pg = globo.getWorldPosition(new THREE.Vector3()), pv = partes.v.position.x, frente = new THREE.Vector3();
   const sombra = (l, res) => { l.castShadow = true; l.shadow.mapSize.set(res, res); return l; };
@@ -364,13 +373,13 @@ export function iluminar(e, noche = false, { globo, partes }) {
     Object.assign(l.shadow.camera, { left: -4, right: 4, top: 3.6, bottom: -3.6, near: 0.1, far: 14 }); l.target.position.set(0, 0.8, 1); e.add(l, l.target); return l;
   };
   const puntual = (color, i, cae, res) => { const l = sombra(new THREE.PointLight(color, i, 0, cae), res); l.shadow.normalBias = 0.01; l.shadow.bias = -0.002; l.shadow.camera.near = 0.05; e.add(l); return l; };
-  const clave = noche ? null : direccional('#ffbd6b', 1.42, 2048), rebote = noche ? direccional('#7f93b8', 0.5, 1024) : direccional('#ffc583', 1.95, 1024);
+  const clave = noche ? null : direccional('#ffbd6b', 1.42, 2048), rebote = claro ? direccional('#d9dcd2', 1.25, 1024) : noche ? direccional('#7f93b8', 0.5, 1024) : direccional('#ffc583', 1.95, 1024);
   const lampara = noche ? null : puntual('#ffc472', 3.3, 1.7, 1024);
   // De noche entra la luna por el ventanal y la tele queda prendida.
-  const luna = noche ? puntual('#9db6e0', 2.6, 1.1, 1024) : new THREE.PointLight('#c98a63', 0.35, 0, 1.6);
+  const luna = claro ? puntual('#e6ebe6', 7.5, 1.1, 1024) : noche ? puntual('#9db6e0', 2.6, 1.1, 1024) : new THREE.PointLight('#c98a63', 0.35, 0, 1.6);
   luna.position.set(pv, 1.6, 0.5); e.add(luna);
-  const tele = puntual('#ffd592', noche ? 1.5 : 0.25, 1.8, 512);
-  e.add(new THREE.HemisphereLight(noche ? '#6d7fa3' : '#ffc27a', noche ? '#3a2620' : '#6b3517', noche ? 0.3 : 0.34));
+  const tele = puntual('#ffd592', claro ? 0.35 : noche ? 1.5 : 0.25, 1.8, 512);
+  e.add(claro ? new THREE.HemisphereLight('#dfe4da', '#8a6444', 0.62) : new THREE.HemisphereLight(noche ? '#6d7fa3' : '#ffc27a', noche ? '#3a2620' : '#6b3517', noche ? 0.3 : 0.34));
   const r = () => Math.random() - 0.5;
   return () => {
     clave?.position.set(2.0 + r() * 1.3, 3.7 + r() * 0.9, 4.3 + r() * 1.3);

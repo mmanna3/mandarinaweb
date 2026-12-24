@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { crearEscena, iluminar } from './escena.js';
+import { ciudad } from './texturas.js';
 import { REVELADO } from '../src/components/habitacion/vivo/color.js';
-import { CAM, DETALLE, FRASCOS, LUZ, PROF } from '../src/components/habitacion/vivo/medidas.js';
+import { CAM, DETALLE, FOTOS, FRASCOS, LUZ, PROF } from '../src/components/habitacion/vivo/medidas.js';
 import { ALTERNATIVAS, BASE_PIXEL, cabecera, pixelar } from './alternativas.js';
 
 const q = new URLSearchParams(location.search);
@@ -68,9 +69,9 @@ window.listo = (async () => {
   if (alternativas) document.fonts.add(await new FontFace('Tiza', 'url(/tiza.ttf)').load());
   const renglones = alternativas ? [['Mr Jones 20/11', '(Ramos Mejía)', true], ['Sesión en vivo', 'ver en YouTube'], ['26/12 Show', 'en Salas Abraxas']] : [];
   const noche = q.has('noche');
-  const todo = crearEscena({ renglones, noche, moviles: !q.has('fijo'), logo: await cargar('/public/mandarina.png'), tapas: { departamento: await textura('/public/tapas/65Oy2PHwUzD1SxcI7D9ode.jpg') } });
+  const todo = crearEscena({ renglones, noche, moviles: !q.has('fijo'), logo: await cargar('/public/mandarina.png'), fotitos: Object.fromEntries(await Promise.all(FOTOS.map(async ({ id }) => [id, await cargar(`/public/fotos/${id}.webp`)]))), tapas: { departamento: await textura('/public/tapas/65Oy2PHwUzD1SxcI7D9ode.jpg') } });
   const { e, globo, etiqueta, pizarra, pantalla, gui } = todo;
-  const mover = iluminar(e, noche, todo); mover(); e.updateMatrixWorld(true);
+  const mover = iluminar(e, noche, todo, q.has('claro')); mover(); e.updateMatrixWorld(true);
   const crudo = rt(THREE.HalfFloatType); crudo.samples = 4;
   const suma = rt(THREE.FloatType), revelado = rt(THREE.UnsignedByteType), tn = rt(THREE.UnsignedByteType), tid = rt(THREE.UnsignedByteType);
   tid.texture.minFilter = tid.texture.magFilter = THREE.NearestFilter;
@@ -96,6 +97,7 @@ window.listo = (async () => {
       else o.material = de(o) ? blanco : negro; });
     r.setRenderTarget(destino); r.render(e, cam); antes.forEach((m, o) => (o.material = m));
   };
+  window.ciudad = () => ciudad.toDataURL('image/png');
   window.mascara = (cual) => { plano(cual, null); return r.domElement.toDataURL('image/png'); };
 
   window.revelar = async (ms, total) => {

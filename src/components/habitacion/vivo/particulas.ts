@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { COMUN, type Uniformes } from "./sombreado";
 
-export type Clase = "humo" | "llama" | "chispa" | "vapor";
-const CLASE: Record<Clase, number> = { humo: 0, llama: 1, chispa: 2, vapor: 3 };
+export type Clase = "humo" | "llama" | "chispa" | "vapor" | "gota";
+const CLASE: Record<Clase, number> = { humo: 0, llama: 1, chispa: 2, vapor: 3, gota: 4 };
 interface P { p: THREE.Vector3; v: THREE.Vector3; tam: number; crece: number; edad: number; dura: number; clase: number; semilla: number }
 
 /** Humo, llamas y chispas: dibujitos planos que miran a la cámara, tapados por lo que tengan adelante. */
@@ -35,11 +35,13 @@ export function crearParticulas(u: Uniformes, cam: THREE.PerspectiveCamera) {
           f *= tapa * .92; gl_FragColor = vec4(c * f, f * .78);
         } else if (vD.y > 1.5 && vD.y < 2.5) {
           float f = (1. - smoothstep(.2, 1., r)) * (1. - a) * tapa; gl_FragColor = vec4(vec3(1., .62, .2) * f, f * .3);
+        } else if (vD.y > 3.5) {
+          float f = (1. - smoothstep(.3, 1., length(vP * vec2(2.6, 1.)))) * (1. - smoothstep(.8, 1., a)) * tapa * .6; gl_FragColor = vec4(vec3(.8, .88, .9) * f * mix(1., .6, penumbra), f);
         } else {
           float n = ns(vP * 1.7 + vD.z * 30. + vec2(0., -hora * .25)) * .65 + ns(vP * 4. + vD.z * 60.) * .35;
           float f = smoothstep(1., .15, r + (n - .5) * .75) * smoothstep(0., .15, a) * pow(1. - a, 1.3) * tapa;
           vec3 c = vD.y > 2.5 ? vec3(.93, .89, .8) : mix(vec3(.17, .125, .095), vec3(.36, .29, .22), n);
-          f *= vD.y > 2.5 ? .2 : .5; c *= mix(1., .55, noche); gl_FragColor = vec4(c * f, f);
+          f *= vD.y > 2.5 ? .2 : .5; c *= mix(1., .55, penumbra); gl_FragColor = vec4(c * f, f);
         }
       }`,
   });
@@ -56,6 +58,7 @@ export function crearParticulas(u: Uniformes, cam: THREE.PerspectiveCamera) {
         if ((q.edad += dt) >= q.dura) { vivas[i] = vivas[vivas.length - 1]; vivas.pop(); continue; }
         if (q.clase === 0 || q.clase === 3) { q.v.x += Math.sin(q.edad * 2 + q.semilla * 9) * dt * 0.12; if (q.p.y > 2.7) q.v.y *= 1 - dt * 3; q.v.y *= 1 - dt * 0.25; }
         if (q.clase === 2) q.v.x += (Math.random() - 0.5) * dt * 6;
+        if (q.clase === 4) q.v.y -= 7 * dt;
         q.p.addScaledVector(q.v, dt);
         q.tam += q.crece * dt;
       }

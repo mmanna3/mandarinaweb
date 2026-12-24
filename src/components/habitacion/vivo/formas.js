@@ -23,6 +23,16 @@ export const mandarina = (r) => (a, b) => {
   const hoyo = Math.exp(-ph * ph * 14) * 0.14 + Math.exp(-((Math.PI - ph) ** 2) * 14) * 0.1;
   return [Math.sin(ph) * Math.cos(th) * k, Math.cos(ph) * k * (0.86 - hoyo), Math.sin(ph) * Math.sin(th) * k];
 };
+/** Hoja con nervadura: nace en el origen y crece hacia +z, cayendo por su peso. */
+export const hoja = ({ largo = 0.3, ancho = 0.1, caida = 0.5, pliegue = 0.25, cortes = 0, forma = 1 }) => (u, v) => {
+  const lado = u * 2 - 1;
+  let w = ancho * Math.pow(Math.sin(Math.PI * Math.pow(v, forma)), 0.75);
+  if (cortes && Math.abs(lado) > 0.32 && v > 0.16 && v < 0.93 && (v * cortes) % 1 > 0.72) w *= 0.36 / Math.abs(lado);
+  const x = lado * w, ang = v * caida;
+  return [x, -((1 - Math.cos(ang)) / (caida || 1e-3)) * largo + Math.abs(x) * pliegue - (x * x) / (ancho || 1) * 0.3, (Math.sin(ang) / (caida || 1e-3)) * largo + (cortes ? Math.abs(x) * 0.35 : 0)];
+};
+/** La hoja de la monstera, de ese largo. */
+export const hojaMonstera = (l) => hoja({ largo: l, ancho: l * 0.5, caida: 0.95, cortes: 7, forma: 0.6, pliegue: 0.2 });
 /** `cierre(b)` va de 0 (abierta) a 1 (cerrada) según la altura: así la tela acompaña con retraso. */
 export const cortina = (lado, cierre = (/** @type {number} */ _b) => 0) => (a, b) => {
   const c = cierre(b), adentro = VENTANA.abierta * (1 - c) - 0.012 * c, onda = 0.032 - 0.004 * c;

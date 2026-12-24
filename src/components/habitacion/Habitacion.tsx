@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Discoteca } from "./Discoteca";
+import { FOTOS, Foto } from "./Foto";
 import { Frasco } from "./Frasco";
 import { Humo } from "./Humo";
 import { Letras } from "./Letras";
 import { Pizarron } from "./Pizarron";
+import { Repisa } from "./Repisa";
 import { cargarSpotify, useSpotify } from "./useSpotify";
 import type { Cuarto, Estado } from "./vivo/cuarto";
-import { FRASCOS } from "./vivo/medidas.js";
+import { ESTRELLAS, FRASCOS } from "./vivo/medidas.js";
 import "./habitacion.css";
 
-type Lugar = "cuarto" | "discoteca" | "letras" | "frasco";
+type Lugar = "cuarto" | "discoteca" | "letras" | "frasco" | "foto";
 
 const REDES = [
   ["Instagram", "https://instagram.com/mandarina.extrema", "M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zm5 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm5-1.6v.1"],
@@ -19,11 +21,12 @@ const REDES = [
 
 /** Las cuerdas de la guitarra en la imagen, en %. Salen de arte/salida/puntos.json. */
 const CUERDAS: [number[], number[]][] = [[[92.3, 17.741], [91.188, 40.268]], [[92.379, 17.735], [91.263, 40.3]], [[92.458, 17.728], [91.338, 40.332]], [[92.538, 17.722], [91.414, 40.364]], [[92.618, 17.716], [91.49, 40.396]], [[92.698, 17.71], [91.566, 40.428]]];
-const INICIAL: Estado = { sobre: null, mano: null, acercado: false, desordenado: false, noche: false, guardar: false, fuego: false };
+const INICIAL: Estado = { sobre: null, mano: null, acercado: false, desordenado: false, noche: false, guardar: false, fuego: false, patoMuerto: false, sinLampara: false, rasguno: null };
 
 export default function Habitacion() {
   const [lugar, setLugar] = useState<Lugar>("cuarto");
   const [letra, setLetra] = useState<string | null>(null);
+  const [foto, setFoto] = useState(0);
   const [humareda, setHumareda] = useState(0);
   const [cepa, setCepa] = useState("limon");
   const spotify = useSpotify();
@@ -69,6 +72,11 @@ export default function Habitacion() {
     vengoDe.current = lugar;
   });
 
+  // Con "Canción para desayunar" vienen las chicas del video. En pausa esperan sentadas; cuando termina, se van.
+  const desayuno = spotify.actual?.cancion === "cancion-para-desayunar" && !spotify.terminado, [visita, setVisita] = useState(false);
+  if (visita ? !desayuno : desayuno && spotify.sonando) setVisita(!visita);
+  useEffect(() => { vivo.current?.visitas(visita); }, [visita, listo]);
+
   const volver = useCallback(() => setLugar("cuarto"), []);
   const abrirDiscoteca = () => {
     cargarSpotify().catch(() => {}); // si falla, se reintenta y se avisa al darle play
@@ -85,16 +93,32 @@ export default function Habitacion() {
 
       <div ref={marco} className={`cuarto${listo ? " esta-vivo" : ""}`} inert={lugar !== "cuarto"}>
         <div ref={camara} className="cuarto__camara">
-        <img className="cuarto__img" src="/habitacion/habitacion.webp" alt="Un living de noche, con luz cálida: un ventanal con cortinas, un sillón verde, un tocadiscos con vinilos, una biblioteca llena, una tele vieja, plantas, un teclado Casio, Pochi, una gata blanca y negra, echada en el sillón, un pizarrón, un cuadro de Los Beatles y una guitarra criolla en la pared, y hojas de cuaderno, una birome, un mate, mandarinas y un cenicero con un porro prendido en el piso." width={2560} height={1440} />
+        <img className="cuarto__img" src="/habitacion/habitacion.webp" alt="Un living de noche, con luz cálida: un ventanal con cortinas, un sillón verde, un tocadiscos con vinilos, una biblioteca llena, una tele vieja, plantas, un teclado Casio, Pochi, una gata blanca y negra, echada en el sillón, un pizarrón, tres fotitos de la banda, un cuadro de Los Beatles y una guitarra criolla en la pared, y hojas de cuaderno, una birome, un mate, mandarinas y un cenicero con un porro prendido en el piso." width={2560} height={1440} />
         {listo && <>
           <img className="cuarto__fondo" src="/habitacion/dia.webp" alt="" />
           <img className="cuarto__fondo cuarto__detalle" src="/habitacion/detalle-dia.webp" alt="" />
           <img className="cuarto__fondo cuarto__noche" src="/habitacion/noche.webp" alt="" />
           <img className="cuarto__fondo cuarto__noche cuarto__detalle" src="/habitacion/detalle-noche.webp" alt="" />
-          {FRASCOS.flatMap(({ cepa, vista: [x, y, w, h] }) => ["dia", "noche"].map((n) => (
-            <img key={cepa + n} className={`cuarto__fondo cuarto__detalle cuarto__frasco${n === "noche" ? " cuarto__noche" : ""}`} src={`/habitacion/frasco-${cepa}-${n}.webp`} style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }} alt="" />
+          <img className="cuarto__fondo cuarto__claro" src="/habitacion/claro.webp" alt="" />
+          <img className="cuarto__fondo cuarto__claro cuarto__detalle" src="/habitacion/detalle-claro.webp" alt="" />
+          {FRASCOS.flatMap(({ cepa, vista: [x, y, w, h] }) => ["dia", "noche", "claro"].map((n) => (
+            <img key={cepa + n} className={`cuarto__fondo cuarto__detalle cuarto__frasco${n === "dia" ? "" : ` cuarto__${n}`}`} src={`/habitacion/frasco-${cepa}-${n}.webp`} style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }} alt="" />
           )))}
         </>}
+        {!listo && <svg className="estrellas" viewBox="0 0 1440 810" aria-hidden="true">
+          <defs>
+            <radialGradient id="halo-luna"><stop offset="0" stopColor="#dbe9ff" stopOpacity=".62" /><stop offset=".3" stopColor="#bcd4fa" stopOpacity=".26" /><stop offset=".65" stopColor="#a9c5f0" stopOpacity=".07" /><stop offset="1" stopColor="#a9c5f0" stopOpacity="0" /></radialGradient>
+          </defs>
+          {/* Encima de la luna pintada en la foto. Cuando carga lo interactivo, el cielo pasa a ser el de vivo/cielo.ts. */}
+          <circle className="luna__halo" cx="288" cy="177" r="105" fill="url(#halo-luna)" />
+          <path className="luna" d="M281.9 150A25.3 25.3 0 1 1 262.2 189.5A22.1 22.1 0 0 0 281.9 150Z" />
+          {ESTRELLAS.map(([x, y, r], i) => (
+            <g key={i} transform={`translate(${x} ${y})`} style={{ "--t": 1.7 + ((i * 7) % 11) * 0.23, "--d": -((i * 13) % 27) * 0.37, "--c": 5 + ((i * 5) % 9) * 0.7 } as CSSProperties}>
+              <circle r={r * 0.25} />
+              <path d={`M0 ${-r * 1.25}L${r * 0.13} ${-r * 0.13}L${r * 1.25} 0L${r * 0.13} ${r * 0.13}L0 ${r * 1.25}L${-r * 0.13} ${r * 0.13}L${-r * 1.25} 0L${-r * 0.13} ${-r * 0.13}Z`} />
+            </g>
+          ))}
+        </svg>}
         <canvas ref={lienzo} className="cuarto__vivo" aria-hidden="true" />
         <svg ref={cuerdas} className="cuerdas" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {CUERDAS.map(([a, b], i) => <line key={i} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />)}
@@ -136,13 +160,12 @@ export default function Habitacion() {
           <span className="cartelito">Ver YouTube</span>
         </a>
         <div className="resalte resalte--tele" />
-        <button type="button" className="objeto repisa" onClick={() => vivo.current?.acercar("repisa")}>
-          <img src="/habitacion/estante.webp" width={1400} height={723} alt="Un estante con muñecos: un ornitorrinco con una bomba, un gato con serrucho, una guillotina, la cabeza de un león y una bolsa de plata" />
-          <span className="cartelito">Ver los muñecos</span>
-        </button>
-        <button type="button" className="objeto objeto--lampara" onClick={() => vivo.current?.luz()} aria-pressed={!estado.noche}>
-          <span className="cartelito">{estado.noche ? "Prender la luz" : "Apagar la luz"}</span>
-        </button>
+        {FOTOS.map((f, i) => (
+          <button key={f.id} type="button" className="objeto objeto--foto" style={{ left: `${f.lugar[0]}%`, top: `${f.lugar[1]}%` }} onClick={() => { setFoto(i); setLugar("foto"); }}>
+            <span className="cartelito">{f.titulo}</span>
+          </button>
+        ))}
+        <Repisa muerto={estado.patoMuerto} vivo={vivo} />
         </div>
       </div>
 
@@ -157,10 +180,12 @@ export default function Habitacion() {
               <p>{estado.mano.autor}</p>
               <p className="libro-mano__ayuda">Tocá donde lo quieras dejar, o arrastralo.</p>
               <button type="button" onClick={() => vivo.current?.guardarLibro()}>Volver a guardarlo</button>
+              {estado.mano.disco && <button type="button" className="frasco__guardar" onClick={() => { vivo.current?.guardarLibro(); abrirDiscoteca(); }}>Escuchar los discos</button>}
             </section>
           )}
           {estado.acercado && <button type="button" className="papelito papelito--volver" onClick={() => vivo.current?.alejar()}>← Volver a la habitación</button>}
           {estado.desordenado && !estado.acercado && !estado.mano && <button type="button" className="papelito papelito--ordenar" onClick={() => vivo.current?.ordenar()}>Ordenar la habitación</button>}
+          {!estado.sinLampara && <button type="button" className="solo-lectores" onClick={() => vivo.current?.luz()}>{estado.noche ? "Prender la luz" : "Apagar la luz"}</button>}
           <button type="button" className="solo-lectores" onClick={() => vivo.current?.cortinas()}>Abrir o cerrar las cortinas</button>
           <button type="button" className="solo-lectores" onClick={() => vivo.current?.acercar("teclado")}>Acercarse al teclado</button>
           <button type="button" className="solo-lectores" onClick={() => abrirFrasco("limon")}>Ver el frasco de Lemon Haze</button>
@@ -177,6 +202,12 @@ export default function Habitacion() {
       </nav>
 
       {lugar === "discoteca" && <Discoteca spotify={spotify} onCerrar={volver} onLetra={abrirLetras} />}
+      {estado.rasguno && (
+        <svg key={estado.rasguno.n} className="rasguno" viewBox="-100 -100 200 200" style={{ left: estado.rasguno.x, top: estado.rasguno.y }} aria-hidden="true">
+          {["M-34 -78Q-46 -4 -74 58Q-37 -2 -34 -78Z", "M-3 -92Q-10 0 -38 82Q2 2 -3 -92Z", "M29 -88Q24 2 0 86Q36 4 29 -88Z", "M60 -70Q56 2 38 62Q67 0 60 -70Z"].map((d, i) => <path key={d} d={d} style={{ animationDelay: `${i * 0.035}s` }} />)}
+        </svg>
+      )}
+      {lugar === "foto" && <Foto inicial={foto} onCerrar={volver} />}
       {lugar === "frasco" && <Frasco cepa={cepa} onCerrar={volver} onFumado={() => { volver(); setHumareda((n) => n + 1); vivo.current?.viajar(); }} />}
       {humareda > 0 && <div key={humareda} className="humareda" aria-hidden="true" />}
       {lugar === "letras" && <Letras spotify={spotify} inicial={letra} onCerrar={volver} />}

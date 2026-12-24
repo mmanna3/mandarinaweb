@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ruido } from '../src/components/habitacion/vivo/formas.js';
+import { hoja as formaHoja, ruido } from '../src/components/habitacion/vivo/formas.js';
 
 export { ruido };
 
@@ -58,19 +58,5 @@ export function superficie(nu, nv, f, cerrada = false) {
 export const tubo = (puntos, r, material, seg = 40) =>
   malla(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(puntos.map((p) => new THREE.Vector3(...p))), seg, r, 8), material);
 
-/** Hoja con nervadura: nace en el origen y crece hacia +z, cayendo por su peso. */
-export function hoja({ largo = 0.3, ancho = 0.1, caida = 0.5, pliegue = 0.25, cortes = 0, forma = 1 }) {
-  return superficie(12, cortes ? 90 : 20, (u, v) => {
-    const lado = u * 2 - 1;
-    let w = ancho * Math.pow(Math.sin(Math.PI * Math.pow(v, forma)), 0.75);
-    if (cortes && Math.abs(lado) > 0.32 && v > 0.16 && v < 0.93) {
-      const fase = (v * cortes) % 1;
-      if (fase > 0.72) w *= 0.36 / Math.abs(lado);
-    }
-    const x = lado * w;
-    const ang = v * caida;
-    const z = (Math.sin(ang) / (caida || 1e-3)) * largo + (cortes ? Math.abs(x) * 0.35 : 0);
-    const y = -((1 - Math.cos(ang)) / (caida || 1e-3)) * largo + Math.abs(x) * pliegue - (x * x) / (ancho || 1) * 0.3;
-    return [x, y, z];
-  });
-}
+/** Hoja con nervadura (la forma está en vivo/formas.js). */
+export const hoja = (o) => superficie(12, o.cortes ? 90 : 20, formaHoja(o));

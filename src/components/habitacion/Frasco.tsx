@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CEPAS } from "./vivo/frasco";
 import type { Fumada } from "./vivo/fumar";
+import { apagarSitar, empezarSitar } from "./vivo/sitar";
 
 interface Props {
   cepa: string;
@@ -11,7 +12,7 @@ interface Props {
 
 /** Un frasco en primer plano. Se puede girar, y fumar lo que tiene adentro. */
 export function Frasco({ cepa, onCerrar, onFumado }: Props) {
-  const lienzo = useRef<HTMLCanvasElement>(null), fumada = useRef<Fumada>(null), fin = useRef(onFumado);
+  const lienzo = useRef<HTMLCanvasElement>(null), fumada = useRef<Fumada>(null), fin = useRef(onFumado), sigue = useRef(false);
   const [listo, setListo] = useState(false);
   const [paso, setPaso] = useState<string | null>(null);
   const [humo, setHumo] = useState(false);
@@ -25,7 +26,7 @@ export function Frasco({ cepa, onCerrar, onFumado }: Props) {
   // Primero se llena todo de humo y recién ahí se vuelve al cuarto.
   useEffect(() => {
     if (!humo) return;
-    const t = setTimeout(() => fin.current(), 700);
+    const t = setTimeout(() => { sigue.current = true; fin.current(); }, 700);
     return () => clearTimeout(t);
   }, [humo]);
 
@@ -41,7 +42,7 @@ export function Frasco({ cepa, onCerrar, onFumado }: Props) {
         setListo(true);
       })
       .catch((e) => { console.error("No se pudo abrir el frasco:", e); if (!cancelado) onCerrar(); });
-    return () => { cancelado = true; fumada.current?.destruir(); fumada.current = null; };
+    return () => { cancelado = true; fumada.current?.destruir(); fumada.current = null; if (!sigue.current) apagarSitar(0.8); }; // si se terminó de fumar, el sitar sigue durante el viaje
   }, [cepa]);
 
   useEffect(() => {
@@ -58,7 +59,7 @@ export function Frasco({ cepa, onCerrar, onFumado }: Props) {
           <h2>{nombre}</h2>
           <p>{tipo}</p>
           <p className="libro-mano__ayuda">{nota}</p>
-          <button type="button" disabled={!listo} onClick={() => { setPaso(""); fumada.current?.fumar(); }} autoFocus>Fumar</button>{" "}
+          <button type="button" disabled={!listo} onClick={() => { setPaso(""); fumada.current?.fumar(); empezarSitar(); }} autoFocus>Fumar</button>{" "}
           <button type="button" className="frasco__guardar" onClick={onCerrar}>Volver a guardarlo</button>
         </section>
       ) : (

@@ -5,36 +5,40 @@ import { crearMaterial, type Uniformes } from "./sombreado";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const NEGRO = "#15110f", BLANCO = "#f3e8d0", limitar = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
-type Forma = (p: THREE.Vector3) => number;
+export type Forma = (p: THREE.Vector3) => number;
 
-const huevo = (c: Punto, r: Punto): Forma => (p) => {
+export const huevo = (c: Punto, r: Punto): Forma => (p) => {
   const x = (p.x - c[0]) / r[0], y = (p.y - c[1]) / r[1], z = (p.z - c[2]) / r[2], k = Math.hypot(x, y, z);
   return (k * (k - 1)) / (Math.hypot(x / r[0], y / r[1], z / r[2]) || 1e-6);
 };
-const pata = (a: Punto, b: Punto, r1: number, r2: number): Forma => {
+export const pata = (a: Punto, b: Punto, r1: number, r2: number): Forma => {
   const A = V(...a), d = V(...b).sub(A), l = d.lengthSq(), q = V();
   return (p) => { const t = limitar(q.copy(p).sub(A).dot(d) / l, 0, 1); return q.copy(A).addScaledVector(d, t).distanceTo(p) - (r1 + (r2 - r1) * t); };
 };
 /** Une formas como si fueran de masilla. */
-const fundir = (k: number, ...fs: Forma[]): Forma => (p) => {
+export const fundir = (k: number, ...fs: Forma[]): Forma => (p) => {
   let d = fs[0](p);
   for (let i = 1; i < fs.length; i++) { const e = fs[i](p), h = Math.max(k - Math.abs(d - e), 0) / k; d = Math.min(d, e) - (h * h * k) / 4; }
   return d;
 };
 /** Malla de una forma, buscando su borde desde el centro hacia afuera. */
-function esculpir(f: Forma, centro: Punto, color: (p: THREE.Vector3) => boolean, nu = 64, nv = 44) {
+export function esculpir(f: Forma, centro: Punto, color: (p: THREE.Vector3) => boolean | string, nu = 64, nv = 44) {
   const g = new THREE.SphereGeometry(1, nu, nv), p = g.attributes.position, n = g.attributes.normal, d = V(), q = V(), c = V(...centro);
+  const w = V();
+  let previo = 0.4;
   for (let i = 0; i < p.count; i++) {
     d.fromBufferAttribute(p, i).normalize();
-    let t = 0.4;
+    // Se arranca apenas afuera de donde quedó el punto de al lado: así llega en pocos pasos.
+    let t = Math.min(0.4, previo + 0.02);
     for (let k = 0; k < 60; k++) { const e = f(q.copy(c).addScaledVector(d, t)); if (Math.abs(e) < 1e-4) break; t = Math.max(0.002, t - e * 0.8); }
+    previo = t;
     q.copy(c).addScaledVector(d, t);
     p.setXYZ(i, q.x, q.y, q.z);
     const h = 0.0015, o = f(q);
-    d.set(f(V(q.x + h, q.y, q.z)) - o, f(V(q.x, q.y + h, q.z)) - o, f(V(q.x, q.y, q.z + h)) - o).normalize();
+    d.set(f(w.set(q.x + h, q.y, q.z)) - o, f(w.set(q.x, q.y + h, q.z)) - o, f(w.set(q.x, q.y, q.z + h)) - o).normalize();
     n.setXYZ(i, d.x, d.y, d.z);
   }
-  return pintar(g, (q) => (color(q) ? NEGRO : BLANCO));
+  return pintar(g, (q) => { const c = color(q); return typeof c === "string" ? c : c ? NEGRO : BLANCO; });
 }
 
 /** Pochi: antifaz negro, franja blanca hasta el hocico, mancha en la nariz, una mano negra con guante blanco y collar violeta. */
@@ -118,7 +122,38 @@ export function crearPochi(u: Uniformes, nuevoId: () => number) {
   grupo.position.copy(casa); grupo.rotation.y = POCHI.giro; grupo.scale.setScalar(ESC);
   // Si hay fuego se va a los saltos, por delante de la alfombra.
   const camino = [casa, V(-0.72, 0.02, 1.5), V(-0.95, 0.02, 2.15), V(-1.15, 0, 3.4)];
-  let t = 0, lejos = 0, meta = 0, parpadeo = 2, cerrado = 0, mimo = 0, gx = 0.25, gy = 0, orejaT = 3, alerta = 0;
+  let colaT = 0, t = 0, lejos = 0, meta = 0, parpadeo = 2, cerrado = 0, mimo = 0, gx = 0.25, gy = 0, orejaT = 3, alerta = 0;
+  // Cuando se cansa de los mimos: `enojo` le baja las orejas, y `salida` es una escapada a romper algo.
+  let enojo = 0, metaEnojo = 0, salida: { puntos: THREE.Vector3[]; duras: number[]; mira: THREE.Vector3; t: number; pegar: (() => void) | null } | null = null, zarpa: { t: number; hacia: THREE.Vector3; pegar: (() => void) | null } | null = null;
+  const PEGA = 0.8, giroA = (a: THREE.Vector3, b: THREE.Vector3) => Math.atan2(-(b.z - a.z), b.x - a.x);
+  /** Un manotazo de 0 a 1: junta fuerza, pega a la mitad y baja. */
+  const manotazo = (k: number) => { manos[0].rotation.z = k < 0.4 ? (k / 0.4) * 1.25 : k < 0.6 ? 1.25 - ((k - 0.4) / 0.2) * 2 : -0.75 * (1 - (k - 0.6) / 0.4); manos[0].rotation.y = k < 0.4 ? 0.5 * (k / 0.4) : k < 0.6 ? 0.5 - ((k - 0.4) / 0.2) * 1.1 : -0.6 * (1 - (k - 0.6) / 0.4); };
+  /** Salto a salto hasta el último punto, manotazo, y vuelta a casa. */
+  const escapar = (dt: number) => {
+    const s = salida!, n = s.puntos.length - 1;
+    let q = (s.t += dt), i = 0;
+    while (i < n && q > s.duras[i]) q -= s.duras[i++];
+    let vuelta = false;
+    if (i === n) {
+      const fin = s.puntos[n];
+      if (q < PEGA) {
+        const k = q / PEGA;
+        grupo.position.copy(fin); grupo.position.y += Math.sin(Math.min(1, k * 1.6) * Math.PI) * 0.05;
+        grupo.rotation.set(0, giroA(fin, s.mira), 0.16 * Math.sin(k * Math.PI));
+        manotazo(k);
+        if (k > 0.5 && s.pegar) { s.pegar(); s.pegar = null; }
+        return;
+      }
+      q -= PEGA; vuelta = true;
+      while (i > 0 && q > s.duras[i - 1]) q -= s.duras[--i];
+      if (i === 0) { salida = null; grupo.position.copy(casa); grupo.rotation.set(0, POCHI.giro, 0); manos.forEach((m) => m.rotation.set(0, 0, 0)); return; }
+      i--;
+    }
+    const a = s.puntos[vuelta ? i + 1 : i], b = s.puntos[vuelta ? i : i + 1], f = q / s.duras[i], alto = 0.16 + 0.12 * a.distanceTo(b);
+    grupo.position.lerpVectors(a, b, f); grupo.position.y += Math.sin(f * Math.PI) * alto;
+    grupo.rotation.set(0, giroA(a, b), Math.cos(f * Math.PI) * 0.5);
+    manos.forEach((m, k) => m.rotation.set(0, 0, -0.4 + Math.sin(f * Math.PI * 2 + k) * 0.7));
+  };
   const actualizar = (dt: number, { mirada, mimos, susto }: { mirada: THREE.Vector3 | null; mimos: boolean; susto: boolean }) => {
     t += dt;
     meta = susto ? 3 : 0;
@@ -127,32 +162,56 @@ export function crearPochi(u: Uniformes, nuevoId: () => number) {
     if (lejos !== meta && (!susto || alerta > 0.6 || lejos > 0)) lejos = limitar(lejos + Math.sign(meta - lejos) * dt * 2.1, 0, 3);
     const i = Math.min(2, Math.floor(lejos)), f = lejos - i, a = camino[i], b = camino[i + 1];
     grupo.visible = lejos < 3;
-    if (lejos > 0) {
+    if (salida) escapar(dt);
+    else if (lejos > 0) {
       const giro = Math.atan2(-(b.z - a.z), b.x - a.x) + (meta < lejos ? Math.PI : 0);
       grupo.position.lerpVectors(a, b, f); grupo.position.y += Math.sin(f * Math.PI) * 0.26;
       grupo.rotation.set(0, POCHI.giro + (giro - POCHI.giro) * Math.min(1, lejos * 5), Math.cos(f * Math.PI) * 0.45 * (meta < lejos ? -1 : 1));
     } else if (antes > 0) { grupo.position.copy(casa); grupo.rotation.set(0, POCHI.giro, 0); }
-    manos.forEach((m, k) => (m.rotation.z = lejos > 0 ? -0.5 + Math.sin(f * Math.PI * 2 + k) * 0.7 : k === 0 && mimo > 0.5 ? Math.max(0, Math.sin(t * 5)) * 0.12 : 0));
+    if (!salida) manos.forEach((m, k) => (m.rotation.z = lejos > 0 ? -0.5 + Math.sin(f * Math.PI * 2 + k) * 0.7 : k === 0 && mimo > 0.5 ? Math.max(0, Math.sin(t * 5)) * 0.12 : 0));
+    if (zarpa) {
+      const k = (zarpa.t += dt / 0.75), e = Math.sin(Math.min(1, k) * Math.PI) ** 0.7;
+      if (k > 0.5 && zarpa.pegar) { zarpa.pegar(); zarpa.pegar = null; }
+      grupo.position.copy(casa).addScaledVector(zarpa.hacia.clone().sub(casa).normalize(), 0.42 * e); grupo.position.y += 0.05 * e;
+      grupo.rotation.set(0, POCHI.giro + (giroA(casa, zarpa.hacia) + 0.35 - POCHI.giro) * e, 0.3 * e);
+      manotazo(Math.min(1, k));
+      if (k >= 1) { zarpa = null; grupo.position.copy(casa); grupo.rotation.set(0, POCHI.giro, 0); manos.forEach((m) => m.rotation.set(0, 0, 0)); }
+    }
+    const enojoAntes = enojo;
+    enojo += (metaEnojo - enojo) * Math.min(1, dt * 7);
+    if (Math.abs(metaEnojo - enojo) < 0.005) enojo = metaEnojo;
     const r = Math.sin(t * 1.7) * 0.014 + (mimo > 0.5 ? Math.sin(t * 40) * 0.0025 : 0);
     cuerpo.scale.set(1, 1 + r, 1 + r * 0.7);
     mimo += ((mimos ? 1 : 0) - mimo) * Math.min(1, dt * 5);
 
     let mx = 0.25 + Math.sin(t * 0.21) * 0.35, my = Math.sin(t * 0.17) * 0.08;
     if (mirada) { const q = grupo.worldToLocal(mirada.clone()).sub(cabeza.position); mx = limitar(Math.atan2(q.x, q.z), -0.75, 1.25); my = limitar(-Math.atan2(q.y, Math.hypot(q.x, q.z)), -0.5, 0.4); }
-    if (lejos > 0) { mx = 1.4; my = 0; }
+    if (lejos > 0 || salida) { mx = 1.4; my = 0; }
     gx += (mx - gx) * Math.min(1, dt * 3.2); gy += (my - gy) * Math.min(1, dt * 3.2);
     cabeza.rotation.set(gy + mimo * 0.12, gx, mimo * 0.16 * Math.sin(t * 1.4) + Math.sin(t * 0.5) * 0.03, "YXZ");
     cabeza.position.y = 0.212 + r * 0.25 + alerta * 0.012;
-    for (const o of ojos) { o.pupila.position.set(limitar((mx - gx) * 0.02, -0.004, 0.004), limitar(-(my - gy) * 0.02, -0.003, 0.003), 0); o.pupila.scale.x = 1 + alerta * 1.1 + 0.25 * Math.max(0, Math.sin(t * 0.4)); }
+    for (const o of ojos) { o.pupila.position.set(limitar((mx - gx) * 0.02, -0.004, 0.004), limitar(-(my - gy) * 0.02, -0.003, 0.003), 0); o.pupila.scale.x = 1 - enojo * 0.45 + alerta * 1.1 + 0.25 * Math.max(0, Math.sin(t * 0.4)); }
     if ((parpadeo -= dt) < 0) { cerrado = 1; parpadeo = 2 + Math.random() * 5; }
     cerrado = Math.max(0, cerrado - dt * 6);
     const abre = Math.max(0.07, 1 - Math.max(Math.sin(cerrado * Math.PI), mimo * 0.93));
-    for (const o of ojos) o.g.scale.y = abre;
+    ojos.forEach((o, k) => { o.g.scale.y = abre * (1 - enojo * 0.3); o.g.rotation.z = (k ? 1 : -1) * (0.12 + enojo * 0.3); });
     if ((orejaT -= dt) < 0) orejaT = 2.5 + Math.random() * 6;
     orejas[orejaT % 2 > 1 ? 0 : 1].rotation.x = -0.08 + (orejaT < 0.35 ? Math.sin(orejaT * 50) * 0.18 : 0) - alerta * 0.3;
-    cola(t * (1 + mimo * 0.6 + alerta), 0.4 + mimo);
-    return lejos !== antes || mimo > 0.02 || (susto && alerta < 0.99);
+    orejas.forEach((o, k) => { const s = k ? 1 : -1; o.rotation.z = -s * (0.24 + enojo * 0.75); o.rotation.y = s * (0.25 + enojo * 0.5); });
+    colaT += dt * (1 + mimo * 0.6 + alerta + enojo * 3.5);
+    cola(colaT, 0.4 + mimo + enojo * 1.6);
+    return !!salida || !!zarpa || enojo !== enojoAntes || lejos !== antes || mimo > 0.02 || (susto && alerta < 0.99);
   };
   actualizar(0.001, { mirada: null, mimos: false, susto: false });
-  return { grupo, piezas, actualizar, enCasa: () => lejos === 0, seFue: () => lejos >= 3 };
+  return {
+    grupo, piezas, actualizar,
+    /** 0 mansa, 1 furiosa. */
+    enojar: (x: number) => { metaEnojo = x; },
+    ocupada: () => !!salida || !!zarpa,
+    rasgunar: (hacia: THREE.Vector3, pegar: () => void) => { zarpa = { t: 0, hacia, pegar }; },
+    /** Va saltando por esos puntos y en el último le pega a lo que está en `mira`. */
+    romper: (puntos: THREE.Vector3[], mira: THREE.Vector3, pegar: () => void) => { const ps = [casa, ...puntos]; salida = { puntos: ps, duras: puntos.map((p, i) => 0.3 + 0.2 * p.distanceTo(ps[i])), mira, t: 0, pegar }; },
+    calmar: () => { metaEnojo = 0; salida = zarpa = null; if (lejos === 0) { grupo.position.copy(casa); grupo.rotation.set(0, POCHI.giro, 0); } manos.forEach((m) => m.rotation.set(0, 0, 0)); },
+    enCasa: () => lejos === 0 && !salida, seFue: () => lejos >= 3,
+  };
 }

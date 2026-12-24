@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { COMUN, type Uniformes } from "./sombreado";
+import { apagarSitar } from "./sitar";
 import { viaje as sonar } from "./sonidos";
 
 export const DURA_VIAJE = 10;
@@ -10,12 +11,12 @@ export const DURA_VIAJE = 10;
  */
 export function crearViaje(u: Uniformes, marco: HTMLElement, calmo: boolean) {
   const foto = (sel: string) => { const t = new THREE.Texture(marco.querySelector<HTMLImageElement>(sel)!); Object.assign(t, { generateMipmaps: false, minFilter: THREE.LinearFilter, needsUpdate: true }); return t; };
-  const dia = foto('img[src$="/dia.webp"]'), noche = foto('img[src$="/noche.webp"]');
+  const dia = foto('img[src$="/dia.webp"]'), noche = foto('img[src$="/noche.webp"]'), claro = foto('img[src$="/claro.webp"]');
   // Lo que en la página va por encima: el estante y lo escrito con tiza.
   const c = document.createElement("canvas"), g = c.getContext("2d")!, m = marco.querySelector(".cuarto__camara")!.getBoundingClientRect(), k = 2560 / m.width;
   c.width = 2560; c.height = 1440;
   const encimaDe = (e: Element) => { const q = e.getBoundingClientRect(); return [(q.left - m.left) * k, (q.top - m.top) * k, q.width * k, q.height * k] as const; };
-  for (const i of marco.querySelectorAll<HTMLImageElement>(".repisa img")) g.drawImage(i, ...encimaDe(i));
+  for (const i of marco.querySelectorAll<HTMLImageElement>(".repisa img")) if (i.checkVisibility({ opacityProperty: true })) g.drawImage(i, ...encimaDe(i));
   g.textBaseline = "middle";
   for (const e of marco.querySelectorAll<HTMLElement>(".tiza__texto, .tiza__detalle")) {
     const s = getComputedStyle(e), [x, y, , h] = encimaDe(e);
@@ -30,19 +31,19 @@ export function crearViaje(u: Uniformes, marco: HTMLElement, calmo: boolean) {
 
   const nuevo = () => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
   const vivo = nuevo(), estela = [nuevo(), nuevo()], un = { value: 0 };
-  const uniforms = { ...u, dia: { value: dia }, fondoNoche: { value: noche }, encima: { value: encima }, vivo: { value: vivo.texture }, previo: { value: null as THREE.Texture | null }, t: un, fuerza: { value: 0 }, mueve: { value: calmo ? 0 : 1 } };
+  const uniforms = { ...u, dia: { value: dia }, fondoNoche: { value: noche }, fondoClaro: { value: claro }, encima: { value: encima }, vivo: { value: vivo.texture }, previo: { value: null as THREE.Texture | null }, t: un, fuerza: { value: 0 }, mueve: { value: calmo ? 0 : 1 } };
   const material = (fragmentShader: string, unif: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: unif, vertexShader: "void main(){ gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader });
   const mezcla = material(`${COMUN}
-      uniform sampler2D dia, fondoNoche, encima, vivo, previo; uniform float t, fuerza, mueve;
+      uniform sampler2D dia, fondoNoche, fondoClaro, encima, vivo, previo; uniform float t, fuerza, mueve;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
       float ns(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
       vec3 arco(float x){ return .5 + .5 * cos(6.2832 * (x + vec3(0., .33, .67))); }
       vec3 cuarto(vec2 s){ // s: lugar en la pantalla, con y hacia arriba
         s = 1. - abs(1. - abs(s)); // en los bordes se espeja
          vec2 q = vista.xy + vec2(s.x, 1. - s.y) * vista.zw, i = vec2(q.x, 1. - q.y);
-        vec3 c = mix(texture2D(dia, i).rgb, texture2D(fondoNoche, i).rgb * (1. - .32 * tapada), noche);
-        vec4 v = texture2D(vivo, s), e = texture2D(encima, i); e.a *= mix(1., .55, noche);
-        c = mix(c, e.rgb * mix(1., .6, noche), e.a); return v.rgb + c * (1. - v.a);
+        vec3 c = mix(texture2D(dia, i).rgb, texture2D(fondoNoche, i).rgb * (1. - .32 * tapada), noche); c = mix(c, texture2D(fondoClaro, i).rgb * brillo * (1. - .4 * tapada), noche * claro);
+        vec4 v = texture2D(vivo, s), e = texture2D(encima, i); e.a *= mix(1., .55, penumbra);
+        c = mix(c, e.rgb * mix(1., .6, penumbra), e.a); return v.rgb + c * (1. - v.a);
       }
       vec3 girar(vec3 c, float a){ const vec3 k = vec3(.57735); return c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1. - cos(a)); }
       void main(){
@@ -100,7 +101,7 @@ export function crearViaje(u: Uniformes, marco: HTMLElement, calmo: boolean) {
       pasada(r, copiar, null);
       estela.reverse();
     },
-    destruir() { callar(); for (const x of [dia, noche, encima, vivo, ...estela, mezcla, copiar]) x.dispose(); },
+    destruir() { callar(); apagarSitar(2); for (const x of [dia, noche, claro, encima, vivo, ...estela, mezcla, copiar]) x.dispose(); },
   };
 }
 export type Viaje = ReturnType<typeof crearViaje>;
