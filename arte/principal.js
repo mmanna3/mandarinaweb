@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { crearEscena, iluminar } from './escena.js';
 import { ciudad } from './texturas.js';
 import { REVELADO } from '../src/components/habitacion/vivo/color.js';
-import { CAM, DETALLE, FOTOS, FRASCOS, LUZ, PROF } from '../src/components/habitacion/vivo/medidas.js';
+import { CAM, DETALLE, FOTOS, FRASCOS, LUZ, PROF, TOCADISCOS } from '../src/components/habitacion/vivo/medidas.js';
 import { ALTERNATIVAS, BASE_PIXEL, cabecera, pixelar } from './alternativas.js';
 
 const q = new URLSearchParams(location.search);
 // La vista puede ser toda la habitación o una parte (`detalle`) al doble de resolución.
-const fras = FRASCOS.find((f) => f.cepa === q.get('frasco'));
-const FW = (+q.get('w') || 1600) * (fras ? 8 : q.has('detalle') ? 2 : 1), FH = Math.round((FW * 9) / 16);
-const REG = fras ? fras.vista : q.has('detalle') ? DETALLE : [0, 0, 1, 1], W = Math.round(FW * REG[2]), H = Math.round(FH * REG[3]);
+const fras = FRASCOS.find((f) => f.cepa === q.get('frasco')), toca = q.has('tocadiscos') && TOCADISCOS;
+const FW = (+q.get('w') || 1600) * (fras ? 8 : toca ? toca.aumento : q.has('detalle') ? 2 : 1), FH = Math.round((FW * 9) / 16);
+const REG = fras ? fras.vista : toca ? toca.vista : q.has('detalle') ? DETALLE : [0, 0, 1, 1], W = Math.round(FW * REG[2]), H = Math.round(FH * REG[3]);
 const REGION = new THREE.Vector4(REG[0], 1 - REG[1] - REG[3], REG[2], REG[3]);
 const cargar = (src) => new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = src; });
 const textura = async (src) => { const t = new THREE.Texture(await cargar(src)); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
@@ -38,7 +38,7 @@ const revelar = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, reg: 
   void main(){ gl_FragColor = vec4(revelado(texture2D(t, v).rgb * exp, reg.xy + v * reg.zw), 1.); }` });
 
 /** Acabado de ilustración: pincel (Kuwahara) + línea de tinta irregular. */
-const ilustrar = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, n: { value: null }, id: { value: null }, px: { value: new THREE.Vector2(1 / W, 1 / H) }, esc: { value: fras ? 2.6 : FW / 2560 }, reg: { value: REGION }, seco: { value: +(q.get('seco') || 0) } }, vertexShader: vs, depthTest: false, fragmentShader: `
+const ilustrar = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, n: { value: null }, id: { value: null }, px: { value: new THREE.Vector2(1 / W, 1 / H) }, esc: { value: fras ? 2.6 : toca ? 2.2 : FW / 2560 }, reg: { value: REGION }, seco: { value: +(q.get('seco') || 0) } }, vertexShader: vs, depthTest: false, fragmentShader: `
   uniform sampler2D t, n, id; uniform vec2 px; uniform float esc, seco; uniform vec4 reg; varying vec2 v;
   float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
   float ns(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }

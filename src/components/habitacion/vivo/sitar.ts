@@ -1,4 +1,4 @@
-import { audio } from "./guitarra";
+import { audio, salida } from "./guitarra";
 
 /** Una cuerda de sitar: pulsada (Karplus-Strong), con el zumbido del puente (jawari) y, si se pide, estirada hacia otra nota. */
 function cuerdaSitar(fs: number, hz: number, dura: number, { estira = 0, brillo = 1 } = {}) {
@@ -66,7 +66,7 @@ export function empezarSitar() {
   const g = c.createGain(), t0 = c.currentTime + 0.12;
   g.gain.setValueAtTime(0, c.currentTime);
   g.gain.linearRampToValueAtTime(1.2, c.currentTime + 2);
-  g.connect(c.destination);
+  g.connect(salida());
   let i = 0;
   const seguir = () => { while (t0 + i * VUELTA < c.currentTime + 1.5) { vuelta(c, g, t0 + i * VUELTA, i); i++; } };
   seguir();

@@ -1,8 +1,9 @@
 import type { Page } from "@playwright/test";
-import { entrar, expect, mirar, seguir, test, contador, vivo } from "./ayuda";
+import { canciones, entrar, expect, mirar, musica, seguir, test, contador, vivo } from "./ayuda";
 
-const BAILABA = "spotify:track:2tRzVTAlT1XN3XhGFzsS0c", FRESAS = "spotify:track:4DZjukxjfBhhJpQI7Yy6wi";
-const suena = (page: Page) => page.evaluate(() => window.sp?.uris.at(-1));
+/** Abre las tapas desde el reproductor. */
+const elegirOtro = async (page: Page) => { await expect(page.locator(".discoteca")).toHaveCount(0); await page.getByRole("button", { name: "Escuchar", exact: true }).press("Enter"); await page.getByRole("button", { name: "Escuchar otra" }).click(); };
+const tocadiscos = async (page: Page) => (await mirar(page)).tocadiscos;
 
 test("carga, y la física viene en su propio archivo", async ({ page }) => {
   const wasm = page.waitForResponse((r) => r.url().endsWith(".wasm"));
@@ -28,7 +29,7 @@ test("letras: abrir una, leerla, escucharla y volver", async ({ page }) => {
   await page.getByRole("button", { name: "Leer Frases y fresas" }).click();
   await expect(page.locator(".cuaderno p").first()).toBeVisible();
   await page.locator(".cuaderno__play").click();
-  await expect.poll(() => suena(page)).toBe(FRESAS);
+  await expect.poll(() => musica(page)).toBe("frases-y-fresas suena");
   await page.keyboard.press("Escape");
   await expect(page.locator(".cuaderno")).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -36,15 +37,14 @@ test("letras: abrir una, leerla, escucharla y volver", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Letras", exact: true })).toBeFocused();
 });
 
-test("un disco de la banda sacado del mueble va al tocadiscos", async ({ page }) => {
+test("un disco de la banda sacado del mueble se abre en primer plano", async ({ page }) => {
   await entrar(page);
   const v = (await mirar(page)).moviles.find((m) => m.id === "vinilo3")!;
   await page.mouse.click(...v.xy);
   const ficha = page.locator(".libro-mano");
   await expect(ficha.getByRole("heading")).toHaveText("Alien");
   await ficha.getByRole("button", { name: "Escuchar" }).click();
-  await expect(page.locator(".plato h2")).toContainText("Alien");
-  await expect(page.locator(".plato--listo.plato--gira")).toBeVisible();
+  await expect(page.locator(".estuche h2")).toHaveText("Alien 2021");
 });
 
 test("todos los discos de la banda se pueden sacar, también los que están detrás de la planta", async ({ page }) => {
@@ -53,6 +53,11 @@ test("todos los discos de la banda se pueden sacar, también los que están detr
   const discos = (await mirar(page)).moviles.filter((m) => m.album);
   expect(discos.length).toBeGreaterThan(5);
   const enMano = async () => (await mirar(page)).moviles.find((m) => m.estado === "mano")?.id;
+  /** Lo guarda y espera a que llegue: mientras vuelve, tapa a los demás. */
+  const guardar = async () => {
+    await page.getByRole("button", { name: "Volver a guardarlo" }).click();
+    await expect.poll(async () => (await mirar(page)).moviles.filter((m) => m.estado === "mano" || m.viaja)).toEqual([]);
+  };
   for (const d of discos) {
     // A alguno lo tapa una hoja por el medio: se prueba a lo largo del lomo, y tocar la hoja solo riega.
     for (const dy of [0, 12, -12, 24, -24]) {
@@ -61,60 +66,142 @@ test("todos los discos de la banda se pueden sacar, también los que están detr
       const cual = await enMano();
       if (cual === d.id) break;
       // Tocó el de al lado: se guarda y se sigue probando.
-      if (cual) { await page.getByRole("button", { name: "Volver a guardarlo" }).click(); await expect.poll(enMano).toBeUndefined(); }
+      if (cual) await guardar();
     }
     expect(await enMano()).toBe(d.id);
-    await page.getByRole("button", { name: "Volver a guardarlo" }).click();
-    await expect.poll(enMano).toBeUndefined();
+    await guardar();
   }
 });
 
-test("el tocadiscos: están todas las tapas, sale el vinilo y recién ahí suena; del disco largo se elige el tema", async ({ page }) => {
+test("al entrar el disco está quieto, y con el primer clic gira, baja la púa y suena Ella bailaba", async ({ page }) => {
   await entrar(page);
-  await expect.poll(() => suena(page)).toBe(BAILABA);
-  await page.evaluate(() => window.sp.avisa(500));
-  await page.getByRole("button", { name: "Escuchar", exact: true }).press("Enter");
+  await expect.poll(() => musica(page)).toBe("ella-bailaba espera");
+  await page.waitForTimeout(1000);
+  expect(await tocadiscos(page)).toMatchObject({ gira: false, apoyada: false });
+  await page.mouse.click(700, 30);
+  await expect.poll(() => musica(page)).toBe("ella-bailaba suena");
+  await expect.poll(() => tocadiscos(page)).toMatchObject({ gira: true, apoyada: true });
+  await expect.poll(() => page.evaluate(() => window.musica.tiempo().va)).toBeGreaterThan(0.5);
+  await page.evaluate(() => window.musica.ir(119));
+  // Termina, sigue otra, y la próxima visita retoma esa.
+  await expect.poll(() => musica(page)).not.toContain("ella-bailaba");
+  const segunda = (await musica(page)).split(" ")[0];
+  await page.reload();
+  await vivo(page);
+  await expect.poll(() => musica(page)).toBe(`${segunda} espera`);
+});
+
+test("el disco elegido va al tocadiscos de la habitación, suena, y la vista vuelve sola", async ({ page }) => {
+  await entrar(page);
+  await elegirOtro(page);
   await expect(page.locator(".suelta")).toHaveCount(14);
-  await page.getByRole("button", { name: "Poner Alien, 2021" }).click();
+  await page.getByRole("button", { name: "Ver Alien, 2021" }).click();
   await expect(page.locator(".suelta").first()).toBeHidden();
-  const pedidos = () => page.evaluate(() => window.sp.pedidos.length), antes = await pedidos();
-  await expect.poll(() => suena(page)).not.toBe(BAILABA);
-  expect(await pedidos()).toBe(antes); // cargado, pero en silencio
-  await expect(page.locator(".plato--listo.plato--gira")).toBeVisible();
-  await expect.poll(() => page.evaluate((n) => window.sp.pedidos.slice(n), antes)).toEqual(["play"]);
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Poner un departamento con paredes verdes" }).click();
-  await page.locator(".plato__temas button", { hasText: "frases y fresas" }).click();
-  await expect.poll(() => suena(page)).toBe(FRESAS);
-  await page.getByRole("button", { name: "Leer la letra" }).click();
+  await expect(page.locator(".estuche h2")).toHaveText("Alien 2021");
+  await expect(page.locator(".estuche").getByRole("link")).toHaveCount(0); // no tiene video
+  await page.locator(".estuche").getByRole("button", { name: "Escuchar" }).click();
+  expect(await musica(page)).toBe("alien cambio");
+  await expect(page.locator(".discoteca")).toHaveCount(0);
+  expect((await mirar(page)).acercado).toBe(true);
+  await expect.poll(() => musica(page)).toBe("alien suena");
+  await expect.poll(() => tocadiscos(page)).toMatchObject({ tapa: "/tapas/3Ud9BTlByD3lOriETybCgg.jpg", volando: false, apoyada: true });
+  await expect.poll(async () => (await mirar(page)).acercado).toBe(false);
+});
+
+test("del disco largo se elige un tema: la púa va más adentro, y desde ahí se lee la letra", async ({ page }) => {
+  await entrar(page);
+  await elegirOtro(page);
+  await page.getByRole("button", { name: "Ver un departamento con paredes verdes" }).click();
+  await expect(page.locator(".lista-temas li")).toHaveCount(8);
+  await page.getByRole("button", { name: "Escuchar frases y fresas" }).click();
+  await expect.poll(() => musica(page)).toBe("frases-y-fresas suena");
+  await expect.poll(async () => (await tocadiscos(page)).angulo).toBeLessThan(-0.8); // al borde es -0.58
+  await elegirOtro(page);
+  await page.getByRole("button", { name: "Ver un departamento con paredes verdes" }).click();
+  await page.getByRole("button", { name: "Leer la letra de frases y fresas" }).click();
   await expect(page.locator(".cuaderno h2, .cuaderno__titulo").first()).toContainText(/frases y fresas/i);
 });
 
-test("escuchar entera Canción para desayunar da su gajo", async ({ page }) => {
+test("los videos y las plataformas llevan a donde dicen, y al irse a ver un video la música para", async ({ page, context }) => {
+  await context.route(/youtu|spotify/, (r) => r.fulfill({ contentType: "text/html", body: "otra página" }));
   await entrar(page);
-  await page.getByRole("button", { name: "Escuchar", exact: true }).press("Enter");
-  await page.getByRole("button", { name: "Poner Canción para desayunar" }).click();
-  await expect.poll(() => suena(page)).toMatch(/5AhoC5P737wtVwDU2dBkbr|0Fs2ZoQI33FNBLb0amhrB8/);
-  for (let p = 500; p <= 4000; p += 500) { await page.evaluate((x) => window.sp.avisa(x), p); await page.waitForTimeout(400); }
-  await seguir(page, "Escuchar Canción para desayunar");
+  await page.mouse.click(700, 30);
+  await expect.poll(() => musica(page)).toBe("ella-bailaba suena");
+  await page.locator(".objeto--discoteca").click();
+  const id = await page.evaluate(() => window.musica.estado().actual!.id);
+  await expect(page.getByRole("link", { name: "Spotify", exact: true }).last()).toHaveAttribute("href", `https://open.spotify.com/track/${id}`);
+  await expect(page.getByRole("link", { name: "YouTube Music" })).toHaveAttribute("href", /^https:\/\/music\.youtube\.com\/watch\?v=[\w-]{11}$/);
+  await page.getByRole("button", { name: "Escuchar otra" }).click();
+  await page.getByRole("button", { name: "Ver Canción para desayunar" }).click();
+  const otra = context.waitForEvent("page");
+  await page.getByRole("link", { name: "Ver video" }).click();
+  expect((await otra).url()).toContain("youtu");
+  expect(await musica(page)).toMatch(/pausa$/);
 });
 
-test("al entrar suena Ella bailaba, sigue con otra, y la próxima visita retoma la que sonaba", async ({ page }) => {
+test("reproductor: pausa, sigue, adelanta, vuelve atrás, cambia el volumen y silencia; el silencio se recuerda", async ({ page }) => {
   await entrar(page);
-  await expect.poll(() => suena(page)).toBe(BAILABA);
-  // El navegador no la deja sonar hasta que se toca algo: ese toque la vuelve a pedir.
-  const pedidos = () => page.evaluate(() => window.sp.pedidos.filter((p) => p === "play").length);
-  await expect.poll(pedidos).toBe(1);
-  await page.keyboard.press("Shift");
-  await expect.poll(pedidos).toBe(2);
-  await page.evaluate(() => { window.sp.avisa(500); window.sp.avisa(4000); });
-  await expect.poll(() => suena(page)).not.toBe(BAILABA);
-  const segunda = await suena(page);
+  await page.mouse.click(700, 30);
+  await expect.poll(() => musica(page)).toBe("ella-bailaba suena");
+  await page.locator(".objeto--discoteca").click();
+  const r = page.locator(".reproductor");
+  await r.getByRole("button", { name: "Pausar" }).click();
+  await expect.poll(() => musica(page)).toBe("ella-bailaba pausa");
+  await expect.poll(() => tocadiscos(page)).toMatchObject({ gira: false, apoyada: false });
+  await r.getByRole("slider", { name: "Por dónde va" }).fill("1");
+  await r.getByRole("button", { name: "Canción siguiente" }).click();
+  await expect.poll(() => musica(page)).not.toContain("ella-bailaba");
+  await r.getByRole("button", { name: "Canción anterior" }).click();
+  await expect.poll(() => musica(page)).toBe("ella-bailaba suena");
+  await expect(r.locator("h2")).toHaveText("ella bailaba");
+  await r.getByRole("slider", { name: "Volumen" }).fill("0.5");
+  await page.getByRole("button", { name: "Silenciar todo" }).click();
   await page.reload();
   await vivo(page);
-  await expect.poll(() => suena(page)).toBe(segunda);
-  await page.getByRole("button", { name: "Apagar la música" }).click();
-  await expect(page.locator(".reproductor")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Volver a escuchar" })).toBeVisible();
+  expect(await page.evaluate(() => window.musica.estado())).toMatchObject({ mudo: true, volumen: 0.5 });
+});
+
+test("si una canción no carga, avisa, y con play se reintenta", async ({ page }) => {
+  await entrar(page);
+  await page.route("**/musica/alien.m4a", (r) => r.fulfill({ contentType: "audio/mp4", body: "esto no es audio" }));
+  await elegirOtro(page);
+  await page.getByRole("button", { name: "Ver Alien, 2021" }).click();
+  await page.locator(".estuche").getByRole("button", { name: "Escuchar" }).click();
+  await expect.poll(() => musica(page)).toBe("alien pausa");
+  await expect(page.locator(".discoteca")).toHaveCount(0);
+  await page.getByRole("button", { name: "Escuchar", exact: true }).press("Enter");
+  await expect(page.getByRole("alert")).toContainText("No se pudo cargar");
+  await page.unroute("**/musica/alien.m4a");
+  await page.locator(".reproductor").getByRole("button", { name: "Reproducir" }).click();
+  await expect.poll(() => musica(page)).toBe("alien suena");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.musica.tiempo().va)).toBeGreaterThan(0.3);
+});
+
+test("con la guitarra la música baja pero no para, y el tema que termina le deja lugar a otro del álbum", async ({ page }) => {
+  await entrar(page);
+  await elegirOtro(page);
+  await page.getByRole("button", { name: "Ver un departamento con paredes verdes" }).click();
+  await page.getByRole("button", { name: "Escuchar camilita" }).click();
+  await expect.poll(() => musica(page)).toBe("camilita suena");
+  await page.evaluate(() => window.musica.ir(119));
+  await expect.poll(() => musica(page)).toBe("recoleta suena");
+  await expect.poll(async () => (await mirar(page)).zoom).toBe(0);
+  const { width: w, height: h } = page.viewportSize()!;
+  await page.mouse.click(w * 0.925, h * 0.36);
+  await expect.poll(async () => (await mirar(page)).acercado).toBe(true);
+  expect(await musica(page)).toBe("recoleta suena");
+});
+
+test("escuchar entera Canción para desayunar da su gajo", async ({ page }) => {
+  await canciones(page, "cancion-para-desayunar-single", 4);
+  await entrar(page);
+  await elegirOtro(page);
+  await page.getByRole("button", { name: "Ver Canción para desayunar" }).click();
+  await page.locator(".estuche").getByRole("button", { name: "Escuchar" }).click();
+  await expect.poll(() => musica(page)).toBe("cancion-para-desayunar suena");
+  await seguir(page, "Escuchar Canción para desayunar");
 });
 
 test("el bollo dice otra cosa cada vez, también en la visita siguiente", async ({ page }) => {
@@ -167,5 +254,11 @@ test("sin WebGL queda la foto, y los discos y las letras funcionan igual", async
   await expect(page.locator(".cuarto__img")).toBeVisible();
   await page.getByRole("button", { name: "Letras", exact: true }).press("Enter");
   await expect(page.locator(".hoja")).not.toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Escuchar", exact: true }).press("Enter");
+  if (await page.locator(".reproductor").count()) await page.getByRole("button", { name: "Escuchar otra" }).click();
+  await page.getByRole("button", { name: "Ver Alien, 2021" }).click();
+  await page.locator(".estuche").getByRole("button", { name: "Escuchar" }).click();
+  await expect.poll(() => musica(page)).toMatch(/^alien (pua|suena|pausa)/);
   await page.close();
 });

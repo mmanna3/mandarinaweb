@@ -1,7 +1,7 @@
 import { crearRasguido } from "./rasguido";
 
 /** Cuerdas pulsadas (Karplus-Strong). */
-let ctx: AudioContext | null = null, salida: AudioNode;
+let ctx: AudioContext | null = null, caja: AudioNode, todo: GainNode, mudo = false;
 const rasguido = crearRasguido();
 const notas = new Map<number, AudioBuffer>();
 
@@ -9,14 +9,20 @@ const notas = new Map<number, AudioBuffer>();
 export function habilitarSonido() {
   if (!ctx) {
     ctx = new AudioContext();
-    const caja = ctx.createBiquadFilter(), v = ctx.createGain();
-    caja.type = "peaking"; caja.frequency.value = 190; caja.gain.value = 5; caja.Q.value = 0.8;
+    const f = (caja = ctx.createBiquadFilter()) as BiquadFilterNode, v = ctx.createGain();
+    todo = ctx.createGain();
+    todo.gain.value = mudo ? 0 : 1;
+    todo.connect(ctx.destination);
+    f.type = "peaking"; f.frequency.value = 190; f.gain.value = 5; f.Q.value = 0.8;
     v.gain.value = 0.32;
-    caja.connect(v).connect(ctx.destination);
-    salida = caja;
+    f.connect(v).connect(todo);
   }
   if (ctx.state === "suspended") void ctx.resume();
+  return ctx;
 }
+/** Por acá pasa todo lo que suena en la página: el botón de silencio lo cierra. */
+export const salida = () => todo;
+export function silenciar(si: boolean) { mudo = si; if (ctx) todo.gain.setTargetAtTime(si ? 0 : 1, ctx.currentTime, 0.03); }
 
 /** El contexto de audio, si ya se puede usar. Lo comparten todos los sonidos del cuarto. */
 export const audio = () => (ctx?.state === "running" ? ctx : null);
@@ -45,7 +51,7 @@ export function pulsar(cuerdas: number[]) {
     const s = ctx!.createBufferSource(), v = ctx!.createGain();
     s.buffer = nota(acorde[c]);
     v.gain.value = 0.75 + Math.random() * 0.25;
-    s.connect(v).connect(salida);
+    s.connect(v).connect(caja);
     s.start(ctx!.currentTime + i * 0.022);
   });
   return completo;

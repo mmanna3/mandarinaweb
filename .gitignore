@@ -25,3 +25,6 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# los audios originales: a la web van las copias livianas de public/musica (arte/musica-web.mjs)
+masters/

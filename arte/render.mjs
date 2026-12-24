@@ -1,4 +1,4 @@
-// Uso: node render.mjs [--capa dia|noche|claro|detalle-dia|detalle-noche|detalle-claro|frascos|cielo] [--boceto [--noche|--claro]] [--alternativas] [--ancho 2560] [--muestras 400] [--salida carpeta]
+// Uso: node render.mjs [--capa dia|noche|claro|detalle-dia|detalle-noche|detalle-claro|frascos|tocadiscos|cielo] [--boceto [--noche|--claro]] [--alternativas] [--ancho 2560] [--muestras 400] [--salida carpeta]
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, normalize } from 'node:path';
@@ -90,6 +90,11 @@ try {
       await exacto(await pag.evaluate(() => window.ciudad()), 'ciudad');
       await pag.close();
     }
+    if (['tocadiscos', undefined].includes(arg('capa'))) await Promise.all(CAPAS.map(async ([k, n]) => {
+      const { pag } = await abrir(`&fijo&tocadiscos${k}`);
+      await sharp(await revelar(pag)).webp({ quality: 78 }).toFile(join(web, `tocadiscos-${n}.webp`));
+      await pag.close();
+    }));
     if (['frascos', 'claro', undefined].includes(arg('capa'))) await Promise.all(FRASCOS.flatMap(({ cepa }) => CAPAS.filter(([, n]) => arg('capa') !== 'claro' || n === 'claro').map(async ([k, n]) => {
       const { pag } = await abrir(`&fijo&frasco=${cepa}${k}`);
       await sharp(await revelar(pag)).webp({ quality: 82 }).toFile(join(web, `frasco-${cepa}-${n}.webp`));

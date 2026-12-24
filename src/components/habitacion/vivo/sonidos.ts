@@ -1,4 +1,4 @@
-import { audio } from "./guitarra";
+import { audio, salida } from "./guitarra";
 
 let ruidoBlanco: AudioBuffer | null = null;
 const ruido = (c: AudioContext) => {
@@ -11,7 +11,7 @@ const soplo = (c: AudioContext, tipo: BiquadFilterType, hz: number, q = 0.7) => 
   const s = c.createBufferSource(), f = c.createBiquadFilter(), v = c.createGain();
   s.buffer = ruido(c); s.loop = true;
   f.type = tipo; f.frequency.value = hz; f.Q.value = q;
-  s.connect(f).connect(v).connect(c.destination);
+  s.connect(f).connect(v).connect(salida());
   return { s, f, v };
 };
 
@@ -23,7 +23,7 @@ export function tecla(midi: number) {
   v.gain.setValueAtTime(0, t);
   v.gain.linearRampToValueAtTime(0.17, t + 0.006);
   v.gain.exponentialRampToValueAtTime(0.0006, t + dura);
-  v.connect(c.destination);
+  v.connect(salida());
   const brillo = Math.min(14, Math.floor(9000 / hz)); // en los agudos, sin pasarse de lo audible
   for (const [razon, indice, cae] of [[1, 1.3, 0.9], [brillo, 0.18, 0.12]]) {
     const o = c.createOscillator(), m = c.createOscillator(), g = c.createGain();
@@ -63,7 +63,7 @@ export const rugido = continuo((c) => { const { s, v } = soplo(c, "lowpass", 260
 export const ronroneo = continuo((c) => {
   const { s, v } = soplo(c, "lowpass", 190, 1.2), t = c.createGain(), o = c.createOscillator(), g = c.createGain();
   o.frequency.value = 25; g.gain.value = 0.5; t.gain.value = 0.5;
-  v.disconnect(); v.connect(t).connect(c.destination);
+  v.disconnect(); v.connect(t).connect(salida());
   o.connect(g).connect(t.gain);
   v.gain.value = 0; o.start(); s.start();
   return v.gain;
@@ -110,7 +110,7 @@ export function viaje(dura: number) {
   for (let i = 1; i <= 6; i++) f.frequency.linearRampToValueAtTime(i % 2 ? 1900 : 480, t + (dura * i) / 6);
   sale.gain.setValueAtTime(0, t); sale.gain.linearRampToValueAtTime(0.055, t + 1.6); sale.gain.setValueAtTime(0.055, t + dura - 2); sale.gain.linearRampToValueAtTime(0, t + dura);
   eco.delayTime.value = 0.42; vuelta.gain.value = 0.55;
-  f.connect(sale); f.connect(eco).connect(vuelta).connect(eco); vuelta.connect(sale); sale.connect(c.destination);
+  f.connect(sale); f.connect(eco).connect(vuelta).connect(eco); vuelta.connect(sale); sale.connect(salida());
   [110, 164.8, 220, 277.2, 392].forEach((hz, i) => { const o = c.createOscillator(), l = c.createOscillator(), g = c.createGain(); o.type = i % 2 ? "triangle" : "sawtooth"; o.frequency.value = hz; l.frequency.value = 0.13 + i * 0.07; g.gain.value = 14 + i * 5; l.connect(g).connect(o.detune); o.connect(f); for (const x of [o, l]) { x.start(t); x.stop(t + dura + 0.1); osc.push(x); } });
   return () => { sale.gain.cancelScheduledValues(c.currentTime); sale.gain.setTargetAtTime(0, c.currentTime, 0.1); };
 }
@@ -125,7 +125,7 @@ function tono(tipo: OscillatorType, desde: number, hasta: number, dura: number, 
   o.frequency.setValueAtTime(desde, t); o.frequency.exponentialRampToValueAtTime(hasta, t + dura);
   v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + 0.004); v.gain.exponentialRampToValueAtTime(0.0004, t + dura);
   if (hzFiltro) { const f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = hzFiltro; f.Q.value = 3; o.connect(f).connect(v); } else o.connect(v);
-  v.connect(c.destination);
+  v.connect(salida());
   o.start(t); o.stop(t + dura + 0.02);
 }
 export const vidrio = (fuerza = 1) => { roce("highpass", 2600, 5200, 0.35, 0.4 * fuerza, 0.7); for (let i = 0; i < 14; i++) mas(i * 38 + Math.random() * 60, () => tono("sine", 2400 + Math.random() * 4200, 2200 + Math.random() * 3000, 0.12 + Math.random() * 0.2, 0.05 * fuerza)); };
@@ -149,7 +149,7 @@ export const lluvia = continuo((c) => {
   const v = c.createGain(), a = soplo(c, "bandpass", 1500, 0.4), b = soplo(c, "bandpass", 5200, 0.6), o = c.createOscillator(), g = c.createGain();
   a.v.gain.value = 0.45; b.v.gain.value = 0.3; o.frequency.value = 0.09; g.gain.value = 0.1;
   for (const x of [a, b]) { x.v.disconnect(); x.v.connect(v); }
-  o.connect(g).connect(b.v.gain); v.connect(c.destination); v.gain.value = 0;
+  o.connect(g).connect(b.v.gain); v.connect(salida()); v.gain.value = 0;
   a.s.start(0, 0.4); b.s.start(0, 1.1); o.start();
   return v.gain;
 });

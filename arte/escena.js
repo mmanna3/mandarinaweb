@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import * as T from './texturas.js';
 import { azar, caja, cilindro, elegir, fbm, hoja, malla, mat, ruido, semilla, superficie, tubo } from './util.js';
 
-import { BIB, CENICERO, CUARTO, FICUS, FOTOS, FRASCOS, GUITARRA, HOJAS, LAMPARA, MONSTERA, MUEBLE, OCUPADO, PORTA, SILLON, TECLADO, TELE, VENTANA, VERDES } from '../src/components/habitacion/vivo/medidas.js';
+import { BIB, CENICERO, CUARTO, FICUS, FOTOS, FRASCOS, GUITARRA, HOJAS, LAMPARA, MONSTERA, MUEBLE, OCUPADO, PORTA, SILLON, TECLADO, TELE, TOCADISCOS, VENTANA, VERDES } from '../src/components/habitacion/vivo/medidas.js';
 
 import { cenicero } from './flores.js';
 import { CEPAS } from '../src/data/cepas.ts';
@@ -18,7 +18,7 @@ const grupo = (padre, pos = [0, 0, 0], rot = [0, 0, 0], escala = 1) => {
 const redondeada = (w, h, d, r, m, pos, rot) => malla(new RoundedBoxGeometry(w, h, d, 4, r), m, pos, rot);
 const repetir = (t, x, y) => { const c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(x, y); c.needsUpdate = true; return c; };
 
-/** Con `moviles: false` no se dibuja lo que en la web se puede agarrar: libros, vinilos, lámpara, portarretrato, hojas de la monstera, cortinas, almohadones, mandarinas y bollo. */
+/** Con `moviles: false` no se dibuja lo que se mueve en la web: el disco y el brazo del tocadiscos, libros, vinilos, lámpara, portarretrato, hojas de la monstera, cortinas, almohadones, mandarinas y bollo. */
 export function crearEscena({ logo, tapas, fotitos = {}, renglones, moviles = true, noche = false }) {
   const e = new THREE.Scene();
   const roble = mat('#fff', 0.6, { map: T.madera('#a5672f', '#5b3014', { seed: 2 }) });
@@ -154,15 +154,18 @@ export function crearEscena({ logo, tapas, fotitos = {}, renglones, moviles = tr
   const tapa = (t, x, y, z, rot, l = 0.33) => dis.add(malla(new RoundedBoxGeometry(l, l, 0.008, 1, 0.001), [0, 1, 2, 3, 4, 5].map((i) => (i === 4 ? mat('#fff', 0.5, { map: t }) : mat('#d3bb8a'))), [x, y, z], rot));
   tapa(tapas.departamento, -0.04, H + 0.17, 0.09, [-0.2, 0.06, 0], 0.3);
 
-  const toc = grupo(dis, [-0.47, H + 0.02, 0.235], [0, 0, 0], 1.12); toc.name = 'discoteca';
+  const toc = grupo(dis, [TOCADISCOS.x - MUEBLE.x, TOCADISCOS.y, TOCADISCOS.z - MUEBLE.z], [0, 0, 0], TOCADISCOS.escala); toc.name = 'discoteca';
   toc.add(redondeada(0.5, 0.075, 0.37, 0.012, nogal, [0, 0.05, 0]), caja(0.48, 0.006, 0.35, mat('#caa467', 0.35, { metalness: 0.35 }), [0, 0.089, 0]));
   for (const x of [-0.2, 0.2]) for (const z of [-0.14, 0.14]) toc.add(cilindro(0.02, 0.024, 0.02, negro, [x, 0.008, z]));
-  toc.add(cilindro(0.157, 0.157, 0.016, mat('#8f8063', 0.3, { metalness: 0.8 }), [-0.06, 0.1, 0]), cilindro(0.151, 0.151, 0.005, mat('#120d0b', 0.22), [-0.06, 0.111, 0], [0, 0, 0], 80));
-  for (let r = 0.066; r < 0.15; r += 0.0085) toc.add(malla(new THREE.RingGeometry(r, r + 0.0018, 70), mat('#3b2c23', 0.25), [-0.06, 0.1139, 0], [-Math.PI / 2, 0, 0]));
+  toc.add(cilindro(0.157, 0.157, 0.016, mat('#8f8063', 0.3, { metalness: 0.8 }), [-0.06, 0.1, 0]));
+  // El disco y el brazo se mueven: en la web los dibuja vivo/tocadiscos.ts.
+  const disco = grupo(toc), bracito = grupo(toc); disco.visible = bracito.visible = moviles;
+  disco.add(cilindro(0.151, 0.151, 0.005, mat('#120d0b', 0.22), [-0.06, 0.111, 0], [0, 0, 0], 80));
+  for (let r = 0.066; r < 0.15; r += 0.0085) disco.add(malla(new THREE.RingGeometry(r, r + 0.0018, 70), mat('#3b2c23', 0.25), [-0.06, 0.1139, 0], [-Math.PI / 2, 0, 0]));
   const etiqueta = malla(new THREE.CircleGeometry(0.052, 50), mat(P.mandarina, 0.6), [-0.06, 0.1142, 0], [-Math.PI / 2, 0, 0]);
-  etiqueta.name = 'etiqueta'; toc.add(etiqueta, cilindro(0.004, 0.004, 0.02, laton, [-0.06, 0.12, 0]));
+  etiqueta.name = 'etiqueta'; disco.add(etiqueta); toc.add(cilindro(0.004, 0.004, 0.02, laton, [-0.06, 0.12, 0]));
   toc.add(cilindro(0.03, 0.034, 0.03, negro, [0.185, 0.105, -0.115]), cilindro(0.012, 0.012, 0.05, laton, [0.185, 0.13, -0.115]));
-  toc.add(tubo([[0.19, 0.15, -0.15], [0.182, 0.15, -0.08], [0.165, 0.147, 0.03], [0.105, 0.132, 0.085], [0.07, 0.122, 0.092]], 0.005, laton), caja(0.03, 0.014, 0.018, negro, [0.063, 0.121, 0.094], [0, 0.3, 0]));
+  bracito.add(tubo([[0.19, 0.15, -0.15], [0.182, 0.15, -0.08], [0.165, 0.147, 0.03], [0.105, 0.132, 0.085], [0.07, 0.122, 0.092]], 0.005, laton), caja(0.03, 0.014, 0.018, negro, [0.063, 0.121, 0.094], [0, 0.3, 0]));
   toc.add(cilindro(0.015, 0.017, 0.014, laton, [0.2, 0.1, 0.13]), cilindro(0.009, 0.01, 0.012, laton, [0.155, 0.1, 0.14]));
 
   // Lámpara globo.

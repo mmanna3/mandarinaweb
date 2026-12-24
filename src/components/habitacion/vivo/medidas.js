@@ -36,6 +36,9 @@ export const LUGARES_ESTANTE = {
   sitio: { leon: [0.3, 0.12, -0.9], gato: [-0.13, 0.13, -1], pato: [-0.37, 0.09, -0.9] },
   caida: { leon: [0.05, 0.31, -1.6], gato: [-0.13, 0.27, -0.6], pato: [-0.3, 0.2, -1.6] },
 };
+/** El tocadiscos: dónde está su origen y su escala; lo demás, en sus propias medidas (sin escalar). El disco y el brazo se mueven en la web
+ * (tocadiscos.ts). `vista` es su parte de la imagen, que además se dibuja `aumento` veces más grande para cuando se lo mira de cerca. */
+export const TOCADISCOS = { x: MUEBLE.x - 0.47, y: MUEBLE.alto + 0.02, z: MUEBLE.z + 0.235, escala: 1.12, disco: [-0.06, 0.111, 0], radio: 0.151, eje: [0.185, 0.15, -0.115], brazo: 0.242, vista: [0.44, 0.4, 0.2, 0.2], aumento: 4 };
 /** El mouse, al lado del tocadiscos. */
 export const MOUSE = { x: 0.75, y: 0.95, z: 0.375, giro: Math.PI - 0.5 };
 /** El portarretrato de la mandarina, en la biblioteca. */

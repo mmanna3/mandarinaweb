@@ -22,8 +22,9 @@ test("con el celular parado, el cuarto entra acostado y se toca donde se ve", as
 test("con el celular parado se elige un disco y se vuelve", async ({ page }) => {
   await entrar(page);
   await page.locator(".objeto--discoteca").tap();
-  await page.getByRole("button", { name: "Poner Cine, 2026" }).tap();
-  await expect(page.locator(".plato--listo")).toBeVisible();
+  await page.getByRole("button", { name: "Escuchar otra" }).tap();
+  await page.getByRole("button", { name: "Ver Cine, 2026" }).tap();
+  await expect(page.locator(".estuche")).toBeVisible();
   await page.getByRole("button", { name: "Ver los otros discos" }).tap();
   await page.getByRole("button", { name: "Volver a la habitación", exact: true }).tap();
   await expect(page.locator(".discoteca")).toHaveCount(0);

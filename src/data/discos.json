@@ -11,8 +11,10 @@
         "id": "0LLwxEMCeF9CcLBBBHlJ4y",
         "titulo": "Alien",
         "artista": "Mandarina Extrema",
-        "ms": 219493,
-        "cancion": "alien"
+        "ms": 218778,
+        "cancion": "alien",
+        "audio": "alien",
+        "youtube": "dh2RM4qRqzQ"
       }
     ]
   },
@@ -28,8 +30,10 @@
         "id": "5Y7T47H9y0LoovZpgusS8J",
         "titulo": "Las palabras",
         "artista": "Mandarina Extrema",
-        "ms": 100000,
-        "cancion": "las-palabras"
+        "ms": 85751,
+        "cancion": "las-palabras",
+        "audio": "las-palabras",
+        "youtube": "EjaPPJ23uf8"
       }
     ]
   },
@@ -45,8 +49,10 @@
         "id": "7uX6anoWZF8CJzrsaUJGhr",
         "titulo": "Cheesecake",
         "artista": "Mandarina Extrema",
-        "ms": 207145,
-        "cancion": "cheesecake"
+        "ms": 206402,
+        "cancion": "cheesecake",
+        "audio": "cheesecake",
+        "youtube": "1eT7m_n38BA"
       }
     ]
   },
@@ -62,9 +68,11 @@
         "id": "5AhoC5P737wtVwDU2dBkbr",
         "titulo": "Canción para desayunar",
         "artista": "Mandarina Extrema",
-        "ms": 147433,
+        "ms": 146936,
         "cancion": "cancion-para-desayunar",
-        "video": "https://youtu.be/wAl7HHFWCIg"
+        "video": "https://youtu.be/wAl7HHFWCIg",
+        "audio": "cancion-para-desayunar-single",
+        "youtube": "9HZ-LB2Wy-Y"
       }
     ]
   },
@@ -80,8 +88,10 @@
         "id": "6gDtO1AgtFul0s4832eGsI",
         "titulo": "Recoleta",
         "artista": "Mandarina Extrema",
-        "ms": 216303,
-        "cancion": "recoleta"
+        "ms": 215481,
+        "cancion": "recoleta",
+        "audio": "recoleta-single",
+        "youtube": "BF2AC2Rn7hg"
       }
     ]
   },
@@ -97,8 +107,10 @@
         "id": "2YXNUPl39k4AtmD3KIgnCS",
         "titulo": "Oda en mi menor",
         "artista": "Mandarina Extrema",
-        "ms": 204131,
-        "cancion": "oda-en-mi-menor"
+        "ms": 201173,
+        "cancion": "oda-en-mi-menor",
+        "audio": "oda-en-mi-menor-single",
+        "youtube": "QXU6nZgKOmQ"
       }
     ]
   },
@@ -114,8 +126,10 @@
         "id": "5o5nrNtWkMdhDKxAmGJtp5",
         "titulo": "Epílogo",
         "artista": "Mandarina Extrema",
-        "ms": 125631,
-        "cancion": "epilogo"
+        "ms": 124693,
+        "cancion": "epilogo",
+        "audio": "epilogo",
+        "youtube": "FShkVI-h2FE"
       }
     ]
   },
@@ -131,8 +145,10 @@
         "id": "4OW5n0shGuKwxwxSY0ZS6l",
         "titulo": "CARITA DE HADA",
         "artista": "Mandarina Extrema",
-        "ms": 150303,
-        "cancion": "carita-de-hada"
+        "ms": 150326,
+        "cancion": "carita-de-hada",
+        "audio": "carita-de-hada",
+        "youtube": "J3ninhSgnaY"
       }
     ]
   },
@@ -148,8 +164,10 @@
         "id": "33FVC1GaFR2NEwqUqvWyxe",
         "titulo": "EL RAP",
         "artista": "Mandarina Extrema, Amantea",
-        "ms": 152341,
-        "cancion": "el-rap"
+        "ms": 151348,
+        "cancion": "el-rap",
+        "audio": "el-rap",
+        "youtube": "8ipBbHauDfU"
       }
     ]
   },
@@ -165,8 +183,10 @@
         "id": "5GHOt8TZZeNbE1sdfVGPxp",
         "titulo": "ella bailaba",
         "artista": "Mandarina Extrema",
-        "ms": 180000,
-        "cancion": "ella-bailaba"
+        "ms": 176427,
+        "cancion": "ella-bailaba",
+        "audio": "ella-bailaba",
+        "youtube": "3FSVgRTlecU"
       }
     ]
   },
@@ -182,58 +202,74 @@
         "id": "0x3A14vWNXZooqj6JUosCW",
         "titulo": "la forma del fondo",
         "artista": "Mandarina Extrema",
-        "ms": 170000,
-        "cancion": "la-forma-del-fondo"
+        "ms": 167851,
+        "cancion": "la-forma-del-fondo",
+        "audio": "la-forma-del-fondo",
+        "youtube": "vkURVNF-YVM"
       },
       {
         "id": "6Pwr1OmUODw96bzHcMvDP5",
         "titulo": "camilita",
         "artista": "Mandarina Extrema",
-        "ms": 124000,
-        "cancion": "camilita"
+        "ms": 122560,
+        "cancion": "camilita",
+        "audio": "camilita",
+        "youtube": "4O03V6V8B9M"
       },
       {
         "id": "1MumpxJNaWfzWP7HCuKK5c",
         "titulo": "recoleta",
         "artista": "Mandarina Extrema",
-        "ms": 216000,
-        "cancion": "recoleta"
+        "ms": 214656,
+        "cancion": "recoleta",
+        "audio": "recoleta",
+        "youtube": "35KWu-4s6PQ"
       },
       {
         "id": "0Fs2ZoQI33FNBLb0amhrB8",
         "titulo": "canción para desayunar",
         "artista": "Mandarina Extrema",
-        "ms": 161999,
+        "ms": 160213,
         "cancion": "cancion-para-desayunar",
-        "video": "https://youtu.be/wAl7HHFWCIg"
+        "video": "https://youtu.be/wAl7HHFWCIg",
+        "audio": "cancion-para-desayunar",
+        "youtube": "xMyiEFeN50k"
       },
       {
         "id": "5wgqfAtTgZ2IkCwfDW0RyA",
         "titulo": "algún domingo",
         "artista": "Mandarina Extrema",
-        "ms": 148000,
-        "cancion": "algun-domingo"
+        "ms": 146837,
+        "cancion": "algun-domingo",
+        "audio": "algun-domingo",
+        "youtube": "BF8s-IaQ7j4"
       },
       {
         "id": "2tRzVTAlT1XN3XhGFzsS0c",
         "titulo": "ella bailaba",
         "artista": "Mandarina Extrema",
-        "ms": 180000,
-        "cancion": "ella-bailaba"
+        "ms": 176427,
+        "cancion": "ella-bailaba",
+        "audio": "ella-bailaba",
+        "youtube": "3FSVgRTlecU"
       },
       {
         "id": "75eC59R2OduAYwdSTrqySt",
         "titulo": "oda en mi menor",
         "artista": "Mandarina Extrema",
-        "ms": 234000,
-        "cancion": "oda-en-mi-menor"
+        "ms": 231509,
+        "cancion": "oda-en-mi-menor",
+        "audio": "oda-en-mi-menor",
+        "youtube": "cU-y3BFPzVk"
       },
       {
         "id": "4DZjukxjfBhhJpQI7Yy6wi",
         "titulo": "frases y fresas",
         "artista": "Mandarina Extrema",
-        "ms": 164000,
-        "cancion": "frases-y-fresas"
+        "ms": 160171,
+        "cancion": "frases-y-fresas",
+        "audio": "frases-y-fresas",
+        "youtube": "yUXDB2L-cZM"
       }
     ]
   },
@@ -249,9 +285,11 @@
         "id": "4Brn29grRifb6or1xmiXpi",
         "titulo": "Temporada de frutillas",
         "artista": "Mandarina Extrema",
-        "ms": 178223,
+        "ms": 175938,
         "cancion": "temporada-de-frutillas",
-        "video": "https://youtu.be/qKAhInOxl1M"
+        "video": "https://youtu.be/qKAhInOxl1M",
+        "audio": "temporada-de-frutillas",
+        "youtube": "86jWCfAZ4sY"
       }
     ]
   },
@@ -267,8 +305,10 @@
         "id": "53UNp5BLZR8Ao5XVy0P62x",
         "titulo": "Himno de nosotros",
         "artista": "Mandarina Extrema",
-        "ms": 117009,
-        "cancion": "himno-de-nosotros"
+        "ms": 110527,
+        "cancion": "himno-de-nosotros",
+        "audio": "himno-de-nosotros",
+        "youtube": "7FN_Y9jGtxI"
       }
     ]
   },
@@ -284,8 +324,10 @@
         "id": "2iRsHo8vxIDb3xT43FBJxw",
         "titulo": "Cine",
         "artista": "Mandarina Extrema",
-        "ms": 182746,
-        "cancion": "cine"
+        "ms": 182300,
+        "cancion": "cine",
+        "audio": "cine",
+        "youtube": "rCy9N2szccc"
       }
     ]
   }

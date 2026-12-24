@@ -5,7 +5,7 @@ import sharp from 'sharp';
 import { abrir } from './probar.mjs';
 
 const { nav, pag, esperar } = await abrir({ ancho: 1280, alto: 720, dpr: 2 });
-await pag.addStyleTag({ content: '.redes,.pizarron,.etiqueta,.brillo-lampara,.vapor,.teclas,.humo,.brasa,.motas,.tele__brillo,.cuerdas,.objeto,.resalte,.papelito,.gajos,.reproductor,astro-dev-toolbar{display:none!important}' });
+await pag.addStyleTag({ content: '.redes,.pizarron,.brillo-lampara,.vapor,.teclas,.humo,.brasa,.motas,.tele__brillo,.cuerdas,.objeto,.resalte,.papelito,.gajos,.silencio,astro-dev-toolbar{display:none!important}' });
 await esperar(300);
 await sharp(await pag.screenshot()).webp({ quality: 84 }).toFile(join(import.meta.dirname, '../public/habitacion/habitacion.webp'));
 // La de compartir no lleva fechas, que quedan viejas: en el pizarrón va el nombre.

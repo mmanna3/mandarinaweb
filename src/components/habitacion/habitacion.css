@@ -42,7 +42,7 @@
   animation: encender 1.6s ease-out;
 }
 
-.en-discoteca .cuarto { transform: scale(1.9); filter: brightness(0.6); }
+.en-discoteca .cuarto { filter: brightness(0.75); }
 .en-letras .cuarto { transform-origin: 52% 92%; transform: scale(1.75); filter: brightness(0.7); }
 
 .en-frasco .cuarto { filter: brightness(0.4) blur(5px); }
@@ -60,6 +60,8 @@
 .cuarto__claro { opacity: calc(var(--noche, 0) * var(--claro, 0)); filter: brightness(calc(var(--brillo, 1) * (1 - 0.4 * var(--tapada, 0)))); }
 /* La biblioteca al doble de resolución (DETALLE, en vivo/medidas.js). */
 .cuarto__detalle { inset: auto; left: 56%; top: 12%; width: 44%; height: 74%; visibility: hidden; }
+/* El tocadiscos, 4 veces más grande. */
+.cuarto__tocadiscos { mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent) intersect, linear-gradient(transparent, #000 5%, #000 95%, transparent); }
 .acercado .cuarto__detalle { visibility: visible; }
 /* Los frascos, dibujados 8 veces más grandes. El borde se funde con lo de atrás. */
 .cuarto__frasco { mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent) intersect, linear-gradient(transparent, #000 6%, #000 94%, transparent); }
@@ -109,18 +111,6 @@
   45% { filter: brightness(0.65); }
   55% { filter: brightness(0.5); }
 }
-
-.etiqueta {
-  position: absolute;
-  left: 52.874%;
-  top: 49.889%;
-  width: 5.24%;
-  height: 1.685%;
-  translate: -50% -50%;
-  filter: brightness(calc(1 - 0.62 * var(--penumbra, 0)));
-}
-.etiqueta__gira { animation: girar 1.8s linear infinite paused; }
-.suena .etiqueta__gira { animation-play-state: running; }
 
 .brillo-lampara {
   position: absolute;
@@ -288,7 +278,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .libro-cartel b { font-weight: 400; -webkit-text-stroke: 0.6px; }
 .papelito { border: 0; rotate: -1.2deg; animation: aparecer 0.4s 0.2s both; transition: rotate 0.3s, scale 0.3s; }
 .papelito:hover, .papelito:focus-visible { rotate: 0deg; scale: 1.05; }
-.papelito--volver { left: 26px; bottom: 24px; }
+.papelito--volver { left: 78px; bottom: 20px; }
 .papelito--ordenar { right: 24px; bottom: 22px; font-size: 23px; }
 .libro-mano {
   position: absolute;
@@ -313,7 +303,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .libro-mano button:hover, .libro-mano button:focus-visible { background: #86300f; }
 
 /* Mientras dura el viaje, todo esto lo dibuja vivo/viaje.ts. */
-.viajando :is(.pizarron, .humo, .brasa, .vapor, .etiqueta, .brillo-lampara, .tele__brillo, .resalte) { visibility: hidden; }
+.viajando :is(.pizarron, .humo, .brasa, .vapor, .brillo-lampara, .tele__brillo, .resalte) { visibility: hidden; }
 
 /* ───────────── Un frasco en primer plano ───────────── */
 
@@ -375,37 +365,48 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 
 /* ───────────── Reproductor ───────────── */
 
-.reproductor {
-  position: fixed;
-  left: 16px;
-  bottom: 16px;
-  z-index: 90;
-  width: min(360px, calc(100 * var(--vw) - 32px));
-  min-height: 80px;
-  border-radius: 13px;
-  background: #2a190f;
-  box-shadow: 0 0 0 4px rgba(79, 44, 22, 0.9), 0 14px 34px rgba(0, 0, 0, 0.55);
-  animation: subir 0.6s var(--salida);
-}
-.reproductor[hidden] { display: none; }
-/* El bollo y el libro se apoyan encima: no tapa ningún verso. */
-.en-bollo .reproductor, .en-escritos .reproductor { z-index: 10; }
-/* Sin esto el iframe pinta esquinas blancas sobre el fondo oscuro. */
-.reproductor iframe { display: block; color-scheme: light; border-radius: 12px; }
-.reproductor p { padding: 16px 40px 16px 16px; font-size: 15px; }
-.reproductor > button, .cerrar, .cuaderno__cerrar { display: grid; place-items: center; border-radius: 50%; line-height: 1; padding: 0 0 2px; }
-.reproductor > button {
-  position: absolute;
-  top: -12px;
-  right: -12px;
-  width: 26px;
-  height: 26px;
-  background: var(--papel);
-  color: var(--tinta);
-  font-size: 18px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
-}
+/* El tocadiscos queda a la vista, girando, y al lado va la ficha de lo que suena. */
+.reproductor { position: fixed; inset: 0; z-index: 20; }
+.reproductor__fondo { position: absolute; inset: 0; background: linear-gradient(90deg, transparent 38%, rgba(24, 12, 6, 0.55) 62%); animation: aparecer 0.6s both; }
+.ficha-disco { --t: min(calc(2.9 * var(--vh)), calc(1.75 * var(--vw)), 27px); position: absolute; left: 50%; top: 50%; translate: 0 -50%; rotate: 0.6deg; width: calc(var(--t) * 22.5); padding: calc(var(--t) * 1.2) calc(var(--t) * 1.4) calc(var(--t) * 1.3); background: linear-gradient(rgba(233, 230, 220, 0.16), rgba(160, 110, 50, 0.14)), #efdfb6; color: #3a1f10; font: 400 var(--t)/1.1 var(--font-birome), cursive; box-shadow: 0 0 0 1.5px rgba(42, 20, 8, 0.55), 0 22px 46px rgba(12, 5, 0, 0.6); animation: subir 0.5s 0.12s both var(--salida); }
+.ficha-disco header { display: flex; align-items: center; gap: calc(var(--t) * 1); }
+.ficha-disco header img { width: calc(var(--t) * 6.6); aspect-ratio: 1; object-fit: cover; rotate: -1.6deg; box-shadow: 0 0 0 1.5px #2a1408, 0 5px 12px rgba(20, 8, 0, 0.45); }
+.ficha-disco h2 { font: inherit; font-size: 1.62em; line-height: 0.95; -webkit-text-stroke: 0.5px; text-wrap: balance; }
+.ficha-disco header p { margin-top: 0.35em; }
+.ficha-disco header p span { opacity: 0.65; margin-left: 0.3em; }
+.ficha-disco__album { font-size: 0.86em; opacity: 0.75; }
+.ficha-disco__tiempo { display: grid; grid-template-columns: 2.3em 1fr 2.8em; align-items: center; gap: 0.5em; margin-top: 1em; font-size: 0.95em; }
+.ficha-disco__tiempo span:last-child { text-align: right; }
+.ficha-disco input[type="range"] { appearance: none; width: 100%; height: 1.1em; margin: 0; background: none; cursor: pointer; }
+.ficha-disco input[type="range"]::-webkit-slider-runnable-track { height: 5px; border-radius: 4px 3px 5px 3px; background: linear-gradient(90deg, #a8431f calc(var(--k) * 100%), rgba(58, 31, 16, 0.28) 0); }
+.ficha-disco input[type="range"]::-moz-range-track { height: 5px; border-radius: 4px; background: linear-gradient(90deg, #a8431f calc(var(--k) * 100%), rgba(58, 31, 16, 0.28) 0); }
+.ficha-disco input[type="range"]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -5.5px; border-radius: 50% 48% 52% 50%; background: #d9702a; border: 1.6px solid #3a1f10; }
+.ficha-disco input[type="range"]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: #d9702a; border: 1.6px solid #3a1f10; }
+.ficha-disco__controles { display: flex; align-items: center; gap: 0.5em; margin-top: 0.5em; }
+.ficha-disco__controles svg { display: block; width: 1.5em; height: 1.5em; }
+.ficha-disco__controles button { padding: 0.25em; border-radius: 50%; color: inherit; transition: scale 0.2s, color 0.2s; }
+.ficha-disco__controles button:hover { scale: 1.12; color: #a8431f; }
+.ficha-disco__controles .ficha-disco__play { background: #a8431f; color: #fbeecb; padding: 0.42em; }
+.ficha-disco__controles .ficha-disco__play:hover { color: #fff; }
+.ficha-disco__volumen { display: flex; align-items: center; gap: 0.35em; margin-left: auto; width: 8em; }
+.ficha-disco__volumen svg { flex: none; width: 1.25em; height: 1.25em; }
+.ficha-disco .lista-temas { margin-top: 0.7em; font-size: 0.98em; }
+.ficha-disco footer { display: flex; align-items: center; gap: 1.1em; margin-top: 1em; }
+.ficha-disco footer a { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.ficha-disco footer a:hover { color: #a8431f; }
+.boton-papel { display: inline-block; padding: 0.22em 0.8em 0.38em; background: #a8431f; color: #fbeecb; font: inherit; rotate: -0.8deg; box-shadow: 0 3px 8px rgba(20, 8, 0, 0.35); transition: rotate 0.2s, scale 0.2s; }
+.boton-papel:hover, .boton-papel:focus-visible { rotate: 0deg; scale: 1.05; }
+.boton-papel--claro { background: #efdfb6; color: #3a1f10; rotate: 0.7deg; }
+.boton-papel--suelto { background: none; box-shadow: none; color: #f0c778; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; rotate: 0deg; }
 
+/* De cerca, el cartel y el brillo de lo que se toca quedarían enormes. */
+.acercado .cartelito, .acercado .resalte { visibility: hidden; }
+
+.silencio { position: fixed; left: 18px; bottom: 18px; z-index: 90; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #efdfb6; color: #3a1f10; box-shadow: 0 3px 9px rgba(20, 8, 0, 0.45); opacity: 0.8; transition: opacity 0.2s, scale 0.2s; }
+.silencio:is(:hover, :focus-visible, [aria-pressed="true"]) { opacity: 1; scale: 1.06; }
+.silencio svg { width: 25px; height: 25px; }
+
+.cerrar, .cuaderno__cerrar { display: grid; place-items: center; border-radius: 50%; line-height: 1; padding: 0 0 2px; }
 /* ───────────── Discoteca ───────────── */
 
 .discoteca, .letras { position: fixed; inset: 0; z-index: 20; }
@@ -450,33 +451,36 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 @keyframes flotar { from { transform: translateY(-6px) rotate(-0.8deg); } to { transform: translateY(6px) rotate(0.8deg); } }
 @keyframes salir-tapa { from { opacity: 0; transform: translate(calc((50 - var(--x)) * 0.8 * var(--vw)), calc((52 - var(--y)) * 0.8 * var(--vh))) rotate(calc(var(--giro) * -9)) scale(0.2); } 40% { opacity: 1; } }
 
-/* El disco elegido. Todo se mide en tapas (--l): el sobre a la izquierda y el tocadiscos a la derecha. */
-.plato { --l: min(calc(46 * var(--vh)), calc(33 * var(--vw))); --abajo: 24px; position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 20px 20px var(--abajo); }
-.con-musica .plato { --abajo: 108px; }
-.plato__mesa { position: relative; width: calc(var(--l) * 2.6); height: calc(var(--l) * 1.1); }
-.plato__base, .plato__brazo { position: absolute; left: calc(50% - var(--l) * 0.05); top: 0; width: calc(var(--l) * 1.35); height: calc(var(--l) * 1.1); }
-.plato__base { filter: drop-shadow(0 20px 26px rgba(8, 3, 0, 0.6)); }
-.plato__brazo { overflow: visible; pointer-events: none; animation: aparecer 0.4s both; }
-.plato:not(.plato--gira, .plato--listo) .plato__brazo { opacity: 0; }
-.plato__pua { transform-origin: 117px 22px; transform: rotate(4deg); transition: transform 0.38s ease-in-out; filter: drop-shadow(1.5px 2px 1px rgba(10, 4, 0, 0.45)); }
-.plato--gira .plato__pua { transform: rotate(31deg); }
-.vinilo { position: absolute; left: calc(50% + var(--l) * 0.02); top: calc(var(--l) * 0.075); width: calc(var(--l) * 0.9); height: calc(var(--l) * 0.9); border-radius: 50%; }
-.vinilo:disabled { cursor: default; }
-.vinilo__disco { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, transparent 0 34%, rgba(0, 0, 0, 0.6) 34.5% 36%, transparent 36.5%), repeating-radial-gradient(circle, #17110e 0 2px, #2a1f18 2.6px 3.6px); box-shadow: 0 0 0 1.5px #0d0704, 0 6px 14px rgba(8, 3, 0, 0.5); animation: girar 1.8s linear infinite paused; }
-.plato--gira .vinilo__disco { animation-play-state: running; }
-.vinilo__disco img { width: 34%; height: 34%; border-radius: 50%; object-fit: cover; }
-.vinilo__disco::after { content: ""; position: absolute; width: 2.6%; height: 2.6%; border-radius: 50%; background: #e9d6a8; }
-.vinilo__brillo { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, transparent 0 8%, rgba(255, 225, 175, 0.2) 13%, transparent 19% 57%, rgba(255, 225, 175, 0.15) 63%, transparent 69%); }
-.vinilo__play { position: absolute; inset: 0; margin: auto; width: 24%; height: 24%; padding: 4%; border-radius: 50%; background: #efdfb6; fill: #3a1f10; box-shadow: 0 4px 10px rgba(20, 8, 0, 0.5); animation: aparecer 0.25s; }
-.sobre { position: absolute; left: calc(50% - var(--l) * 1.22); top: calc(var(--l) * 0.05); width: var(--l); height: var(--l); }
-.plato__ficha { text-align: center; font: 400 27px/1.1 var(--font-birome), cursive; animation: subir 0.5s 0.45s both var(--salida); }
-.plato__ficha h2 { font: inherit; font-size: 38px; }
-.plato__ficha small { font-size: 0.7em; opacity: 0.65; }
-.plato__ficha p { display: flex; justify-content: center; gap: 24px; min-height: 30px; }
-.plato__ficha p > * { color: #f0c778; text-decoration: underline; text-underline-offset: 4px; }
-.plato__temas { display: grid; grid-template: repeat(4, auto) / auto auto; grid-auto-flow: column; justify-content: center; gap: 0 34px; margin: 4px 0; text-align: left; }
-.plato__temas button { padding: 1px 8px 3px; white-space: nowrap; opacity: 0.8; }
-.plato__temas button:is(:hover, :focus-visible, .es-actual) { opacity: 1; color: #ffd98c; }
+/* El disco elegido. Todo se mide en tapas (--l). */
+.discoteca--se-va { opacity: 0; transition: opacity 0.4s; }
+.estuche { --l: min(calc(50 * var(--vh)), calc(30 * var(--vw))); --t: min(calc(3.5 * var(--vh)), calc(2 * var(--vw)), 32px); position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--t) * 1.1); padding: 20px; pointer-events: none; }
+.estuche > * { pointer-events: auto; }
+.estuche--largo { flex-direction: row; gap: calc(var(--t) * 1.6); }
+.estuche__disco { position: relative; flex: none; width: calc(var(--l) * 1.43); height: var(--l); }
+.vinilo { position: absolute; left: calc(var(--l) * 0.49); top: calc(var(--l) * 0.03); width: calc(var(--l) * 0.94); height: calc(var(--l) * 0.94); display: grid; place-items: center; border-radius: 50%; background: conic-gradient(from 20deg, transparent 0 8%, rgba(255, 225, 175, 0.2) 13%, transparent 19% 57%, rgba(255, 225, 175, 0.15) 63%, transparent 69%), repeating-radial-gradient(circle, #17110e 0 2px, #2a1f18 2.6px 3.6px); box-shadow: 0 0 0 1.5px #0d0704, 0 10px 22px rgba(8, 3, 0, 0.5); }
+.vinilo img { width: 37%; height: 37%; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px #1c120b; }
+.vinilo::after { content: ""; position: absolute; width: 2.4%; height: 2.4%; border-radius: 50%; background: #e9d6a8; }
+.sobre { position: absolute; left: 0; top: 0; width: var(--l); height: var(--l); }
+.estuche__ficha { font: 400 var(--t)/1.1 var(--font-birome), cursive; text-align: center; animation: subir 0.5s 0.4s both var(--salida); }
+.estuche--largo .estuche__ficha { text-align: left; }
+.estuche__ficha h2 { font: inherit; font-size: 1.45em; line-height: 1; }
+.estuche--largo h2 { max-width: 11em; text-wrap: balance; }
+.estuche__ficha h2 small { font-size: 0.7em; opacity: 0.65; }
+.estuche__acciones { display: flex; justify-content: center; align-items: center; gap: 0.9em; margin-top: 0.65em; font-size: 1.12em; }
+.estuche--largo .estuche__acciones { justify-content: flex-start; }
+.lista-temas { display: grid; }
+.estuche .lista-temas { margin: 0.7em 0 0.2em -0.35em; }
+.lista-temas li { display: flex; align-items: baseline; justify-content: space-between; gap: 1.4em; border-radius: 4px; }
+.lista-temas li > button { display: flex; flex: 1; gap: 0.4em; padding: 0.1em 0.35em 0.2em; text-align: left; white-space: nowrap; }
+.lista-temas i { font-style: normal; opacity: 0.6; min-width: 1.05em; }
+.lista-temas li > button:hover span, .lista-temas .es-actual > button span { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+.estuche .lista-temas li:hover > button, .estuche .es-actual > button { color: #ffd98c; }
+.ficha-disco .lista-temas { grid-template: repeat(4, auto) / auto auto; grid-auto-flow: column; }
+.ficha-disco .lista-temas li > button { padding-block: 0 0.1em; }
+.ficha-disco .lista-temas li:hover > button, .ficha-disco .es-actual > button { color: #a8431f; }
+.lista-temas__mas { display: flex; gap: 0.8em; font-size: 0.86em; color: #f0c778; }
+.lista-temas__mas > :not(small) { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.lista-temas__mas small { min-width: 2.1em; font-size: 1em; text-align: right; color: var(--papel); opacity: 0.6; }
 
 /* La flecha redonda para pasar hojas. */
 .redondo { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(243, 234, 216, 0.24); background: rgba(243, 234, 216, 0.07); font-size: 28px; line-height: 1; padding-bottom: 4px; transition: background 0.2s; }
@@ -546,8 +550,6 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .hoja__versos > span { display: block; overflow: hidden; white-space: nowrap; opacity: 0.72; }
 
 .lectura { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 20px; padding: 24px 20px var(--abajo); --abajo: 24px; }
-/* Con música, el cuaderno sube para no quedar debajo del reproductor. */
-.con-musica .lectura { --abajo: 108px; }
 /* Una o dos hojas sueltas, una al lado de la otra. */
 .cuaderno {
   /* El renglón se achica para que la letra entre sin scroll y el verso más largo, sin partirse. */
@@ -641,9 +643,8 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 }
 /* Acostado, de alto hay menos de la mitad que en un monitor: lo que va encima del cuarto se achica. */
 @media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px) {
-  .reproductor { left: 10px; bottom: 10px; width: 300px; transform: scale(0.62); transform-origin: 0 100%; }
-  .con-musica :is(.plato, .lectura) { --abajo: 12px; }
-  .en-letras .reproductor { z-index: 10; }
+  .silencio { left: 10px; bottom: 10px; width: 30px; height: 30px; }
+  .silencio svg { width: 19px; height: 19px; }
   .redes { top: 8px; right: 104px; }
   .redes a { width: 30px; height: 30px; background: rgba(239, 223, 182, 0.8); }
   .redes svg { width: 18px; height: 18px; }
@@ -656,11 +657,6 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
   .suelta { --w: min(calc(14.5 * var(--vw)), calc(24 * var(--vh))); }
   .suelta--larga { --w: min(calc(17 * var(--vw)), calc(28 * var(--vh))); }
   .suelta__titulo { padding: 1px 7px 3px; max-width: 112%; font-size: 15px; line-height: 0.85; bottom: -7px; }
-  .plato { --l: min(calc(46 * var(--vh)), calc(30 * var(--vw))); gap: 6px; padding-top: 8px; }
-  .plato__ficha { margin-left: 190px; font-size: 18px; }
-  .plato__ficha h2 { font-size: 26px; }
-  .plato__ficha p { min-height: 24px; }
-  .plato__temas { grid-template: repeat(3, auto) / repeat(3, auto); gap: 0 4px; margin: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

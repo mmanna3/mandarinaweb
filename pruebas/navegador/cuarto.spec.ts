@@ -1,7 +1,7 @@
-import { contador, entrar, expect, mirar, seguir, test, vivo } from "./ayuda";
+import { contador, enChiquito, entrar, expect, mirar, seguir, test, vivo } from "./ayuda";
 
 const RAPIDO = { reducedMotion: "reduce" } as const;
-const PRENDIDO = { timeout: 30_000 };
+const PRENDIDO = { timeout: process.env.CI ? 150_000 : 30_000 };
 
 test("tocar la planta la riega, y las hojas no se arrancan", async ({ page }) => {
   await page.emulateMedia(RAPIDO);
@@ -28,10 +28,11 @@ test("la tercera regada rebalsa, apaga el fuego y da gajo", async ({ page }) => 
   const [x, y] = (await mirar(page)).moviles.find((m) => m.id === "porro")!.xy;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x + 90, y - 60, { steps: 10 });
-  await page.waitForTimeout(300);
+  const { width: w, height: h } = page.viewportSize()!;
+  await page.mouse.move(x + w * 0.07, y - h * 0.083, { steps: 10 }); // adentro de la alfombra
+  await page.waitForTimeout(process.env.CI ? 2500 : 300);
   await page.mouse.up();
-  await expect.poll(async () => (await mirar(page)).fuego, PRENDIDO).toBeGreaterThan(0);
+  await enChiquito(page, () => expect.poll(async () => (await mirar(page)).fuego, PRENDIDO).toBeGreaterThan(0));
   const regar = page.getByRole("button", { name: "Regar la planta" });
   for (let i = 0; i < 3; i++) await regar.press("Enter");
   await expect.poll(async () => (await mirar(page)).agua, PRENDIDO).toBe(3);

@@ -48,10 +48,11 @@ test("guitarra: hay que acercarse, y los cuatro acordes dan gajo", async ({ page
   const { width: w, height: h } = page.viewportSize()!;
   await page.mouse.click(w * 0.925, h * 0.36);
   await expect.poll(async () => (await mirar(page)).acercado).toBe(true);
-  await page.waitForTimeout(process.env.CI ? 6000 : 1200);
+  await expect.poll(async () => (await mirar(page)).zoom).toBe(1);
+  await page.waitForTimeout(process.env.CI ? 1500 : 300);
   for (let i = 0; i < 4; i++) {
     await page.mouse.move(w * 0.4, h * 0.55);
-    await page.mouse.move(w * 0.9, h * 0.55, { steps: 12 });
+    await page.mouse.move(w * 0.9, h * 0.55, { steps: process.env.CI ? 1 : 12 }); // muy despacio, cada cuerda contaría como otro acorde
     await page.waitForTimeout(700);
   }
   await seguir(page, "Tocar El Sensei");

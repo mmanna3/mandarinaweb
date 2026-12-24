@@ -2,10 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { LETRAS, anio, type Letra } from "./datos";
 import { caja } from "./pantalla";
 import { Tinta } from "./Tinta";
-import type { Spotify } from "./useSpotify";
+import type { ConMusica } from "./useMusica";
 
 interface Props {
-  spotify: Spotify;
+  musica: ConMusica;
   /** Si viene, se abre directo en esa letra. */
   inicial: string | null;
   onCerrar: () => void;
@@ -21,7 +21,7 @@ const LUGARES = [
 const SUAVE = "cubic-bezier(.2,.8,.2,1)";
 const sinMovimiento = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function Letras({ spotify, inicial, onCerrar }: Props) {
+export function Letras({ musica, inicial, onCerrar }: Props) {
   const [indice, setIndice] = useState<number | null>(() => {
     const i = LETRAS.findIndex((l) => l.cancion === inicial);
     return i < 0 ? null : i;
@@ -76,7 +76,7 @@ export function Letras({ spotify, inicial, onCerrar }: Props) {
         <Cuaderno
           letra={LETRAS[indice]}
           origen={() => (hojas.current[indice] ? caja(hojas.current[indice]) : undefined)}
-          spotify={spotify}
+          musica={musica}
           onIr={(n) => setIndice((indice + n + LETRAS.length) % LETRAS.length)}
           onCerrar={() => setIndice(null)}
         />
@@ -98,17 +98,17 @@ function paginas(estrofas: string[][]): string[][][] {
 interface CuadernoProps {
   letra: Letra;
   origen: () => ReturnType<typeof caja> | undefined;
-  spotify: Spotify;
+  musica: ConMusica;
   onIr: (n: number) => void;
   onCerrar: () => void;
 }
 
-function Cuaderno({ letra, origen, spotify, onIr, onCerrar }: CuadernoProps) {
+function Cuaderno({ letra, origen, musica, onIr, onCerrar }: CuadernoProps) {
   const ref = useRef<HTMLElement>(null);
   const cerrando = useRef(false);
   const hojas = paginas(letra.estrofas);
   const renglones = Math.max(...hojas.map((h) => h.reduce((n, e) => n + e.length + 1, 0)));
-  const suena = spotify.sonando && spotify.actual?.cancion === letra.cancion;
+  const suena = musica.sonando && musica.actual?.cancion === letra.cancion;
 
   /** La posición de la hoja en el piso, para que el cuaderno salga de ahí y vuelva ahí. */
   const desdeLaHoja = useCallback((): Keyframe => {
@@ -188,7 +188,7 @@ function Cuaderno({ letra, origen, spotify, onIr, onCerrar }: CuadernoProps) {
             </div>
           ))}
         </div>
-        <button type="button" className="cuaderno__play" onClick={() => spotify.reproducir([letra.tema])}>
+        <button type="button" className="cuaderno__play" onClick={() => musica.motor?.reproducir([letra.tema])}>
           {suena ? "❚❚ pausar" : "▶ escucharla"}
         </button>
       </article>

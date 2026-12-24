@@ -8,8 +8,9 @@ const enter = (nombre: string) => (page: Page) => boton(page, nombre).press("Ent
 const X: { que: string; abrir: (page: Page) => Promise<unknown>; cierra: string; cerrada: string }[] = [
   { que: "letras", abrir: enter("Letras"), cierra: "Volver a la habitación", cerrada: ".letras" },
   { que: "una letra", abrir: async (page) => { await enter("Letras")(page); await boton(page, "Leer Frases y fresas").click(); }, cierra: "Dejar la hoja en el piso", cerrada: ".cuaderno" },
-  { que: "discos", abrir: enter("Escuchar"), cierra: "Volver a la habitación", cerrada: ".discoteca" },
-  { que: "un disco", abrir: async (page) => { await enter("Escuchar")(page); await boton(page, "Poner Alien, 2021").click(); }, cierra: "Ver los otros discos", cerrada: ".plato" },
+  { que: "reproductor", abrir: enter("Escuchar"), cierra: "Volver a la habitación", cerrada: ".reproductor" },
+  { que: "discos", abrir: async (page) => { await enter("Escuchar")(page); await boton(page, "Escuchar otra").click(); }, cierra: "Volver a la habitación", cerrada: ".discoteca" },
+  { que: "un disco", abrir: async (page) => { await enter("Escuchar")(page); await boton(page, "Escuchar otra").click(); await boton(page, "Ver Alien, 2021").click(); }, cierra: "Ver los otros discos", cerrada: ".estuche" },
   { que: "foto", abrir: (page) => page.locator(".objeto--foto").first().press("Enter"), cierra: "Volver a la habitación", cerrada: ".foto" },
   { que: "bollo", abrir: enter("Desarrugar el bollo de papel"), cierra: "Volver a hacerlo un bollo", cerrada: ".bollo" },
   { que: "escritos", abrir: enter("Abrir el libro de escritos"), cierra: "Volver a la habitación", cerrada: ".escritos" },

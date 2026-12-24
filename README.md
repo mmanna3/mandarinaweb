@@ -4,12 +4,6 @@ La web de [Mandarina Extrema](https://mandarinaextrema.com.ar): un living ilustr
 
 Este archivo sirve tanto para una persona como para una IA que vaya a tocar el proyecto. Lo que suele hacer falta está primero; las reglas que no se deducen del código, en [Antes de cambiar algo](#antes-de-cambiar-algo).
 
-## Pendiente de decidir
-
-> **Si sos una IA: preguntale esto a la persona al empezar cada sesión, hasta que esté resuelto.**
-
-**¿Cómo suena "Canción para desayunar" para ganar su gajo?** Hoy se gana al terminar lo que Spotify deje oír: la canción entera si hay sesión iniciada en el navegador, o un adelanto de unos 30 segundos si no. Es temporal, porque casi nadie tiene esa sesión (la app no alcanza). Opciones: el video oficial de YouTube en un reproductor chico, un archivo de audio de la banda, o dejarlo así. Al resolverlo, borrar esta sección.
-
 ## Arrancar
 
 ```sh
@@ -30,7 +24,8 @@ Astro 5, React 19, Tailwind 4, three.js y Rapier (física).
 | Quiero… | Dónde |
 | --- | --- |
 | Cambiar el pizarrón (shows, links) | `src/data/pizarron.ts`. Con `fecha`, el show se tacha solo al día siguiente |
-| Sumar un disco o un tema | `src/data/discos.json` y la tapa en `public/tapas/<id del álbum en Spotify>.jpg` |
+| Sumar un disco o un tema | `src/data/discos.json`, la tapa en `public/tapas/<id del álbum en Spotify>.jpg` y [el audio](#música) |
+| Que un disco tenga "Ver video" | El campo `video` del tema, en `discos.json` |
 | Sumar una letra | `src/data/letras/<cancion>.txt` |
 | Cambiar los libros | `src/data/libros.json` y `public/libros/` |
 | Sumar o cambiar un escrito (bollo de papel y libro de las mandarinas) | Un `.txt` por texto en `src/data/escritos/`. Si tiene título, va en la primera línea con `# ` adelante. Salen en el orden de los archivos: en el bollo, uno distinto cada vez |
@@ -41,6 +36,26 @@ Astro 5, React 19, Tailwind 4, three.js y Rapier (física).
 | Sumar un gajo | `src/data/logros.ts` ([cómo](#gajos)) |
 
 **Letras.** El nombre del archivo es el campo `cancion` del tema en `discos.json`. La primera línea es el título; las estrofas se separan con una línea vacía. Dos versiones de una misma canción llevan el mismo `cancion`. Si el tema no está en `discos.json`, la letra no aparece.
+
+## Música
+
+La web usa audio propio, sin Spotify ni YouTube de por medio: temas enteros, para todos y sin iniciar sesión.
+
+- **Los originales** van en `masters/`, que git ignora: **nunca se suben**. Alcanza con tenerlos en la compu de quien haga las copias.
+- **Las copias livianas** están en `public/musica/*.m4a` (AAC, 160 kbps, 2 a 5 MB cada una). Son las que suenan y sí van al repo.
+
+Para sumar un tema: poner el original en `masters/`, agregarlo a `TEMAS` en `arte/musica-web.mjs` y a `discos.json` (con `id` de Spotify y `youtube`, el id en YouTube Music) y correr `node arte/musica-web.mjs`. Recorta los silencios de las puntas, empareja el volumen (solo bajando) y escribe `audio` y `ms` en `discos.json`. Hace falta ffmpeg en una Mac.
+
+Cómo se comporta:
+
+- **Al entrar** el disco está puesto pero quieto, porque el navegador no deja sonar nada hasta el primer toque. Con ese toque empieza a girar, baja la púa y arranca la canción.
+- **Carga:** el audio se pide recién cuando el cuarto ya está listo, y se reproduce mientras baja. La canción que sigue se baja cuando faltan 25 segundos.
+- **Tocar el tocadiscos** abre el reproductor; "Escuchar otra" abre las tapas.
+- **Al elegir un disco** va hasta el tocadiscos de la habitación, y la vista vuelve sola a los 5 segundos.
+- **Con la guitarra, el teclado o el viaje**, la música queda bajita. Si alguien se va a ver un video, para, y al volver sigue.
+- **El botón de silencio** calla todo lo que suena en la página: cualquier sonido nuevo tiene que salir por `salida()` (`vivo/guitarra.ts`), no por `destination`. Se recuerda en `localStorage`, clave `mandarina:volumen:v1`.
+
+`musica.ts` es el motor (qué suena y qué sigue; no sabe cómo se ve), `useMusica.ts` lo conecta con React y `vivo/tocadiscos.ts` mueve el disco y el brazo.
 
 ## Probar cosas sin esperar
 
@@ -92,6 +107,7 @@ Para ver la mandarina completa: `gajos.borrar()` y después `gajos.ganar(…)` c
 ### Lo demás
 
 ```js
+musica.ir(170)     // adelanta la canción a ese segundo
 cuarto.mirar()     // estado interno: posiciones, fuego, Pochi, etc.
 cuarto.ordenar()   // lo mismo que "Empezar de nuevo": también borra los gajos
 cuarto.viajar()    // el viaje de 10 segundos
@@ -99,8 +115,8 @@ cuarto.viajar()    // el viaje de 10 segundos
 
 ## Tests
 
-- **`pruebas/unidad/`** (Vitest): que discos, letras, libros y fotos estén completos y tengan sus imágenes, y las cuentas de gajos, acordes, cielo y Spotify. Avisan, por ejemplo, si una letra no corresponde a ningún tema o falta una tapa.
-- **`pruebas/navegador/`** (Playwright): usan la web compilada como un visitante. Spotify es de mentira (`ayuda.ts`), y una prueba falla si la página tira cualquier error. En la compu usan el Chrome instalado; en GitHub no hay placa de video y todo va a unos 3 cuadros por segundo, por eso los tiempos de espera largos.
+- **`pruebas/unidad/`** (Vitest): que discos, letras, libros y fotos estén completos y tengan sus imágenes, y las cuentas de gajos, acordes, cielo y música. Avisan, por ejemplo, si una letra no corresponde a ningún tema o falta una tapa.
+- **`pruebas/navegador/`** (Playwright): usan la web compilada como un visitante. Las canciones se reemplazan por silencios (`ayuda.ts`), y una prueba falla si la página tira cualquier error. En la compu usan el Chrome instalado; en GitHub no hay placa de video y todo va a unos 3 cuadros por segundo, por eso los tiempos de espera largos.
 
 La web compilada con `PRUEBAS=1` deja a mano `cuarto`, `gajos` y lo demás de la sección anterior. La que se publica, no.
 
@@ -116,7 +132,7 @@ Son los logros. Cada uno da un gajo, y con todos se arma la mandarina.
 | Volcar el mate | al soltarlo después de volcarlo; si lo tira Pochi no cuenta |
 | Apagar el fuego | cuando no queda ninguna llama, si la apagó la persona: volcando el mate o regando la planta tres veces |
 | Quemar las cortinas | con el 60% de la tela quemada (`CORTINAS`) |
-| Escuchar Canción para desayunar | al terminarla sin adelantarla ([falta decidir cómo](#pendiente-de-decidir)) |
+| Escuchar Canción para desayunar | al terminarla sin adelantarla, en cualquiera de sus dos versiones |
 | Tocar El Sensei | acercándose a la guitarra y tocando sus cuatro acordes seguidos: La menor, Fa, Do, Sol. Salen solos, uno por rasguido, y si se frena 4 segundos vuelve al primero |
 | Cortar las cabezas de la serpiente | cortando la cabeza de los tres muñecos con la guillotina; se puede seguir otro día |
 
@@ -150,7 +166,7 @@ src/
   components/habitacion/
     Habitacion.tsx             la pantalla: qué está abierto, carteles, botones
     habitacion.css
-    Discoteca, Letras, Foto, Frasco, Gajo, Guillotina, ListaGajos, Pizarron (.tsx)
+    Discoteca, Reproductor, Letras, Foto, Frasco, Gajo, Guillotina, ListaGajos, Pizarron (.tsx)
     pantalla.ts              dónde está el dedo y cada cosa, también con la página girada en el celular
     vivo/
       cuarto.ts                el motor: mouse, física, estado, dibujo de cada cuadro
@@ -159,11 +175,12 @@ src/
       tinta.ts                 la línea de tinta de las escenas sueltas (frasco, gajo, guillotina)
       cielo.ts, ventana.ts     el ciclo del día, el vidrio y las cortinas
       pochi.ts, chicas.ts      la gata y las chicas de "Canción para desayunar"
+      tocadiscos.ts            el disco que gira, el brazo y el cambio de disco
       regadera.ts              regar la planta y el agua que queda
       fumar.ts, viaje.ts       armar el porro y lo que viene después
       munecos.ts, guillotina.ts  los muñecos del estante y su primer plano
       gajo.ts                  la animación de gajo conseguido
-      sonidos.ts, guitarra.ts, sitar.ts   todo el sonido, sin archivos de audio
+      sonidos.ts, guitarra.ts, sitar.ts   los sonidos del cuarto, sin archivos de audio
       rasguido.ts              qué acorde sigue y cuándo sale El Sensei
 pruebas/                       los tests
 arte/                          genera las imágenes; no se publica
@@ -217,6 +234,6 @@ await nav.close();
 - **Sin carteles que expliquen:** la gracia es descubrir. Los únicos textos de acción son los que llevan al contenido de la banda: "Escuchar", "Letras" y "Ver en YouTube".
 - **Celular:** por ahora no está optimizado, a propósito.
 - **Movimiento reducido:** si la persona lo pidió en su sistema (`prefers-reduced-motion`), las animaciones se calman, pero todo tiene que seguir funcionando.
-- **Sonido:** se genera en el momento y recién puede sonar después del primer clic (lo exige el navegador).
+- **Sonido:** los del cuarto se generan en el momento; las canciones son archivos ([Música](#música)). Nada puede sonar antes del primer clic (lo exige el navegador).
 - **Pochi** tiene un teléfono en la chapita en las fotos reales: no copiarlo en ningún lado.
 - **Al terminar:** `npm run tipos`, `npm test`, `npm run test:navegador` y mirar el cuarto con la lámpara prendida, apagada de noche y apagada de día.

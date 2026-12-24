@@ -9,17 +9,19 @@ import { Letras } from "./Letras";
 import { Pizarron } from "./Pizarron";
 import { Guillotina } from "./Guillotina";
 import { ListaGajos } from "./ListaGajos";
-import { DISCOS } from "./datos";
+import { DISCOS, tapa, type Disco, type Tema } from "./datos";
 import { sacarPapel, type Papel } from "./papeles";
-import { cargarSpotify, useSpotify } from "./useSpotify";
+import { Dibujo, Reproductor } from "./Reproductor";
+import { useMusica } from "./useMusica";
 import type { Cuarto, Estado } from "./vivo/cuarto";
+import type { Desde } from "./vivo/tocadiscos";
 import type { Logro } from "../../data/logros";
 import { Gajo } from "./Gajo";
 import { useGajos } from "./useGajos";
-import { ESTRELLAS, FRASCOS } from "./vivo/medidas.js";
+import { ESTRELLAS, FRASCOS, TOCADISCOS } from "./vivo/medidas.js";
 import "./habitacion.css";
 
-type Lugar = "cuarto" | "discoteca" | "letras" | "frasco" | "foto" | "guillotina" | "gajos" | "bollo" | "escritos";
+type Lugar = "cuarto" | "discoteca" | "reproductor" | "letras" | "frasco" | "foto" | "guillotina" | "gajos" | "bollo" | "escritos";
 
 const REDES = [
   ["Instagram", "https://instagram.com/mandarina.extrema", "M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zm5 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm5-1.6v.1"],
@@ -29,6 +31,8 @@ const REDES = [
 
 /** Las cuerdas de la guitarra en la imagen, en %. Salen de arte/salida/puntos.json. */
 const CUERDAS: [number[], number[]][] = [[[92.3, 17.741], [91.188, 40.268]], [[92.379, 17.735], [91.263, 40.3]], [[92.458, 17.728], [91.338, 40.332]], [[92.538, 17.722], [91.414, 40.364]], [[92.618, 17.716], [91.49, 40.396]], [[92.698, 17.71], [91.566, 40.428]]];
+/** Una parte de la imagen, dada en fracciones: x, y, ancho y alto. */
+const parte = ([x, y, w, h]: number[]) => ({ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` });
 const INICIAL: Estado = { sobre: null, mano: null, acercado: false, instrumento: false, desordenado: false, noche: false, viajando: false, agarrando: false, fuego: false, sinLampara: false };
 const FRESAS = DISCOS.flatMap((d) => d.temas).find((t) => t.cancion === "frases-y-fresas")!;
 
@@ -40,7 +44,7 @@ export default function Habitacion() {
   const [cepa, setCepa] = useState("limon");
   const [cortados, setCortados] = useState(0);
   const [bollo, setBollo] = useState<{ papel: Papel; desde: [number, number] } | null>(null);
-  const gajos = useGajos(), spotify = useSpotify((t) => { if (t.cancion === "cancion-para-desayunar") gajos.gano("desayuno"); });
+  const gajos = useGajos(), musica = useMusica((t) => { if (t.cancion === "cancion-para-desayunar") gajos.gano("desayuno"); });
   const botones = { discoteca: useRef<HTMLButtonElement>(null), letras: useRef<HTMLButtonElement>(null) };
   const vengoDe = useRef<Lugar>("cuarto");
   const abrirFrasco = (c: string) => { setCepa(c); setLugar("frasco"); };
@@ -84,16 +88,19 @@ export default function Habitacion() {
   });
 
   // Con "Canción para desayunar" vienen las chicas del video. En pausa esperan sentadas; cuando termina, se van.
-  const desayuno = spotify.actual?.cancion === "cancion-para-desayunar", [visita, setVisita] = useState(false);
-  if (visita ? !desayuno : desayuno && spotify.sonando) setVisita(!visita);
+  const desayuno = musica.actual?.cancion === "cancion-para-desayunar", [visita, setVisita] = useState(false);
+  if (visita ? !desayuno : desayuno && musica.sonando) setVisita(!visita);
   useEffect(() => { vivo.current?.visitas(visita); }, [visita, listo]);
 
-  // Al entrar suena la banda, cuando ya está todo cargado (o si el cuarto queda quieto, a los pocos segundos).
-  const { ambientar, callar } = spotify;
-  useEffect(() => { const t = setTimeout(ambientar, listo ? 0 : 6000); return () => clearTimeout(t); }, [listo, ambientar]);
-  // La guitarra, el teclado y el sitar del viaje no se pisan con la música, y para cambiar el disco hay que sacar el que está.
-  const [cambiando, setCambiando] = useState(false), otroSonido = estado.instrumento || estado.viajando || cambiando;
-  useEffect(() => { if (!otroSonido) callar(false); else if (spotify.sonando) callar(true); }, [otroSonido, spotify.sonando, callar]);
+  // Al entrar suena la banda: queda todo listo cuando ya cargó el cuarto (o si queda quieto, a los pocos segundos), y arranca con el primer toque.
+  const { motor, actual, disco, fase, sonando } = musica;
+  useEffect(() => { if (!motor) return; const t = setTimeout(motor.ambientar, listo ? 0 : 6000); return () => clearTimeout(t); }, [listo, motor]);
+  // El disco y el brazo del tocadiscos siguen lo que suena.
+  useEffect(() => { if (motor) vivo.current?.surcos(motor.surco); }, [motor, listo]);
+  useEffect(() => { if (disco) vivo.current?.musica({ tapa: tapa(disco), gira: sonando, pua: sonando, descansa: fase === "espera" || fase === "cambio" }); }, [disco, fase, sonando, listo]);
+  // Con la guitarra, el teclado y el sitar del viaje, la música queda de fondo.
+  const otroSonido = estado.instrumento || estado.viajando;
+  useEffect(() => motor?.bajar(otroSonido), [otroSonido, motor]);
 
   // El gajo ganado espera a que haya alguien mirando y a que no se esté fumando, viajando ni arrastrando algo.
   const [premio, setPremio] = useState<{ logro: Logro; habia: number } | null>(null), [mirando, setMirando] = useState(true);
@@ -107,18 +114,37 @@ export default function Habitacion() {
 
   const volver = useCallback(() => setLugar("cuarto"), []);
   const [album, setAlbum] = useState<string>();
-  const abrirDiscoteca = (id?: string) => {
-    setAlbum(id);
-    cargarSpotify().catch(() => {}); // si falla, se reintenta y se avisa al darle play
-    setLugar("discoteca");
+  // Los discos se eligen y se manejan frente al tocadiscos.
+  const abrirDiscoteca = (id?: string) => { setAlbum(id); vivo.current?.acercar("tocadiscos"); setLugar("discoteca"); };
+  const abrirReproductor = () => { vivo.current?.acercar("reproductor"); setLugar("reproductor"); };
+  const vuelta = useRef<ReturnType<typeof setTimeout>>(undefined), trayendo = useRef<Tema | null>(null);
+  /** Deja el tocadiscos, salvo que el disco elegido esté yendo para ahí. */
+  const alejarse = useCallback(() => { if (!trayendo.current) vivo.current?.dejarTocadiscos(); setLugar("cuarto"); }, []);
+  /** El disco va al tocadiscos: se lo ve llegar, baja la púa, y a los segundos la vista vuelve sola al cuarto. */
+  const escuchar = (d: Disco, tema: number, desde: Desde) => {
+    clearTimeout(vuelta.current);
+    motor?.elegir(d.temas, tema);
+    const t = d.temas[tema];
+    if (!vivo.current) return motor?.llego(t);
+    trayendo.current = t;
+    vivo.current.traerDisco(tapa(d), desde, () => {
+      motor?.llego(t);
+      if (trayendo.current !== t) return;
+      trayendo.current = null;
+      vuelta.current = setTimeout(() => { if (enCuarto.current) vivo.current?.dejarTocadiscos(); }, 5200);
+    });
   };
+  const enCuarto = useRef(true);
+  useEffect(() => { enCuarto.current = lugar === "cuarto"; }, [lugar]);
+  useEffect(() => () => clearTimeout(vuelta.current), []);
   const abrirLetras = (cancion: string | null) => {
     setLetra(cancion);
+    vivo.current?.dejarTocadiscos();
     setLugar("letras");
   };
 
   return (
-    <main className={`habitacion en-${lugar}${spotify.sonando ? " suena" : ""}${spotify.actual ? " con-musica" : ""}${premio ? " con-gajo" : ""}`}>
+    <main className={`habitacion en-${lugar}${sonando ? " suena" : ""}${premio ? " con-gajo" : ""}`}>
       <h1 className="solo-lectores">Mandarina Extrema</h1>
 
       <div ref={marco} className={`cuarto${listo ? " esta-vivo" : ""}`} inert={lugar !== "cuarto" || !!premio}>
@@ -131,8 +157,9 @@ export default function Habitacion() {
           <img className="cuarto__fondo cuarto__noche cuarto__detalle" src="/habitacion/detalle-noche.webp" alt="" />
           <img className="cuarto__fondo cuarto__claro" src="/habitacion/claro.webp" alt="" />
           <img className="cuarto__fondo cuarto__claro cuarto__detalle" src="/habitacion/detalle-claro.webp" alt="" />
-          {FRASCOS.flatMap(({ cepa, vista: [x, y, w, h] }) => ["dia", "noche", "claro"].map((n) => (
-            <img key={cepa + n} className={`cuarto__fondo cuarto__detalle cuarto__frasco${n === "dia" ? "" : ` cuarto__${n}`}`} src={`/habitacion/frasco-${cepa}-${n}.webp`} style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }} alt="" />
+          {["dia", "noche", "claro"].map((n) => <img key={n} className={`cuarto__fondo cuarto__detalle cuarto__tocadiscos${n === "dia" ? "" : ` cuarto__${n}`}`} src={`/habitacion/tocadiscos-${n}.webp`} style={parte(TOCADISCOS.vista)} alt="" />)}
+          {FRASCOS.flatMap(({ cepa, vista }) => ["dia", "noche", "claro"].map((n) => (
+            <img key={cepa + n} className={`cuarto__fondo cuarto__detalle cuarto__frasco${n === "dia" ? "" : ` cuarto__${n}`}`} src={`/habitacion/frasco-${cepa}-${n}.webp`} style={parte(vista)} alt="" />
           )))}
         </>}
         {!listo && <svg className="estrellas" viewBox="0 0 1440 810" aria-hidden="true">
@@ -156,18 +183,6 @@ export default function Habitacion() {
         <svg ref={teclas} className="cuerdas teclas" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" />
         <div className="tele__brillo" aria-hidden="true" />
 
-        {/* La etiqueta del disco, que gira en perspectiva. Las medidas salen de arte/salida/puntos.json. */}
-        <svg className="etiqueta" viewBox="-29 -29 58 58" preserveAspectRatio="none" aria-hidden="true">
-          <g className="etiqueta__gira">
-            <path d="M0 0L28.5 -5A29 29 0 0 0 20 -20.5zM0 0L-28.5 5A29 29 0 0 0 -20 20.5z" fill="#ffdca0" opacity=".3" />
-            <path d="M0 0L-9 -27A28.5 28.5 0 0 0 -15 -24zM0 0L9 27A28.5 28.5 0 0 0 15 24z" fill="#ffdca0" opacity=".16" />
-            <circle r="9.5" fill="#cf7224" />
-            <path d="M-9.5 0A9.5 9.5 0 0 1 0-9.5V0z" fill="#e8c27a" />
-            <path d="M9.5 0A9.5 9.5 0 0 1 0 9.5V0z" fill="#a8481d" />
-            <circle r="1.3" fill="#2a160b" />
-          </g>
-        </svg>
-
         <Pizarron />
         <div className="brillo-lampara" />
         <div className="vapor"><i /><i /></div>
@@ -178,7 +193,7 @@ export default function Habitacion() {
           ))}
         </div>
 
-        <button ref={botones.discoteca} type="button" className="objeto objeto--discoteca" onClick={() => abrirDiscoteca()} onPointerEnter={() => void cargarSpotify().catch(() => {})}>
+        <button ref={botones.discoteca} type="button" className="objeto objeto--discoteca" onClick={() => { vivo.current?.resaltarTocadiscos(false); if (actual) abrirReproductor(); else abrirDiscoteca(); }} onPointerEnter={() => vivo.current?.resaltarTocadiscos(true)} onPointerLeave={() => vivo.current?.resaltarTocadiscos(false)}>
           <span className="cartelito">Escuchar</span>
         </button>
         <div className="resalte resalte--discoteca" />
@@ -234,25 +249,20 @@ export default function Habitacion() {
         ))}
       </nav>
 
-      {lugar === "discoteca" && <Discoteca spotify={spotify} inicial={album} onCerrar={volver} onLetra={abrirLetras} onCambio={setCambiando} />}
+      {lugar === "discoteca" && <Discoteca inicial={album} puesto={actual?.id} onCerrar={alejarse} onLetra={abrirLetras} onEscuchar={escuchar} />}
+      {lugar === "reproductor" && <Reproductor musica={musica} onCerrar={alejarse} onOtra={() => abrirDiscoteca()} onTema={(d, i) => motor?.reproducir(d.temas, i)} />}
       {lugar === "foto" && <Foto inicial={foto} onCerrar={volver} />}
       {lugar === "frasco" && <Frasco cepa={cepa} onCerrar={volver} onFumado={() => { volver(); setHumareda((n) => n + 1); vivo.current?.viajar(); gajos.fumo(); }} />}
-      {lugar === "guillotina" && <Guillotina cortados={cortados} onCorte={(n) => vivo.current?.cortar(n)} onCancion={() => { if (spotify.actual?.id !== FRESAS.id || !spotify.sonando) spotify.reproducir([FRESAS]); }} onCerrar={volver} />}
+      {lugar === "guillotina" && <Guillotina cortados={cortados} onCorte={(n) => vivo.current?.cortar(n)} onCancion={() => { if (actual?.id !== FRESAS.id || !sonando) motor?.reproducir([FRESAS]); }} onCerrar={volver} />}
       {lugar === "bollo" && bollo && <Bollo {...bollo} onArrugar={() => vivo.current?.arrugar()} onCerrar={volver} />}
       {lugar === "escritos" && <Escritos onCerrar={volver} />}
       {lugar === "gajos" && <ListaGajos ganados={gajos.ganados.slice(0, gajos.vistos)} total={gajos.total} onCerrar={volver} />}
       {humareda > 0 && <div key={humareda} className="humareda" aria-hidden="true" />}
-      {lugar === "letras" && <Letras spotify={spotify} inicial={letra} onCerrar={volver} />}
+      {lugar === "letras" && <Letras musica={musica} inicial={letra} onCerrar={volver} />}
 
       {premio && <Gajo key={premio.logro} {...premio} total={gajos.total} onEncaja={gajos.visto} onFin={() => setPremio(null)} />}
 
-      <aside className="reproductor" hidden={!spotify.actual} aria-label="Reproductor">
-        {spotify.error && <p>No se pudo cargar Spotify. Probá de nuevo en un ratito.</p>}
-        <div ref={spotify.contenedor} />
-        <button type="button" onClick={spotify.cerrar} aria-label="Apagar la música">
-          ×
-        </button>
-      </aside>
+      <button type="button" className="silencio" onClick={() => motor?.guardarVolumen({ mudo: !musica.mudo })} aria-label={musica.mudo ? "Volver a escuchar" : "Silenciar todo"} aria-pressed={musica.mudo}><Dibujo de={musica.mudo ? "mudo" : "volumen"} /></button>
     </main>
   );
 }

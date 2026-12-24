@@ -1,13 +1,26 @@
 import { expect, test as base, type Page } from "@playwright/test";
 
 /** Lo que devuelve `cuarto.mirar()` y se usa acá. */
-interface Mirada { acercado: boolean; ocupada: boolean; pochi: boolean; caricias: number; cortados: number; viaje: boolean; xyPochi: [number, number]; xyEstante: [number, number]; xyEscritos: [number, number]; frascos: [number, number][]; moviles: { id: string; album?: string; lomo?: [number, number]; estado: string; xy: [number, number]; p: [number, number, number] }[]; agua: number; fuego: number; xyPlanta: [number, number]; chicas: { sentadas: boolean; caricias: number; contesta: string | null } }
-declare global { interface Window { cuarto: { mirar(): Mirada; cielo: { saltar(s: number): void }; ordenar(): void; chicas: { venir(si: boolean): void; saltarA(parte: number, ronda: number): void } }; gajos: { ganar(id: string): void; fumar(): void }; fumada: { ir(s: number): void }; sp: { avisa(posicion: number): void; uris: string[]; pedidos: string[] } } }
+interface Mirada { acercado: boolean; zoom: number; ocupada: boolean; pochi: boolean; caricias: number; cortados: number; viaje: boolean; xyPochi: [number, number]; xyEstante: [number, number]; xyEscritos: [number, number]; frascos: [number, number][]; moviles: { id: string; album?: string; lomo?: [number, number]; estado: string; viaja: boolean; xy: [number, number]; p: [number, number, number] }[]; agua: number; fuego: number; xyPlanta: [number, number]; chicas: { sentadas: boolean; caricias: number; contesta: string | null }; tocadiscos: { tapa: string; gira: boolean; apoyada: boolean; angulo: number; volando: boolean } }
+declare global { interface Window { cuarto: { mirar(): Mirada; cielo: { saltar(s: number): void }; ordenar(): void; chicas: { venir(si: boolean): void; saltarA(parte: number, ronda: number): void } }; gajos: { ganar(id: string): void; fumar(): void }; fumada: { ir(s: number): void }; musica: { estado(): { fase: string; mudo: boolean; actual: { cancion: string; titulo: string; id: string } | null }; tiempo(): { va: number; dura: number }; ir(s: number): void } } }
 
-/** Un Spotify de mentira: anota qué le piden y avisa lo que se le diga. */
-const SPOTIFY = `window.sp = { uris: [], pedidos: [], f: {}, avisa(position) { sp.f.playback_update({ data: { isPaused: false, position, duration: 4000 } }); } };
-const c = { loadUri(u) { sp.uris.push(u); }, play() { sp.pedidos.push('play'); }, pause() { sp.pedidos.push('pause'); }, resume() { sp.pedidos.push('resume'); }, togglePlay() {}, destroy() {}, addListener(e, f) { sp.f[e] = f; if (e === 'ready') setTimeout(f, 20); } };
-window.onSpotifyIframeApiReady({ createController(el, o, listo) { sp.uris.push(o.uri); listo(c); } });`;
+/** Un silencio de esos segundos, en WAV. */
+function silencio(segundos: number) {
+  const HZ = 8000, n = segundos * HZ, b = Buffer.alloc(44 + n, 128);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + n, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(HZ, 24); b.writeUInt32LE(HZ, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write("data", 36); b.writeUInt32LE(n, 40);
+  return b;
+}
+/** Las canciones que coincidan pasan a ser un silencio: el Chrome de integración continua no lee .m4a. */
+export const canciones = (page: Page, cuales: string, segundos: number) => {
+  const todo = silencio(segundos);
+  return page.route(`**/musica/${cuales}.m4a`, (r) => {
+    const m = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range ?? "");
+    if (!m) return r.fulfill({ contentType: "audio/wav", headers: { "accept-ranges": "bytes" }, body: todo });
+    const de = +m[1], a = m[2] ? +m[2] : todo.length - 1;
+    return r.fulfill({ status: 206, contentType: "audio/wav", headers: { "accept-ranges": "bytes", "content-range": `bytes ${de}-${a}/${todo.length}` }, body: todo.subarray(de, a + 1) });
+  });
+};
 
 /** Cada prueba arranca con el cuarto ordenado, y falla si la página tira un error. */
 export const test = base.extend<{ page: Page }>({
@@ -15,7 +28,7 @@ export const test = base.extend<{ page: Page }>({
     const errores: string[] = [];
     page.on("pageerror", (e) => errores.push(e.message));
     page.on("console", (m) => { if (m.type() === "error") errores.push(m.text()); });
-    await page.route("https://open.spotify.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: SPOTIFY }));
+    await canciones(page, "*", 120);
     await usar(page);
     expect(errores).toEqual([]);
   },
@@ -40,3 +53,5 @@ export const seguir = (page: Page, nombre: string) => enChiquito(page, async () 
   await page.keyboard.press("Enter");
   await expect(page.locator(".gajo")).toHaveCount(0);
 });
+/** Qué está puesto y en qué anda: "ella-bailaba suena". */
+export const musica = (page: Page) => page.evaluate(() => { const { actual, fase } = window.musica.estado(); return `${actual?.cancion} ${fase}`; });
