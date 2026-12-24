@@ -61,7 +61,7 @@ export function Frasco({ cepa, onCerrar, onFumado }: Props) {
           <button type="button" className="frasco__guardar" onClick={onCerrar}>Volver a guardarlo</button>
         </section>
       ) : (
-        <p className="libro-aviso" role="status" key={paso} hidden={!paso}>{paso}</p>
+        <p className="solo-lectores" role="status" key={paso} hidden={!paso}>{paso}</p>
       )}
       <div className="frasco__humo" data-lleno={humo} aria-hidden="true" />
     </div>

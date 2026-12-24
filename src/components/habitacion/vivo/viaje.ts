@@ -12,11 +12,10 @@ export const DURA_VIAJE = 10;
 export function crearViaje(u: Uniformes, marco: HTMLElement, calmo: boolean) {
   const foto = (sel: string) => { const t = new THREE.Texture(marco.querySelector<HTMLImageElement>(sel)!); Object.assign(t, { generateMipmaps: false, minFilter: THREE.LinearFilter, needsUpdate: true }); return t; };
   const dia = foto('img[src$="/dia.webp"]'), noche = foto('img[src$="/noche.webp"]'), claro = foto('img[src$="/claro.webp"]');
-  // Lo que en la página va por encima: el estante y lo escrito con tiza.
+  // Lo que en la página va por encima: lo escrito con tiza.
   const c = document.createElement("canvas"), g = c.getContext("2d")!, m = marco.querySelector(".cuarto__camara")!.getBoundingClientRect(), k = 2560 / m.width;
   c.width = 2560; c.height = 1440;
   const encimaDe = (e: Element) => { const q = e.getBoundingClientRect(); return [(q.left - m.left) * k, (q.top - m.top) * k, q.width * k, q.height * k] as const; };
-  for (const i of marco.querySelectorAll<HTMLImageElement>(".repisa img")) if (i.checkVisibility({ opacityProperty: true })) g.drawImage(i, ...encimaDe(i));
   g.textBaseline = "middle";
   for (const e of marco.querySelectorAll<HTMLElement>(".tiza__texto, .tiza__detalle")) {
     const s = getComputedStyle(e), [x, y, , h] = encimaDe(e);

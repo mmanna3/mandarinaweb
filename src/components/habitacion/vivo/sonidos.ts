@@ -141,10 +141,10 @@ export const maullido = () => { tono("sawtooth", 520, 760, 0.16, 0.22, 1300); ma
 export const explosion = () => { roce("lowpass", 900, 70, 1.1, 0.9, 0.7); tono("sine", 130, 32, 0.6, 0.7); };
 /** Allá abajo, en la calle, a alguien le cayó una mandarina en el auto. */
 export const alarma = () => { for (let i = 0; i < 6; i++) mas(900 + i * 330, () => tono("square", i % 2 ? 620 : 880, i % 2 ? 610 : 870, 0.26, 0.05, 900)); };
-/** La lluvia contra la ventana: un fondo parejo y grave, más el repiqueteo. */
+/** Garúa contra la ventana: un susurro fino y agudo, casi sin graves. */
 export const lluvia = continuo((c) => {
-  const v = c.createGain(), a = soplo(c, "lowpass", 900, 0.4), b = soplo(c, "bandpass", 3800, 0.5), o = c.createOscillator(), g = c.createGain();
-  a.v.gain.value = 1; b.v.gain.value = 0.3; o.frequency.value = 0.13; g.gain.value = 0.12;
+  const v = c.createGain(), a = soplo(c, "bandpass", 1500, 0.4), b = soplo(c, "bandpass", 5200, 0.6), o = c.createOscillator(), g = c.createGain();
+  a.v.gain.value = 0.45; b.v.gain.value = 0.3; o.frequency.value = 0.09; g.gain.value = 0.1;
   for (const x of [a, b]) { x.v.disconnect(); x.v.connect(v); }
   o.connect(g).connect(b.v.gain); v.connect(c.destination); v.gain.value = 0;
   a.s.start(0, 0.4); b.s.start(0, 1.1); o.start();

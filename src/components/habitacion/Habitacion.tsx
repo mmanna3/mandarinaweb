@@ -5,7 +5,9 @@ import { Frasco } from "./Frasco";
 import { Humo } from "./Humo";
 import { Letras } from "./Letras";
 import { Pizarron } from "./Pizarron";
-import { Repisa } from "./Repisa";
+import { Guillotina } from "./Guillotina";
+import { ListaGajos } from "./ListaGajos";
+import { DISCOS } from "./datos";
 import { cargarSpotify, useSpotify } from "./useSpotify";
 import type { Cuarto, Estado } from "./vivo/cuarto";
 import type { Logro } from "../../data/logros";
@@ -14,7 +16,7 @@ import { useGajos } from "./useGajos";
 import { ESTRELLAS, FRASCOS } from "./vivo/medidas.js";
 import "./habitacion.css";
 
-type Lugar = "cuarto" | "discoteca" | "letras" | "frasco" | "foto";
+type Lugar = "cuarto" | "discoteca" | "letras" | "frasco" | "foto" | "guillotina" | "gajos";
 
 const REDES = [
   ["Instagram", "https://instagram.com/mandarina.extrema", "M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zm5 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm5-1.6v.1"],
@@ -24,7 +26,8 @@ const REDES = [
 
 /** Las cuerdas de la guitarra en la imagen, en %. Salen de arte/salida/puntos.json. */
 const CUERDAS: [number[], number[]][] = [[[92.3, 17.741], [91.188, 40.268]], [[92.379, 17.735], [91.263, 40.3]], [[92.458, 17.728], [91.338, 40.332]], [[92.538, 17.722], [91.414, 40.364]], [[92.618, 17.716], [91.49, 40.396]], [[92.698, 17.71], [91.566, 40.428]]];
-const INICIAL: Estado = { sobre: null, mano: null, acercado: false, desordenado: false, noche: false, guardar: false, viajando: false, agarrando: false, fuego: false, patoMuerto: false, sinLampara: false, rasguno: null };
+const INICIAL: Estado = { sobre: null, mano: null, acercado: false, desordenado: false, noche: false, guardar: false, viajando: false, agarrando: false, fuego: false, sinLampara: false };
+const FRESAS = DISCOS.flatMap((d) => d.temas).find((t) => t.cancion === "frases-y-fresas")!;
 
 export default function Habitacion() {
   const [lugar, setLugar] = useState<Lugar>("cuarto");
@@ -32,7 +35,8 @@ export default function Habitacion() {
   const [foto, setFoto] = useState(0);
   const [humareda, setHumareda] = useState(0);
   const [cepa, setCepa] = useState("limon");
-  const spotify = useSpotify(), gajos = useGajos();
+  const [cortados, setCortados] = useState(0);
+  const gajos = useGajos(), spotify = useSpotify((t) => { if (t.cancion === "cancion-para-desayunar") gajos.gano("desayuno"); });
   const botones = { discoteca: useRef<HTMLButtonElement>(null), letras: useRef<HTMLButtonElement>(null) };
   const vengoDe = useRef<Lugar>("cuarto");
   const abrirFrasco = (c: string) => { setCepa(c); setLugar("frasco"); };
@@ -49,7 +53,7 @@ export default function Habitacion() {
     import("./vivo/cuarto")
       .then(({ crearCuarto }) =>
         cancelado ? null : crearCuarto({
-          marco: marco.current!, camara: camara.current!, lienzo: lienzo.current!, cuerdas: CUERDAS, onEstado: setEstado, onFrasco: abrirFrasco, onLogro: gajos.gano, onOrdenar: gajos.borrar,
+          marco: marco.current!, camara: camara.current!, lienzo: lienzo.current!, cuerdas: CUERDAS, onEstado: setEstado, onFrasco: abrirFrasco, onEstante: (n) => { setCortados(n); setLugar("guillotina"); }, onLogro: gajos.gano, onOrdenar: gajos.borrar,
           onTecla: (e) => {
             const p = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
             p.setAttribute("points", e.map((x) => x.join()).join(" "));
@@ -85,7 +89,7 @@ export default function Habitacion() {
   useEffect(() => { const f = () => setMirando(!document.hidden); f(); document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f); }, []);
   const { pendiente, vistos } = gajos;
   useEffect(() => {
-    if (premio || !pendiente || !mirando || lugar === "frasco" || estado.viajando || estado.agarrando) return;
+    if (premio || !pendiente || !mirando || lugar === "frasco" || lugar === "guillotina" || lugar === "gajos" || estado.viajando || estado.agarrando) return;
     const t = setTimeout(() => setPremio({ logro: pendiente, habia: vistos }), 900);
     return () => clearTimeout(t);
   }, [premio, pendiente, vistos, mirando, lugar, estado.viajando, estado.agarrando]);
@@ -162,51 +166,49 @@ export default function Habitacion() {
         </div>
 
         <button ref={botones.discoteca} type="button" className="objeto objeto--discoteca" onClick={abrirDiscoteca} onPointerEnter={() => void cargarSpotify().catch(() => {})}>
-          <span className="cartelito">Escuchar los discos</span>
+          <span className="cartelito">Escuchar</span>
         </button>
         <div className="resalte resalte--discoteca" />
         <button ref={botones.letras} type="button" className="objeto objeto--letras" onClick={() => abrirLetras(null)}>
-          <span className="cartelito">Leer las letras</span>
+          <span className="cartelito">Letras</span>
         </button>
         <div className="resalte resalte--letras" />
         <a className="objeto objeto--tele" href="https://www.youtube.com/@mandarina.extrema" target="_blank" rel="noopener noreferrer">
-          <span className="cartelito">Ver YouTube</span>
+          <span className="cartelito">Ver en YouTube</span>
         </a>
         <div className="resalte resalte--tele" />
         {FOTOS.map((f, i) => (
           <button key={f.id} type="button" className="objeto objeto--foto" style={{ left: `${f.lugar[0]}%`, top: `${f.lugar[1]}%` }} onClick={() => { setFoto(i); setLugar("foto"); }}>
-            <span className="cartelito">{f.titulo}</span>
+            <span className="solo-lectores">{f.titulo}</span>
           </button>
         ))}
-        <Repisa muerto={estado.patoMuerto} vivo={vivo} />
         </div>
       </div>
 
       {listo && lugar === "cuarto" && !premio && (
         <>
           {estado.sobre && <p className="libro-cartel" style={{ left: estado.sobre.x, top: estado.sobre.y }}><b>{estado.sobre.titulo}</b> {estado.sobre.autor}</p>}
-          {estado.fuego && <p className="libro-aviso libro-aviso--fuego" role="status">¡Se prende fuego! Volcale el mate encima</p>}
-          {estado.guardar && <p className="libro-aviso">Soltalo y vuelve a su lugar</p>}
+          {estado.fuego && <p className="solo-lectores" role="status">Se prende fuego</p>}
           {estado.mano && (
             <section className="libro-mano" aria-live="polite">
-              <h2>{estado.mano.titulo}</h2>
-              <p>{estado.mano.autor}</p>
-              <p className="libro-mano__ayuda">Tocá donde lo quieras dejar, o arrastralo.</p>
+              {estado.mano.titulo && <><h2>{estado.mano.titulo}</h2><p>{estado.mano.autor}</p></>}
               <button type="button" onClick={() => vivo.current?.guardarLibro()}>Volver a guardarlo</button>
-              {estado.mano.disco && <button type="button" className="frasco__guardar" onClick={() => { vivo.current?.guardarLibro(); abrirDiscoteca(); }}>Escuchar los discos</button>}
+              {estado.mano.disco && <button type="button" className="frasco__guardar" onClick={() => { vivo.current?.guardarLibro(); abrirDiscoteca(); }}>Escuchar</button>}
             </section>
           )}
           {estado.acercado && <button type="button" className="papelito papelito--volver" onClick={() => vivo.current?.alejar()}>← Volver a la habitación</button>}
-          {estado.desordenado && !estado.acercado && !estado.mano && <button type="button" className="papelito papelito--ordenar" onClick={() => vivo.current?.ordenar()}>Ordenar la habitación</button>}
+          {(estado.desordenado || gajos.ganados.length > 0) && !estado.acercado && !estado.mano && <button type="button" className="papelito papelito--ordenar" onClick={() => vivo.current?.ordenar()}>Empezar de nuevo</button>}
           {!estado.sinLampara && <button type="button" className="solo-lectores" onClick={() => vivo.current?.luz()}>{estado.noche ? "Prender la luz" : "Apagar la luz"}</button>}
           <button type="button" className="solo-lectores" onClick={() => vivo.current?.cortinas()}>Abrir o cerrar las cortinas</button>
           <button type="button" className="solo-lectores" onClick={() => vivo.current?.acercar("teclado")}>Acercarse al teclado</button>
+          <button type="button" className="solo-lectores" onClick={() => vivo.current?.acercar("guitarra")}>Acercarse a la guitarra</button>
+          <button type="button" className="solo-lectores" onClick={() => { setCortados(vivo.current!.cortados()); setLugar("guillotina"); }}>Ver el estante de los muñecos</button>
           <button type="button" className="solo-lectores" onClick={() => abrirFrasco("limon")}>Ver el frasco de Lemon Haze</button>
           <button type="button" className="solo-lectores" onClick={() => abrirFrasco("violeta")}>Ver el frasco de Purple Kush</button>
         </>
       )}
 
-      <p className="gajos" aria-label={`Gajos: ${gajos.vistos} de ${gajos.total}`}>gajos <b key={gajos.vistos}>{gajos.vistos}/{gajos.total}</b></p>
+      <button type="button" className="gajos" aria-label={`Gajos: ${gajos.vistos} de ${gajos.total}`} disabled={!gajos.vistos || lugar !== "cuarto" || !!premio} onClick={() => setLugar("gajos")}>gajos <b key={gajos.vistos}>{gajos.vistos}/{gajos.total}</b></button>
       <nav className="redes" aria-label="Redes" inert={lugar !== "cuarto" || !!premio}>
         {REDES.map(([nombre, href, d]) => (
           <a key={nombre} href={href} target="_blank" rel="noopener noreferrer" aria-label={nombre} title={nombre}>
@@ -216,13 +218,10 @@ export default function Habitacion() {
       </nav>
 
       {lugar === "discoteca" && <Discoteca spotify={spotify} onCerrar={volver} onLetra={abrirLetras} />}
-      {estado.rasguno && (
-        <svg key={estado.rasguno.n} className="rasguno" viewBox="-100 -100 200 200" style={{ left: estado.rasguno.x, top: estado.rasguno.y }} aria-hidden="true">
-          {["M-34 -78Q-46 -4 -74 58Q-37 -2 -34 -78Z", "M-3 -92Q-10 0 -38 82Q2 2 -3 -92Z", "M29 -88Q24 2 0 86Q36 4 29 -88Z", "M60 -70Q56 2 38 62Q67 0 60 -70Z"].map((d, i) => <path key={d} d={d} style={{ animationDelay: `${i * 0.035}s` }} />)}
-        </svg>
-      )}
       {lugar === "foto" && <Foto inicial={foto} onCerrar={volver} />}
       {lugar === "frasco" && <Frasco cepa={cepa} onCerrar={volver} onFumado={() => { volver(); setHumareda((n) => n + 1); vivo.current?.viajar(); gajos.fumo(); }} />}
+      {lugar === "guillotina" && <Guillotina cortados={cortados} onCorte={(n) => vivo.current?.cortar(n)} onCancion={() => { if (spotify.actual?.id !== FRESAS.id || !spotify.sonando) spotify.reproducir([FRESAS]); }} onCerrar={volver} />}
+      {lugar === "gajos" && <ListaGajos ganados={gajos.ganados.slice(0, gajos.vistos)} total={gajos.total} onCerrar={volver} />}
       {humareda > 0 && <div key={humareda} className="humareda" aria-hidden="true" />}
       {lugar === "letras" && <Letras spotify={spotify} inicial={letra} onCerrar={volver} />}
 

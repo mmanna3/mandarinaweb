@@ -28,6 +28,14 @@ export const MONSTERA = { x: -0.2, z: 0.72 };
 export const HOJAS = [[-0.9, 0.2, 0.5, 0.27, 0.356, 0.088, 0], [0.3, 0.17, 0.36, 0.27, 0.172, -0.063, 0], [0.75, 0.2, 0.52, 0.25, 0.398, -0.152, 3], [-0.2, 0.08, 0.68, 0.27, 0.463, 0.056, 1], [-2.6, 0.12, 0.66, 0.22, 0.266, 0.19, 1], [-1.9, 0.16, 0.68, 0.22, 0.464, 0.004, 2], [0.35, 0.17, 0.2, 0.22, 0.228, 0.004, 1], [-0.55, 0.2, 0.22, 0.23, 0.201, -0.128, 3]];
 export const VERDES = ['#4d5e23', '#5f6d2b', '#3d4f20', '#6f7a34'];
 export const LAMPARA = { x: 1.29, y: 0.95, z: 0.26, r: 0.135, alto: 0.17 };
+/** El estante de los muñecos: la altura de la tabla y su centro, sobre la pared izquierda. */
+export const REPISA = { y: 1.62, z: 1.02, escala: 1.12 };
+/** Qué va dónde sobre esa tabla (ver munecos.ts). Van en diagonal, mirando a cámara: así se ven todos aunque el estante esté de costado. */
+export const LUGARES_ESTANTE = {
+  guillotina: [0.13, 0.2, -1.1], bolsa: [0.39, 0.25, -1.1],
+  sitio: { leon: [0.3, 0.12, -0.9], gato: [-0.13, 0.13, -1], pato: [-0.37, 0.09, -0.9] },
+  caida: { leon: [0.05, 0.31, -1.6], gato: [-0.13, 0.27, -0.6], pato: [-0.3, 0.2, -1.6] },
+};
 /** El mouse, al lado del tocadiscos. */
 export const MOUSE = { x: 0.75, y: 0.95, z: 0.375, giro: Math.PI - 0.5 };
 /** El portarretrato de la mandarina, en la biblioteca. */

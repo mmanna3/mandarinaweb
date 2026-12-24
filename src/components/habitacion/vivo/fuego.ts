@@ -246,13 +246,16 @@ export function crearFuego({ u, part, objetos, telas }: { u: Uniformes; part: Pa
       if (toca && total <= 0) contar();
       return toca;
     },
-    apagar(p: THREE.Vector3) { if (total > 0 && !frente) { frente = { p: p.clone(), r: 0.05 }; chistido(); } },
+    /** Devuelve si había algo para apagar. */
+    apagar(p: THREE.Vector3) { if (total <= 0 || frente) return false; frente = { p: p.clone(), r: 0.05 }; chistido(); return true; },
     limpiar() {
       arden = []; frente = null; total = 0; calor.fill(0); carbon.fill(0); tizne.fill(0); edad.fill(0); carga.set(dura.map((d) => (d ? 1 : 0)));
       for (const t of paños) { t.arden = []; t.calor.fill(0); t.carbon.fill(0); t.edad.fill(0); t.carga.fill(1); }
       llamas.clear(); sucio = true;
     },
     hay: () => total > 0,
+    /** Qué parte de la tela de las cortinas se quemó, de 0 a 1. */
+    cortinas: () => paños.reduce((s, t) => s + t.carbon.reduce((x, c) => x + (c > 0.9 ? 1 : 0), 0) / t.carbon.length, 0) / paños.length,
     total: () => total,
     danio: () => inflamables.some((n) => carbon[n] > 0.1) || paños.some((t) => t.carbon.some((c) => c > 0.1)) || [...llamas.values()].some((l) => l.resta < 1),
     agujero: (c: number, a: number, b: number) => paños[c].carbon[Math.round(limitar(a, 0, 1) * (TELA.a - 1)) + Math.round(limitar(b, 0, 1) * (TELA.b - 1)) * TELA.a] > 0.93,

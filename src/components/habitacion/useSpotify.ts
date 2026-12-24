@@ -49,7 +49,10 @@ export function cargarSpotify() {
 
 const uri = (t: Tema) => `spotify:track:${t.id}`;
 
-export function useSpotify() {
+/** `onEntera` avisa cuando un tema se escuchó de punta a punta, sin adelantarlo. */
+export function useSpotify(onEntera?: (t: Tema) => void) {
+  const avisar = useRef(onEntera), oido = useRef({ ms: 0, cuando: 0 });
+  avisar.current = onEntera;
   const contenedor = useRef<HTMLDivElement>(null);
   const control = useRef<Controlador | null>(null);
   const cola = useRef<{ temas: Tema[]; i: number }>({ temas: [], i: 0 });
@@ -68,6 +71,7 @@ export function useSpotify() {
     const mio = ++pedido.current;
     cola.current = { temas, i };
     ultimo.current = 0;
+    oido.current = { ms: 0, cuando: performance.now() };
     setActual(temas[i]);
     setTerminado(false);
     setError(false);
@@ -90,6 +94,10 @@ export function useSpotify() {
           const { duration, position, isPaused } = data;
           const llego = duration > 0 && position >= duration - 60;
           const rebobino = isPaused && position === 0 && ultimo.current > duration - 1500 && ultimo.current > 0;
+          // Se suma solo lo que avanzó al ritmo del reloj: un salto adelante no cuenta como escuchado.
+          const o = oido.current, ahora = performance.now(), avance = position - ultimo.current;
+          if (!termino.current && avance > 0 && avance < ahora - o.cuando + 1500) o.ms += avance;
+          o.cuando = ahora;
           ultimo.current = position;
           if (!llego && !rebobino) {
             if (position > 0) { termino.current = false; setTerminado(false); }
@@ -98,6 +106,8 @@ export function useSpotify() {
           }
           if (termino.current) return; // ya se avanzó: es un aviso repetido del tema anterior
           termino.current = true;
+          if (o.ms > duration * 0.9) avisar.current?.(cola.current.temas[cola.current.i]);
+          o.ms = 0;
           const { temas: lista, i: pos } = cola.current;
           if (pos + 1 < lista.length) void poner(lista, pos + 1);
           else { setSonando(false); setTerminado(true); }

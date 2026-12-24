@@ -3,6 +3,11 @@ import { ESTRELLAS, VENTANA, VIDRIOS } from "./medidas.js";
 
 /** Lo que tarda en dar toda la vuelta, de luna a luna, en segundos. */
 export const DURA_CICLO = 480;
+/** Cuántos segundos reales dura cada uno del ciclo: con 5, el día entero son 40 minutos. */
+const LENTO = 5, REAL = 1000 * LENTO;
+/** Cuánta luz de día entra al cuarto: está siempre nublado, para que no cambie tanto respecto de la noche. */
+const LUZ_DIA = 0.5;
+const CLAVE = "mandarina:cielo:v1";
 
 type Color = [number, number, number];
 interface Momento {
@@ -21,7 +26,7 @@ const paleta = (s: string) => { const [a, m, b, lejos, cerca, nube, panza] = s.s
 const NOCHE = paleta("#282825 #3a3328 #644a2e #6b4125 #2e1d13 #4b4a48 #2b2d2f");
 const ALBA = paleta("#4a5568 #a77f72 #eda766 #8d5d4a #3f2a2a #f0b48a #87697a");
 const MANANA = paleta("#6f9aa6 #a9bfae #f0d29a #a98a70 #5c4a44 #fbe6be #b0a294");
-const DIA = paleta("#5f9bae #8fbcb8 #dcdcb8 #a99a84 #62605a #fbf3dc #b3bdb6");
+const DIA = paleta("#7b9ca3 #9db6b0 #d2d0b4 #a99a84 #62605a #fbf3dc #b3bdb6");
 const TORMENTA = paleta("#59646a #6f7a7c #98a09a #6f7572 #3a4042 #929a99 #565f64");
 const NUBLADO = paleta("#8b9797 #a4aca6 #c6c6b4 #918f86 #55544f #c9ccc2 #8f9896");
 const TARDE = paleta("#7d9a9c #cdb68a #f2c274 #a97a58 #553c34 #fde0a4 #b38d78");
@@ -34,18 +39,18 @@ const CICLO: Momento[] = [
   { t: 0, etapa: "noche", ...NOCHE, ...seco, cubre: 0, estrellas: 1, luces: 1, claro: 0 },
   { t: 68, etapa: "noche", ...NOCHE, ...seco, cubre: 0, estrellas: 1, luces: 1, claro: 0 },
   { t: 92, etapa: "amanecer", ...ALBA, ...seco, cubre: 0.2, estrellas: 0.12, luces: 0.55, claro: 0.45, brillo: 0.86 },
-  { t: 112, etapa: "amanecer", ...MANANA, ...seco, luces: 0.12, claro: 0.9, brillo: 0.96 },
-  { t: 135, etapa: "sol", ...DIA, ...seco },
-  { t: 182, etapa: "sol", ...DIA, ...seco, cubre: 0.36 },
+  { t: 112, etapa: "amanecer", ...MANANA, ...seco, cubre: 0.72, luces: 0.12, claro: 0.9, brillo: 0.96 },
+  { t: 135, etapa: "sol", ...DIA, ...seco, cubre: 0.9, brillo: 0.88 },
+  { t: 182, etapa: "sol", ...DIA, ...seco, cubre: 0.95, brillo: 0.86 },
   { t: 206, etapa: "tormenta", ...TORMENTA, ...seco, cubre: 1, luces: 0.25, brillo: 0.8 },
-  { t: 216, etapa: "lluvia", ...TORMENTA, ...seco, cubre: 1, lluvia: 1, gotas: 0.75, luces: 0.4, brillo: 0.74 },
-  { t: 264, etapa: "lluvia", ...TORMENTA, ...seco, cubre: 1, lluvia: 1, gotas: 1, luces: 0.4, brillo: 0.76 },
+  { t: 216, etapa: "lluvia", ...TORMENTA, ...seco, cubre: 1, lluvia: 0.7, gotas: 0.75, luces: 0.4, brillo: 0.74 },
+  { t: 264, etapa: "lluvia", ...TORMENTA, ...seco, cubre: 1, lluvia: 0.7, gotas: 1, luces: 0.4, brillo: 0.76 },
   { t: 280, etapa: "escampa", ...NUBLADO, ...seco, cubre: 0.7, gotas: 0.75, luces: 0.1, brillo: 0.92 },
-  { t: 298, etapa: "sol", ...DIA, ...seco, cubre: 0.36, gotas: 0.2 },
-  { t: 326, etapa: "sol", ...DIA, ...seco },
+  { t: 298, etapa: "sol", ...DIA, ...seco, cubre: 0.92, gotas: 0.2, brillo: 0.9 },
+  { t: 326, etapa: "sol", ...DIA, ...seco, cubre: 0.9, brillo: 0.88 },
   { t: 348, etapa: "nublado", ...NUBLADO, ...seco, cubre: 1, brillo: 0.88 },
   { t: 372, etapa: "nublado", ...NUBLADO, ...seco, cubre: 1, brillo: 0.88 },
-  { t: 394, etapa: "atardecer", ...TARDE, ...seco, cubre: 0.42, luces: 0.08, brillo: 0.97 },
+  { t: 394, etapa: "atardecer", ...TARDE, ...seco, cubre: 0.62, luces: 0.08, brillo: 0.97 },
   { t: 416, etapa: "atardecer", ...OCASO, ...seco, cubre: 0.38, luces: 0.45, claro: 0.66, brillo: 0.88 },
   { t: 438, etapa: "anochecer", ...ANOCHECE, ...seco, cubre: 0.24, estrellas: 0.3, luces: 0.85, claro: 0.2, brillo: 0.8 },
   { t: 460, etapa: "noche", ...NOCHE, ...seco, cubre: 0, estrellas: 1, luces: 1, claro: 0 },
@@ -76,21 +81,25 @@ export function crearCielo(mascara: THREE.Texture, ciudad: THREE.Texture, quieto
     /** Lo que se moja del otro lado de un vidrio roto: centro, ancho y cuánto. */
     charco: { value: new THREE.Vector3(VENTANA.x, 0.4, 0) },
   };
-  let desde = performance.now(), despierto = desde, proximo = 5, brilla = 9, trueno = -1, estado = { ...CICLO[0] }, t = 0, antes = -1;
+  // El cielo sigue donde quedó en la visita anterior; la primera vez, con la luna.
+  const quedo = (() => { try { const s = parseFloat(localStorage.getItem(CLAVE) ?? ""); return Number.isFinite(s) ? Math.min(DURA_CICLO, Math.max(0, s)) : 0; } catch { return 0; } })();
+  let despierto = performance.now(), desde = despierto - quedo * REAL, llovido = 0, proximo = 5, brilla = 9, trueno = -1, estado = { ...CICLO[0] }, t = 0, antes = -1;
   return {
     u,
     estado: () => ({ ...estado, t }),
     /** Cuántos días enteros pasaron desde que se abrió la página o se ordenó el cuarto (aunque se haya cambiado de pestaña). */
-    dias: () => Math.floor((performance.now() - despierto) / 1000 / DURA_CICLO),
+    dias: () => Math.floor((performance.now() - despierto) / REAL / DURA_CICLO),
     /** Vuelve a contar los días desde ahora. El cielo sigue como está. */
     descansar() { despierto = performance.now(); },
     /** Va a ese segundo del ciclo (para las pruebas). */
-    saltar(s: number) { desde = despierto = performance.now() - s * 1000; },
+    saltar(s: number) { desde = despierto = performance.now() - s * REAL; },
+    /** Anota por dónde va, para la próxima visita. */
+    guardar() { try { localStorage.setItem(CLAVE, String(Math.round((((performance.now() - desde) / REAL) % DURA_CICLO) * 10) / 10)); } catch { /* la próxima empieza de noche */ } },
     /** Un relámpago ya (para las pruebas; solo si llueve). */
     tronar() { proximo = 0; },
     /** Pone el cielo en hora. Devuelve si justo ahora tiene que sonar un trueno. */
     paso(ahora: number) {
-      t = (((ahora - desde) / 1000) % DURA_CICLO + DURA_CICLO) % DURA_CICLO;
+      t = (((ahora - desde) / REAL) % DURA_CICLO + DURA_CICLO) % DURA_CICLO;
       const dt = antes < 0 ? 0 : Math.min(1.2, (ahora - antes) / 1000);
       antes = ahora;
       const i = Math.max(0, CICLO.findLastIndex((m) => m.t <= t)), p = CICLO[i], q = CICLO[Math.min(i + 1, CICLO.length - 1)], k = q.t > p.t ? suave(p.t, q.t, t) : 0;
@@ -103,7 +112,9 @@ export function crearCielo(mascara: THREE.Texture, ciudad: THREE.Texture, quieto
       u.luces.value = e.luces;
       // Dan la vuelta con el ciclo, de noche y sin nubes ni gotas: ahí el salto no se ve.
       u.viento.value = t * 2.4;
-      if (!quieto) u.llueve.value = t;
+      // La lluvia cae a su velocidad, no a la del día; vuelve a cero cuando no hay ni una gota.
+      llovido = e.lluvia > 0 || e.gotas > 0 ? llovido + dt : 0;
+      if (!quieto) u.llueve.value = llovido;
       const { luna, sol } = donde(t);
       u.luna.value.set(luna[0], luna[1], 1 - 0.72 * e.claro);
       u.sol.value.set(sol[0], sol[1], suave(425, 330, sol[1]));
@@ -113,14 +124,14 @@ export function crearCielo(mascara: THREE.Texture, ciudad: THREE.Texture, quieto
       if (fs > fl) { u.rayo.value.set(rx, ry, fs * 0.95, fs * 1.05); u.cRayo.value.set(1, 0.8 - 0.2 * bajo, 0.42 - 0.2 * bajo); } else { u.rayo.value.set(rx, ry, fl, fl); u.cRayo.value.set(0.76, 0.87, 1); }
       // Relámpagos: un destello doble y suave, lejos; el trueno llega después.
       let suena = false;
-      if (e.lluvia > 0.7 && !quieto) { proximo -= dt; if (proximo < 0) { proximo = 8 + Math.random() * 9; brilla = 0; trueno = 1.1 + Math.random() * 1.6; u.relampago.value.y = 270 + Math.random() * 290; } }
+      if (e.lluvia > 0.5 && !quieto) { proximo -= dt; if (proximo < 0) { proximo = 25 + Math.random() * 30; brilla = 0; trueno = 1.1 + Math.random() * 1.6; u.relampago.value.y = 270 + Math.random() * 290; } }
       brilla += dt;
       if (trueno > 0 && (trueno -= dt) <= 0) suena = true;
       u.relampago.value.x = brilla < 1.3 ? 0.55 * suave(0, 0.08, brilla) * suave(0.32, 0.12, brilla) + suave(0.3, 0.42, brilla) * suave(1.3, 0.45, brilla) : 0;
       return suena;
     },
     /** Cuánta luz de día entra al cuarto y con qué fuerza. */
-    adentro: () => ({ claro: estado.claro, brillo: estado.brillo + u.relampago.value.x * 0.28 }),
+    adentro: () => ({ claro: estado.claro * LUZ_DIA, brillo: estado.brillo * 0.94 + u.relampago.value.x * 0.1 }),
   };
 }
 export type Cielo = ReturnType<typeof crearCielo>;

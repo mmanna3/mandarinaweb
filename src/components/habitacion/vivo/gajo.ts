@@ -52,17 +52,20 @@ interface Opciones {
   habia: number; total: number;
   quieto: boolean;
   /** El gajo nuevo se encajó con los demás. */
-  onEncaja: () => void;
+  onEncaja?: () => void;
   /** Se completó la mandarina. */
-  onCompleta: () => void;
-  onFin: () => void;
+  onCompleta?: () => void;
+  /** Ya se vio todo: se puede seguir. */
+  onFin?: () => void;
+  /** Sin animación: la mandarina como está, girando. */
+  mirar?: boolean;
 }
 
 /** "Gajo conseguido": el gajo aparece, se junta con los anteriores y, si era el último, se arma la mandarina. No se toca: solo se mira. */
-export function crearGajo({ lienzo, habia, total, quieto, onEncaja, onCompleta, onFin }: Opciones) {
+export function crearGajo({ lienzo, habia, total, quieto, onEncaja, onCompleta, onFin, mirar = false }: Opciones) {
   const completa = habia + 1 >= total;
   /** Cuándo pasa cada cosa, en segundos. */
-  const T = quieto ? { sale: 0, junta: 0, encaja: 0.4, cascara: 0.5, cierra: 0.6, fin: 5.5 } : { sale: 0.55, junta: 3.3, encaja: 4.55, cascara: 5.9, cierra: 7.7, fin: completa ? 12.2 : 8.2 };
+  const T = quieto || mirar ? { sale: 0, junta: 0, encaja: 0.4, cascara: 0.5, cierra: 0.6, fin: 1.6 } : { sale: 0.55, junta: 3.3, encaja: 4.55, cascara: 5.9, cierra: 7.7, fin: completa ? 9.6 : 6 };
   const r = new THREE.WebGLRenderer({ canvas: lienzo, alpha: true, premultipliedAlpha: true, antialias: false });
   r.setClearColor(0, 0);
   r.shadowMap.enabled = true;
@@ -129,7 +132,7 @@ export function crearGajo({ lienzo, habia, total, quieto, onEncaja, onCompleta, 
   const una = new Set<string>(), alPasar = (n: string, cuando: number, f: () => void) => { if (t >= cuando && !una.has(n)) { una.add(n); f(); } };
 
   const poses = (dt: number) => {
-    const s = quieto ? 60 : t, baja = entre(s, T.junta, T.junta + 0.9), golpe = temblor(s, T.encaja), cierra = completa ? entre(s, T.cierra - 0.75, T.cierra) : 0;
+    const s = quieto || mirar ? 60 : t, baja = entre(s, T.junta, T.junta + 0.9), golpe = temblor(s, T.encaja), cierra = completa ? entre(s, T.cierra - 0.75, T.cierra) : 0;
     // El grupito que ya había sube desde abajo; todo gira despacio.
     const giro = 0.5 + (quieto ? 0 : hora * 0.32) + (completa ? entre(s, T.cascara, T.cierra + 1.1) * Math.PI * 2 : 0), salto = completa ? Math.abs(Math.sin(limitar((s - T.cierra) / 1.1) * Math.PI * 2)) * 0.3 * (1 - limitar((s - T.cierra) / 1.1)) : 0;
     fruta.position.set(0, mezcla(habia ? -4 : 0, completa ? -0.1 : 0, habia ? resorte(s, T.junta, 1.1) : 1) + salto + (quieto ? 0 : Math.sin(hora * 1.5) * 0.035), 0);
@@ -171,14 +174,16 @@ export function crearGajo({ lienzo, habia, total, quieto, onEncaja, onCompleta, 
   const cuadroA = (ahora: number) => {
     pedido = requestAnimationFrame(cuadroA);
     const dt = limitar((ahora - antes) / 1000, 0.001, 0.05); antes = ahora; t += dt; hora += dt;
+    if (!mirar) {
     alPasar("sale", T.sale, () => { salpicar(V(0, 0.05, 0.2), 34, 3); sonido.gajoSale(); });
     alPasar("vuela", T.encaja - 0.42, () => { if (habia) sonido.gajoVuela(); });
     if (completa) { alPasar("cascara", T.cascara, sonido.papel); alPasar("cierra", T.cierra - 0.5, sonido.papel); }
-    if (t >= T.encaja && !junto) { junto = true; if (habia) salpicar(V(0, 0.1, 0.8), 22, 2.4); sonido.gajoEncaja(habia); onEncaja(); }
-    if (completa && t >= T.cierra && !armada) { armada = true; salpicar(V(0, 0.3, 0.6), 60, 4); sonido.mandarinaCompleta(); onCompleta(); }
+    if (t >= T.encaja && !junto) { junto = true; if (habia) salpicar(V(0, 0.1, 0.8), 22, 2.4); sonido.gajoEncaja(habia); onEncaja?.(); }
+    if (completa && t >= T.cierra && !armada) { armada = true; salpicar(V(0, 0.3, 0.6), 60, 4); sonido.mandarinaCompleta(); onCompleta?.(); }
+    }
     poses(dt);
     tinta.dibujar(cam);
-    if (t > T.fin && !listo) { listo = true; onFin(); }
+    if (t > T.fin && !listo) { listo = true; onFin?.(); }
   };
   const medir = () => {
     const { clientWidth: w, clientHeight: alto } = lienzo;
