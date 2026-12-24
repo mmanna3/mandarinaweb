@@ -266,7 +266,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .objeto--foto .cartelito { font-size: 24px; }
 .objeto:hover .cartelito, .objeto:focus-visible .cartelito { opacity: 1; transform: translate(-50%, -60%) rotate(-2deg); }
 
-.redes { position: absolute; top: 18px; right: 20px; display: flex; gap: 6px; transition: opacity 0.4s; }
+.redes { position: absolute; top: 18px; right: 156px; display: flex; gap: 6px; transition: opacity 0.4s; }
 .habitacion:not(.en-cuarto) .redes { opacity: 0; }
 .redes a { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: #3a1f10; opacity: 0.9; transition: opacity 0.2s, background 0.2s; }
 .redes a:hover, .redes a:focus-visible { opacity: 1; background: rgba(255, 226, 160, 0.35); }
@@ -357,6 +357,33 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 /* El humo que se va, ya de vuelta en la habitación. */
 .humareda { position: fixed; inset: 0; z-index: 19; background: radial-gradient(circle at 50% 60%, #e8dabd, #b9a78a); pointer-events: none; animation: disipar 1.5s ease-out forwards; }
 @keyframes disipar { to { opacity: 0; scale: 1.2; } }
+
+/* ───────────── Los gajos ───────────── */
+
+/* El contador solo informa. Se ve en el cuarto y mientras se gana un gajo. */
+.gajos { position: absolute; z-index: 26; top: 20px; right: 24px; padding: 4px 13px 7px; background: #efdfb6; color: #3a1f10; rotate: 1.2deg; font: 400 25px/1 var(--font-birome), cursive; white-space: nowrap; box-shadow: 0 4px 10px rgba(20, 8, 0, 0.4); pointer-events: none; user-select: none; transition: opacity 0.4s; }
+.gajos b { display: inline-block; font-weight: 400; -webkit-text-stroke: 0.7px; }
+.con-gajo .gajos b { animation: gajo-suma 0.7s var(--salida); }
+.habitacion:not(.en-cuarto, .con-gajo) .gajos { opacity: 0; }
+@keyframes gajo-suma { 0% { scale: 1; } 25% { scale: 1.9; rotate: -9deg; color: #c2480a; } 60% { scale: 0.92; rotate: 3deg; } 100% { scale: 1; } }
+
+.con-gajo .cuarto { filter: brightness(0.38) blur(6px); }
+.gajo { position: fixed; inset: 0; z-index: 25; overflow: hidden; cursor: default; background: radial-gradient(circle at 50% 54%, rgba(120, 52, 8, 0.35), rgba(20, 9, 3, 0.62) 70%); animation: aparecer 0.45s; transition: opacity 0.5s; }
+.gajo.se-va { opacity: 0; }
+.gajo canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gajo__rayos { position: absolute; left: 50%; top: 52%; width: 150vmax; aspect-ratio: 1; translate: -50% -50%; opacity: 0; background: repeating-conic-gradient(rgba(255, 186, 84, 0.2) 0 9deg, transparent 9deg 20deg); mask: radial-gradient(circle, #000 4%, transparent 36%); animation: gajo-rayos 1s 0.5s forwards, girar 46s linear infinite; }
+.esta-completa .gajo__rayos { background: repeating-conic-gradient(rgba(255, 196, 92, 0.42) 0 9deg, transparent 9deg 20deg); }
+@keyframes gajo-rayos { from { opacity: 0; scale: 0.3; } to { opacity: 1; scale: 1; } }
+.gajo__texto { position: absolute; left: 0; right: 0; top: 6.5%; text-align: center; color: #fbeecb; font-family: var(--font-birome), cursive; }
+.habitacion .gajo__texto:focus-visible { outline: none; }
+.gajo__texto h2 { font: 400 clamp(46px, 10.5vmin, 104px)/1 var(--font-birome), cursive; -webkit-text-stroke: 1.6px; text-shadow: 0 5px 0 rgba(90, 30, 4, 0.75), 0 12px 30px rgba(20, 6, 0, 0.6); rotate: -1.5deg; }
+.gajo__palabra { display: inline-block; white-space: nowrap; margin: 0 0.14em; }
+.gajo__palabra i { display: inline-block; font-style: normal; animation: gajo-letra 0.55s cubic-bezier(0.3, 1.9, 0.5, 1) both; }
+.esta-completa .gajo__texto h2 { color: #ffc05a; }
+@keyframes gajo-letra { from { opacity: 0; transform: translateY(0.7em) rotate(14deg) scale(0.3); } }
+.gajo__logro { position: fixed; left: 50%; bottom: 8.5%; translate: -50% 0; padding: 8px 24px 12px; background: #efdfb6; color: #3a1f10; rotate: 0.8deg; font: 400 clamp(26px, 4.6vmin, 42px)/1.05 var(--font-birome), cursive; box-shadow: 0 10px 26px rgba(20, 8, 0, 0.55); animation: gajo-logro 0.6s 1.3s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+@keyframes gajo-logro { from { opacity: 0; transform: translateY(60px) rotate(-6deg); } }
+@media (prefers-reduced-motion: reduce) { .gajo__rayos, .gajo__palabra i, .gajo__logro, .con-gajo .gajos b { animation: none; opacity: 1; } }
 
 /* ───────────── Reproductor ───────────── */
 

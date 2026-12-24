@@ -160,3 +160,11 @@ export const trueno = (vol: number) => {
   v.gain.linearRampToValueAtTime(0, t + dura);
   s.start(t, Math.random()); s.stop(t + dura + 0.05);
 };
+
+/** Los gajos: aparece, vuela, se encaja (cada uno un poco más agudo) y la mandarina armada. */
+const campanita = (hz: number, vol = 0.16, dura = 0.7) => { tono("triangle", hz, hz * 0.995, dura, vol); tono("sine", hz * 2, hz * 1.99, dura * 0.6, vol * 0.4); };
+const chasquido = (vol = 0.2) => { roce("bandpass", 700, 2300, 0.09, vol, 1.2); tono("sine", 260, 640, 0.09, vol); };
+export const gajoSale = () => { chasquido(0.28); [523, 659, 784].forEach((n, i) => mas(120 + i * 95, () => campanita(n))); };
+export const gajoVuela = () => roce("bandpass", 500, 1700, 0.38, 0.14, 1.4);
+export const gajoEncaja = (i: number) => { chasquido(0.34); tono("triangle", 170, 80, 0.13, 0.4); mas(70, () => campanita(784 * 2 ** (Math.min(i, 12) / 12), 0.18)); };
+export const mandarinaCompleta = () => { chasquido(0.4); [523, 659, 784, 1047, 1319].forEach((n, i) => mas(i * 105, () => campanita(n, 0.17, 0.9))); mas(620, () => [523, 784, 1047].forEach((n) => campanita(n, 0.12, 1.7))); };

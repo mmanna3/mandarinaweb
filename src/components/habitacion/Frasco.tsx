@@ -19,10 +19,6 @@ export function Frasco({ cepa, onCerrar, onFumado }: Props) {
   const { nombre, tipo, nota } = CEPAS[cepa];
   fin.current = onFumado;
 
-  const terminar = () => {
-    if (humo) return;
-    setHumo(true);
-  };
   // Primero se llena todo de humo y recién ahí se vuelve al cuarto.
   useEffect(() => {
     if (!humo) return;
@@ -45,11 +41,13 @@ export function Frasco({ cepa, onCerrar, onFumado }: Props) {
     return () => { cancelado = true; fumada.current?.destruir(); fumada.current = null; if (!sigue.current) apagarSitar(0.8); }; // si se terminó de fumar, el sitar sigue durante el viaje
   }, [cepa]);
 
+  // Una vez que se empieza a fumar no se puede saltear ni cerrar.
   useEffect(() => {
-    const tecla = (e: KeyboardEvent) => e.key === "Escape" && !humo && onCerrar();
+    if (paso !== null) return;
+    const tecla = (e: KeyboardEvent) => e.key === "Escape" && onCerrar();
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [humo, onCerrar]);
+  }, [paso, onCerrar]);
 
   return (
     <div className={`frasco${listo ? " esta-listo" : ""}${paso !== null ? " fumando" : ""}`} role="dialog" aria-modal="true" aria-label={`Frasco de ${nombre}`}>
@@ -63,10 +61,7 @@ export function Frasco({ cepa, onCerrar, onFumado }: Props) {
           <button type="button" className="frasco__guardar" onClick={onCerrar}>Volver a guardarlo</button>
         </section>
       ) : (
-        <>
-          <p className="libro-aviso" role="status" key={paso} hidden={!paso}>{paso}</p>
-          <button type="button" className="papelito papelito--ordenar" onClick={terminar}>Saltear</button>
-        </>
+        <p className="libro-aviso" role="status" key={paso} hidden={!paso}>{paso}</p>
       )}
       <div className="frasco__humo" data-lleno={humo} aria-hidden="true" />
     </div>

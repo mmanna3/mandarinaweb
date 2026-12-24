@@ -76,12 +76,16 @@ export function crearCielo(mascara: THREE.Texture, ciudad: THREE.Texture, quieto
     /** Lo que se moja del otro lado de un vidrio roto: centro, ancho y cuánto. */
     charco: { value: new THREE.Vector3(VENTANA.x, 0.4, 0) },
   };
-  let desde = performance.now(), proximo = 5, brilla = 9, trueno = -1, estado = { ...CICLO[0] }, t = 0, antes = -1;
+  let desde = performance.now(), despierto = desde, proximo = 5, brilla = 9, trueno = -1, estado = { ...CICLO[0] }, t = 0, antes = -1;
   return {
     u,
     estado: () => ({ ...estado, t }),
+    /** Cuántos días enteros pasaron desde que se abrió la página o se ordenó el cuarto (aunque se haya cambiado de pestaña). */
+    dias: () => Math.floor((performance.now() - despierto) / 1000 / DURA_CICLO),
+    /** Vuelve a contar los días desde ahora. El cielo sigue como está. */
+    descansar() { despierto = performance.now(); },
     /** Va a ese segundo del ciclo (para las pruebas). */
-    saltar(s: number) { desde = performance.now() - s * 1000; },
+    saltar(s: number) { desde = despierto = performance.now() - s * 1000; },
     /** Un relámpago ya (para las pruebas; solo si llueve). */
     tronar() { proximo = 0; },
     /** Pone el cielo en hora. Devuelve si justo ahora tiene que sonar un trueno. */

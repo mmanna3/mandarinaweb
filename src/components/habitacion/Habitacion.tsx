@@ -8,6 +8,9 @@ import { Pizarron } from "./Pizarron";
 import { Repisa } from "./Repisa";
 import { cargarSpotify, useSpotify } from "./useSpotify";
 import type { Cuarto, Estado } from "./vivo/cuarto";
+import type { Logro } from "../../data/logros";
+import { Gajo } from "./Gajo";
+import { useGajos } from "./useGajos";
 import { ESTRELLAS, FRASCOS } from "./vivo/medidas.js";
 import "./habitacion.css";
 
@@ -21,7 +24,7 @@ const REDES = [
 
 /** Las cuerdas de la guitarra en la imagen, en %. Salen de arte/salida/puntos.json. */
 const CUERDAS: [number[], number[]][] = [[[92.3, 17.741], [91.188, 40.268]], [[92.379, 17.735], [91.263, 40.3]], [[92.458, 17.728], [91.338, 40.332]], [[92.538, 17.722], [91.414, 40.364]], [[92.618, 17.716], [91.49, 40.396]], [[92.698, 17.71], [91.566, 40.428]]];
-const INICIAL: Estado = { sobre: null, mano: null, acercado: false, desordenado: false, noche: false, guardar: false, fuego: false, patoMuerto: false, sinLampara: false, rasguno: null };
+const INICIAL: Estado = { sobre: null, mano: null, acercado: false, desordenado: false, noche: false, guardar: false, viajando: false, agarrando: false, fuego: false, patoMuerto: false, sinLampara: false, rasguno: null };
 
 export default function Habitacion() {
   const [lugar, setLugar] = useState<Lugar>("cuarto");
@@ -29,7 +32,7 @@ export default function Habitacion() {
   const [foto, setFoto] = useState(0);
   const [humareda, setHumareda] = useState(0);
   const [cepa, setCepa] = useState("limon");
-  const spotify = useSpotify();
+  const spotify = useSpotify(), gajos = useGajos();
   const botones = { discoteca: useRef<HTMLButtonElement>(null), letras: useRef<HTMLButtonElement>(null) };
   const vengoDe = useRef<Lugar>("cuarto");
   const abrirFrasco = (c: string) => { setCepa(c); setLugar("frasco"); };
@@ -46,7 +49,7 @@ export default function Habitacion() {
     import("./vivo/cuarto")
       .then(({ crearCuarto }) =>
         cancelado ? null : crearCuarto({
-          marco: marco.current!, camara: camara.current!, lienzo: lienzo.current!, cuerdas: CUERDAS, onEstado: setEstado, onFrasco: abrirFrasco,
+          marco: marco.current!, camara: camara.current!, lienzo: lienzo.current!, cuerdas: CUERDAS, onEstado: setEstado, onFrasco: abrirFrasco, onLogro: gajos.gano, onOrdenar: gajos.borrar,
           onTecla: (e) => {
             const p = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
             p.setAttribute("points", e.map((x) => x.join()).join(" "));
@@ -77,6 +80,16 @@ export default function Habitacion() {
   if (visita ? !desayuno : desayuno && spotify.sonando) setVisita(!visita);
   useEffect(() => { vivo.current?.visitas(visita); }, [visita, listo]);
 
+  // El gajo ganado espera a que haya alguien mirando y a que no se esté fumando, viajando ni arrastrando algo.
+  const [premio, setPremio] = useState<{ logro: Logro; habia: number } | null>(null), [mirando, setMirando] = useState(true);
+  useEffect(() => { const f = () => setMirando(!document.hidden); f(); document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f); }, []);
+  const { pendiente, vistos } = gajos;
+  useEffect(() => {
+    if (premio || !pendiente || !mirando || lugar === "frasco" || estado.viajando || estado.agarrando) return;
+    const t = setTimeout(() => setPremio({ logro: pendiente, habia: vistos }), 900);
+    return () => clearTimeout(t);
+  }, [premio, pendiente, vistos, mirando, lugar, estado.viajando, estado.agarrando]);
+
   const volver = useCallback(() => setLugar("cuarto"), []);
   const abrirDiscoteca = () => {
     cargarSpotify().catch(() => {}); // si falla, se reintenta y se avisa al darle play
@@ -88,10 +101,10 @@ export default function Habitacion() {
   };
 
   return (
-    <main className={`habitacion en-${lugar}${spotify.sonando ? " suena" : ""}${spotify.actual ? " con-musica" : ""}`}>
+    <main className={`habitacion en-${lugar}${spotify.sonando ? " suena" : ""}${spotify.actual ? " con-musica" : ""}${premio ? " con-gajo" : ""}`}>
       <h1 className="solo-lectores">Mandarina Extrema</h1>
 
-      <div ref={marco} className={`cuarto${listo ? " esta-vivo" : ""}`} inert={lugar !== "cuarto"}>
+      <div ref={marco} className={`cuarto${listo ? " esta-vivo" : ""}`} inert={lugar !== "cuarto" || !!premio}>
         <div ref={camara} className="cuarto__camara">
         <img className="cuarto__img" src="/habitacion/habitacion.webp" alt="Un living de noche, con luz cálida: un ventanal con cortinas, un sillón verde, un tocadiscos con vinilos, una biblioteca llena, una tele vieja, plantas, un teclado Casio, Pochi, una gata blanca y negra, echada en el sillón, un pizarrón, tres fotitos de la banda, un cuadro de Los Beatles y una guitarra criolla en la pared, y hojas de cuaderno, una birome, un mate, mandarinas y un cenicero con un porro prendido en el piso." width={2560} height={1440} />
         {listo && <>
@@ -169,7 +182,7 @@ export default function Habitacion() {
         </div>
       </div>
 
-      {listo && lugar === "cuarto" && (
+      {listo && lugar === "cuarto" && !premio && (
         <>
           {estado.sobre && <p className="libro-cartel" style={{ left: estado.sobre.x, top: estado.sobre.y }}><b>{estado.sobre.titulo}</b> {estado.sobre.autor}</p>}
           {estado.fuego && <p className="libro-aviso libro-aviso--fuego" role="status">¡Se prende fuego! Volcale el mate encima</p>}
@@ -193,7 +206,8 @@ export default function Habitacion() {
         </>
       )}
 
-      <nav className="redes" aria-label="Redes" inert={lugar !== "cuarto"}>
+      <p className="gajos" aria-label={`Gajos: ${gajos.vistos} de ${gajos.total}`}>gajos <b key={gajos.vistos}>{gajos.vistos}/{gajos.total}</b></p>
+      <nav className="redes" aria-label="Redes" inert={lugar !== "cuarto" || !!premio}>
         {REDES.map(([nombre, href, d]) => (
           <a key={nombre} href={href} target="_blank" rel="noopener noreferrer" aria-label={nombre} title={nombre}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
@@ -208,9 +222,11 @@ export default function Habitacion() {
         </svg>
       )}
       {lugar === "foto" && <Foto inicial={foto} onCerrar={volver} />}
-      {lugar === "frasco" && <Frasco cepa={cepa} onCerrar={volver} onFumado={() => { volver(); setHumareda((n) => n + 1); vivo.current?.viajar(); }} />}
+      {lugar === "frasco" && <Frasco cepa={cepa} onCerrar={volver} onFumado={() => { volver(); setHumareda((n) => n + 1); vivo.current?.viajar(); gajos.fumo(); }} />}
       {humareda > 0 && <div key={humareda} className="humareda" aria-hidden="true" />}
       {lugar === "letras" && <Letras spotify={spotify} inicial={letra} onCerrar={volver} />}
+
+      {premio && <Gajo key={premio.logro} {...premio} total={gajos.total} onEncaja={gajos.visto} onFin={() => setPremio(null)} />}
 
       <aside className="reproductor" hidden={!spotify.actual} aria-label="Reproductor">
         {spotify.error && <p>No se pudo cargar Spotify. Probá de nuevo en un ratito.</p>}
