@@ -1,4 +1,4 @@
-// Uso: node render.mjs [--boceto] [--alternativas] [--ancho 2560] [--muestras 400] [--salida carpeta]
+// Uso: node render.mjs [--boceto [--noche]] [--alternativas] [--ancho 2560] [--muestras 400] [--salida carpeta]
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, normalize } from 'node:path';
@@ -32,38 +32,51 @@ const srv = createServer(async (q, s) => {
 await new Promise((ok) => srv.once('listening', ok));
 
 const nav = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'], protocolTimeout: 600000 });
-try {
+const url = (extra = '') => `http://127.0.0.1:${srv.address().port}/?w=${ancho}&exp=${arg('exp', '1')}${extra}`;
+const abrir = async (extra) => {
   const pag = await nav.newPage();
-  pag.on('console', (m) => ['error', 'warn'].includes(m.type()) && console.log('[pág]', m.text().slice(0, 400)));
+  pag.on('console', (m) => ['error', 'warn'].includes(m.type()) && !/404/.test(m.text()) && console.log('[pág]', m.text().slice(0, 400)));
   pag.on('pageerror', (x) => console.log('[error]', x.stack ?? x.message));
-  await pag.goto(`http://127.0.0.1:${srv.address().port}/?w=${ancho}&exp=${arg('exp', '1')}${alternativas ? '&alternativas' : ''}`);
-  const guardar = async (n, url) => writeFile(join(salida, `${n}.png`), Buffer.from(url.split(',')[1], 'base64'));
-  const puntos = await pag.evaluate(() => window.listo);
-  await writeFile(join(salida, 'puntos.json'), JSON.stringify(puntos, null, 2));
-  for (const n of ['discoteca', 'hojas']) await guardar(n, await pag.evaluate((x) => window.mascara(x), n));
-  const t = Date.now();
-  const { pasadas, url } = await pag.evaluate((ms, m) => window.revelar(ms, m), segundos * 1000, muestras);
-  await guardar('habitacion', url);
-  console.log(`${pasadas} pasadas en ${((Date.now() - t) / 1000).toFixed(0)} s`);
-  if (alternativas) {
-    const dir = join(import.meta.dirname, 'alternativas'); await mkdir(dir, { recursive: true });
-    for (const n of await pag.evaluate(() => window.alternativas)) {
-      const png = Buffer.from((await pag.evaluate((x) => window.alternativa(x), n)).split(',')[1], 'base64');
-      await sharp(png).webp(n.includes('pixel') ? { lossless: true } : { quality: 88 }).toFile(join(dir, `${n}.webp`));
-      console.log(n);
+  await pag.goto(url(extra));
+  return { pag, puntos: await pag.evaluate(() => window.listo) };
+};
+const aBuffer = (u) => Buffer.from(u.split(',')[1], 'base64');
+const revelar = async (pag) => { const x = await pag.evaluate((ms, m) => window.revelar(ms, m), segundos * 1000, muestras); console.log(`${x.pasadas} pasadas`); return aBuffer(x.url); };
+const web = join(raiz, 'public/habitacion');
+try {
+  if (boceto || alternativas) {
+    const { pag, puntos } = await abrir(`${alternativas ? '&alternativas' : ''}${process.argv.includes('--noche') ? '&noche' : ''}`);
+    await writeFile(join(salida, 'puntos.json'), JSON.stringify(puntos));
+    await writeFile(join(salida, 'habitacion.png'), await revelar(pag));
+    if (alternativas) {
+      const dir = join(import.meta.dirname, 'alternativas'); await mkdir(dir, { recursive: true });
+      for (const n of await pag.evaluate(() => window.alternativas)) await sharp(aBuffer(await pag.evaluate((x) => window.alternativa(x), n))).webp(n.includes('pixel') ? { lossless: true } : { quality: 88 }).toFile(join(dir, `${n}.webp`));
     }
+  } else {
+    // Las capas de la web, sin lo que se mueve: con luz y de noche, enteras y con el detalle de la biblioteca.
+    await mkdir(web, { recursive: true });
+    const exacto = (u, n) => sharp(aBuffer(u)).removeAlpha().webp({ lossless: true, effort: 5 }).toFile(join(web, `${n}.webp`));
+    await Promise.all([['', 'dia'], ['&noche', 'noche']].map(async ([k, n]) => {
+      const { pag, puntos } = await abrir(`&fijo&volumen${k}`);
+      await sharp(await revelar(pag)).webp({ quality: 84 }).toFile(join(web, `${n}.webp`));
+      await exacto(await pag.evaluate(() => window.luz()), `luz-${n}`);
+      if (k) return pag.close();
+      await writeFile(join(salida, 'puntos.json'), JSON.stringify(puntos));
+      await exacto(await pag.evaluate(() => window.profundidad(1920, 1080)), 'prof');
+      for (const m of ['discoteca', 'hojas', 'tele']) {
+        // Blanco → opaco: queda como máscara CSS para iluminar solo ese objeto.
+        const { data, info } = await sharp(aBuffer(await pag.evaluate((x) => window.mascara(x), m))).resize(1280).blur(0.6).greyscale().raw().toBuffer({ resolveWithObject: true });
+        const canales = data.length / (info.width * info.height), rgba = Buffer.alloc(info.width * info.height * 4, 255);
+        for (let i = 0; i < info.width * info.height; i++) rgba[i * 4 + 3] = data[i * canales];
+        await sharp(rgba, { raw: { width: info.width, height: info.height, channels: 4 } }).webp({ quality: 70 }).toFile(join(web, `mascara-${m}.webp`));
+      }
+      await pag.close();
+    }));
+    await Promise.all([['', 'dia'], ['&noche', 'noche']].map(async ([k, n]) => {
+      const { pag } = await abrir(`&fijo&detalle${k}`);
+      await sharp(await revelar(pag)).webp({ quality: 80 }).toFile(join(web, `detalle-${n}.webp`));
+      if (!k) await exacto(await pag.evaluate(() => { const c = document.querySelector('canvas'); return window.profundidad(c.width, c.height); }), 'detalle-prof');
+      await pag.close();
+    }));
   }
 } finally { await nav.close(); srv.close(); }
-
-if (!boceto && !alternativas) {
-  const web = join(raiz, 'public/habitacion'), png = (n) => join(salida, `${n}.png`);
-  await mkdir(web, { recursive: true });
-  await sharp(png('habitacion')).webp({ quality: 84 }).toFile(join(web, 'habitacion.webp'));
-  for (const n of ['discoteca', 'hojas']) {
-    // Blanco → opaco: queda como máscara CSS para iluminar solo ese objeto.
-    const { data, info } = await sharp(png(n)).resize(1280).blur(0.6).greyscale().raw().toBuffer({ resolveWithObject: true });
-    const canales = data.length / (info.width * info.height), rgba = Buffer.alloc(info.width * info.height * 4, 255);
-    for (let i = 0; i < info.width * info.height; i++) rgba[i * 4 + 3] = data[i * canales];
-    await sharp(rgba, { raw: { width: info.width, height: info.height, channels: 4 } }).webp({ quality: 70 }).toFile(join(web, `mascara-${n}.webp`));
-  }
-}

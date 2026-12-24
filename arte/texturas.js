@@ -106,16 +106,15 @@ export const beatles = () => lienzo(1024, 1024, (g, w, h) => {
   manchar(g, w, h, 0.14, 0.02);
 });
 
-export const ventana = () => lienzo(1024, 1024, (g, w, h) => {
+export const ventana = () => lienzo(1536, 1715, (g, w, h) => {
   const c = g.createLinearGradient(0, 0, 0, h);
   c.addColorStop(0, '#1b2a33'); c.addColorStop(0.45, '#54483f'); c.addColorStop(0.72, '#b5642c'); c.addColorStop(1, '#e09a45');
   g.fillStyle = c; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#f3dca4'; for (let i = 0; i < 40; i++) { g.globalAlpha = azar(0.3, 0.9); g.fillRect(azar(w), azar(380), 4, 4); } g.globalAlpha = 1;
-  g.beginPath(); g.arc(760, 200, 62, 0, 7); g.fill();
-  g.fillStyle = '#283239'; g.beginPath(); g.arc(732, 186, 56, 0, 7); g.fill();
-  for (const [base, col, luz] of [[560, '#5c3a2a', 0.18], [700, '#2e1d18', 0.36]]) {
+  g.fillStyle = '#f3dca4'; for (let i = 0; i < 90; i++) { g.globalAlpha = azar(0.3, 0.9); g.fillRect(azar(w), azar(760), 4, 4); } g.globalAlpha = 1;
+  g.beginPath(); g.arc(1200, 545, 78, -1.15, 2.1); g.arc(1166, 528, 68, 1.75, -0.78, true); g.fill();
+  for (const [base, col, luz] of [[960, '#6b4632', 0.14], [1090, '#4a2e22', 0.24], [1240, '#2a1a16', 0.34]]) {
     for (let x = -20; x < w;) {
-      const bw = azar(80, 170), by = base - azar(20, 220);
+      const bw = azar(80, 170), by = base - azar(20, 260);
       g.fillStyle = col; g.fillRect(x, by, bw, h);
       if (azar() < 0.4) { g.fillRect(x + bw * 0.3, by - 40, 44, 40); g.fillRect(x + bw * 0.3 + 6, by - 52, 32, 12); }
       for (let wy = by + 24; wy < h; wy += 42) for (let wx = x + 16; wx < x + bw - 22; wx += 34) if (azar() < luz) { g.fillStyle = elegir(['#ffc35c', '#ffdf96', '#e98c33']); g.fillRect(wx, wy, 15, 21); }
@@ -124,6 +123,14 @@ export const ventana = () => lienzo(1024, 1024, (g, w, h) => {
   }
 });
 
+/** Pantalla de la tele: el logo en transmisión, con líneas de barrido. */
+export const tele = (img) => lienzo(640, 512, (g, w, h) => {
+  const c = g.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, 400); c.addColorStop(0, '#f0d9a0'); c.addColorStop(0.6, '#c9a566'); c.addColorStop(1, '#5b4a30');
+  g.fillStyle = c; g.fillRect(0, 0, w, h);
+  ['#a8431f', '#d07a26', '#dfb04a', '#6f7a34', '#3f5a50'].forEach((k, i) => { g.fillStyle = k; g.fillRect(0, h * 0.7 + i * 17, w, 17); });
+  g.drawImage(img, 130, 60, 380, 246);
+  g.fillStyle = 'rgba(30,14,6,.16)'; for (let y = 0; y < h; y += 6) g.fillRect(0, y, w, 2.5);
+});
 export const papel = (seed, titulo = '') => lienzo(512, 724, (g, w, h) => {
   g.fillStyle = seed % 3 ? '#ecdcb4' : '#e6cf9c'; g.fillRect(0, 0, w, h);
   g.strokeStyle = 'rgba(96,110,100,.4)'; g.lineWidth = 2;

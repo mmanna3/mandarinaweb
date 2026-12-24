@@ -6,7 +6,8 @@
   "scripts": {
     "boceto": "node render.mjs --boceto",
     "render": "node render.mjs",
-    "alternativas": "node render.mjs --alternativas"
+    "alternativas": "node render.mjs --alternativas",
+    "foto": "node foto.mjs"
   },
   "dependencies": {
     "esbuild": "^0.28.2",

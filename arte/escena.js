@@ -3,6 +3,10 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import * as T from './texturas.js';
 import { azar, caja, cilindro, elegir, fbm, hoja, malla, mat, ruido, semilla, superficie, tubo } from './util.js';
 
+import { BIB, CUARTO, FICUS, GUITARRA, MONSTERA, MUEBLE, OCUPADO, SILLON, TELE, VENTANA } from '../src/components/habitacion/vivo/medidas.js';
+
+import * as F from '../src/components/habitacion/vivo/formas.js';
+
 const { P } = T;
 const grupo = (padre, pos = [0, 0, 0], rot = [0, 0, 0], escala = 1) => {
   const g = new THREE.Group(); g.position.set(...pos); g.rotation.set(...rot); g.scale.setScalar(escala); padre.add(g); return g;
@@ -10,9 +14,8 @@ const grupo = (padre, pos = [0, 0, 0], rot = [0, 0, 0], escala = 1) => {
 const redondeada = (w, h, d, r, m, pos, rot) => malla(new RoundedBoxGeometry(w, h, d, 4, r), m, pos, rot);
 const repetir = (t, x, y) => { const c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(x, y); c.needsUpdate = true; return c; };
 
-export const ANCHO = 2.75;
-
-export function crearEscena({ logo, tapas, renglones }) {
+/** Con `moviles: false` no se dibuja lo que en la web se puede agarrar: libros, cortinas, almohadones, mandarinas y bollo. */
+export function crearEscena({ logo, tapas, renglones, moviles = true, noche = false }) {
   const e = new THREE.Scene();
   const roble = mat('#fff', 0.6, { map: T.madera('#a5672f', '#5b3014', { seed: 2 }) });
   const nogal = mat('#fff', 0.5, { map: T.madera('#7c4522', '#38190b', { seed: 5 }) });
@@ -24,82 +27,79 @@ export function crearEscena({ logo, tapas, renglones }) {
   semilla(3);
   const cuarto = grupo(e);
   const revoque = mat('#fff', 0.95, { map: T.pared() });
-  cuarto.add(malla(new THREE.PlaneGeometry(ANCHO * 2, 3), revoque, [0, 1.5, 0]));
-  cuarto.add(malla(new THREE.PlaneGeometry(7, 3), revoque, [-ANCHO, 1.5, 3.5], [0, Math.PI / 2, 0]));
-  cuarto.add(malla(new THREE.PlaneGeometry(7, 3), revoque, [ANCHO, 1.5, 3.5], [0, -Math.PI / 2, 0]));
-  cuarto.add(malla(new THREE.PlaneGeometry(ANCHO * 2, 7), mat('#fff', 0.55, { map: repetir(T.madera('#9a5f2f', '#4a2611', { tablas: 8, seed: 8 }), 1.3, 2.4) }), [0, 0, 3.5], [-Math.PI / 2, 0, 0]));
-  cuarto.add(caja(ANCHO * 2, 0.11, 0.025, nogal, [0, 0.055, 0.012]));
+  const { izq, der, alto: techo } = CUARTO, ancho = der - izq, medio = (izq + der) / 2;
+  cuarto.add(malla(new THREE.PlaneGeometry(ancho, techo), revoque, [medio, techo / 2, 0]));
+  cuarto.add(malla(new THREE.PlaneGeometry(7, techo), revoque, [izq, techo / 2, 3.5], [0, Math.PI / 2, 0]));
+  cuarto.add(malla(new THREE.PlaneGeometry(7, techo), revoque, [der, techo / 2, 3.5], [0, -Math.PI / 2, 0]));
+  cuarto.add(malla(new THREE.PlaneGeometry(ancho, 7), mat('#fff', 0.55, { map: repetir(T.madera('#9a5f2f', '#4a2611', { tablas: 8, seed: 8 }), 1.3, 2.4) }), [medio, 0, 3.5], [-Math.PI / 2, 0, 0]));
+  cuarto.add(caja(ancho, 0.11, 0.025, nogal, [medio, 0.055, 0.012]));
   cuarto.children.forEach((m) => (m.castShadow = false));
-  for (const x of [-1, 1]) cuarto.add(caja(0.025, 0.11, 7, nogal, [x * (ANCHO - 0.012), 0.055, 3.5]));
-
-  // Paneles acústicos de la sala, detrás de la guitarra.
-  const espuma = mat('#3a2415', 1);
-  for (const [i, x] of [-0.42, 0.2, 0.82, 1.44].entries()) for (let j = 0; j < 4; j++) {
-    const w = 0.47, vert = (i + j) % 2;
-    const g = superficie(vert ? 60 : 2, vert ? 2 : 60, (u, v) => {
-      const k = vert ? u : v;
-      return [(u - 0.5) * w, (v - 0.5) * 0.47, 0.022 + 0.02 * Math.abs(((k * 10) % 1) * 2 - 1)];
-    });
-    cuarto.add(malla(g, espuma, [x, 1.0 + j * 0.49, 0]));
-  }
+  for (const x of [izq + 0.012, der - 0.012]) cuarto.add(caja(0.025, 0.11, 7, nogal, [x, 0.055, 3.5]));
 
   // ── Ventana y cortinas ──
-  const v = grupo(e, [-1.62, 1.72, 0]);
-  const vidrio = T.ventana();
-  v.add(malla(new THREE.PlaneGeometry(1.16, 1.16), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveMap: vidrio, emissiveIntensity: 0.62, roughness: 1 }), [0, 0, 0.004]));
-  for (const x of [-0.6, 0, 0.6]) v.add(caja(x ? 0.07 : 0.035, 1.24, 0.05, roble, [x, 0, 0.025]));
-  for (const y of [-0.6, 0.12, 0.6]) v.add(caja(1.26, Math.abs(y) > 0.5 ? 0.07 : 0.03, 0.05, roble, [0, y, 0.025]));
-  v.add(caja(1.4, 0.035, 0.15, roble, [0, -0.64, 0.075]));
-  v.add(cilindro(0.013, 0.013, 1.9, laton, [0, 0.74, 0.19], [0, 0, Math.PI / 2]));
+  const v = grupo(e, [VENTANA.x, 0, 0]);
+  const [va, vy0, vy1] = [2.06, 0.1, 2.4], vm = (vy0 + vy1) / 2, vh = vy1 - vy0;
+  v.add(malla(new THREE.PlaneGeometry(va, vh), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveMap: T.ventana(), emissiveIntensity: 0.62, roughness: 1 }), [0, vm, 0.004]));
+  for (const x of [-1, -1 / 3, 1 / 3, 1]) v.add(caja(Math.abs(x) === 1 ? 0.08 : 0.05, vh + 0.04, 0.055, roble, [x * va / 2, vm, 0.027]));
+  for (const y of [vy0, vy1]) v.add(caja(va + 0.08, 0.08, 0.055, roble, [0, y, 0.028]));
+  v.add(caja(va, 0.026, 0.04, roble, [0, 1.92, 0.022]));
+  v.add(cilindro(0.014, 0.014, VENTANA.afuera * 2 + 0.06, laton, [0, VENTANA.barral, VENTANA.z], [0, 0, Math.PI / 2]));
   const arpillera = mat('#fff', 1, { map: T.tela('#a8692f') });
-  for (const lado of [-1, 1]) v.add(malla(superficie(90, 30, (a, b) => {
-    const angosto = 1 - 0.3 * Math.exp(-((b - 0.4) ** 2) / 0.05);
-    const x = lado * (0.92 - (1 - a) * 0.42 * angosto);
-    return [x, 0.75 - b * 1.48, 0.19 + 0.032 * Math.sin(a * 34 + b * 1.4) + 0.012 * ruido(a * 6, b * 4)];
-  }), arpillera));
-  // Macetita y taza en el alféizar.
-  v.add(cilindro(0.05, 0.036, 0.075, mat(P.terracota), [-0.33, -0.585, 0.085]));
-  for (let i = 0; i < 9; i++) v.add(malla(hoja({ largo: 0.13, ancho: 0.018, caida: 0.7 }), verdes[i % 4], [-0.33, -0.55, 0.085], [-0.9 + azar(-0.3, 0.3), i * 0.7, 0, 'YXZ']));
+  if (moviles) for (const lado of [-1, 1]) v.add(malla(superficie(110, 30, F.cortina(lado)), arpillera));
 
-  // ── Cama ──
-  const cama = grupo(e, [-ANCHO + 0.08, 0, 0.12]);
-  const L = 2.05, A = 1.12;
-  cama.add(redondeada(0.07, 0.98, A + 0.06, 0.03, nogal, [0, 0.49, A / 2]));
-  for (let i = 0; i < 6; i++) cama.add(caja(0.09, 0.62, 0.035, roble, [0.006, 0.62, 0.12 + i * 0.176]));
-  cama.add(redondeada(0.06, 0.52, A + 0.06, 0.03, nogal, [L, 0.26, A / 2]));
-  cama.add(redondeada(L, 0.17, 0.045, 0.015, nogal, [L / 2, 0.24, A + 0.005]));
-  cama.add(redondeada(L - 0.08, 0.24, A - 0.02, 0.07, mat('#e3cfa0', 0.95), [L / 2, 0.42, A / 2]));
-  const manta = (x0, x1, alto, cuelga, m, sem, arruga = 1, afuera = 0) => malla(superficie(110, 90, (a, b) => {
-    const x = x0 + (x1 - x0) * a, s1 = b * (A + cuelga + 0.02), r = 0.07;
-    const n = (fbm(x * 3.2, s1 * 3.6, sem) * 0.028 + Math.max(0, fbm(x * 7 + s1 * 5, s1 * 2, sem + 4)) * 0.02) * arruga;
-    const bordeX = Math.exp(-Math.min(a, 1 - a) * 40) * 0.02;
-    if (s1 < A - r) return [x, alto + n - bordeX + 0.012, s1];
-    const q = Math.min((s1 - (A - r)) / r, Math.PI / 2);
-    const baja = Math.max(0, s1 - (A - r) - (r * Math.PI) / 2);
-    const onda = baja * 0.07 * Math.sin(x * 21 + sem) + n * 0.7;
-    return [x, alto - r + Math.cos(q) * r - baja, A - r + Math.sin(q) * (r + 0.015 + afuera) + onda + 0.012];
-  }), m);
-  cama.add(manta(0.62, L - 0.05, 0.56, 0.36, mat('#fff', 0.95, { map: T.tela('#b9853f', 0.2) }), 2, 1, 0.04));
-  cama.add(manta(1.0, L - 0.16, 0.578, 0.27, mat('#fff', 1, { map: T.crochet() }), 2, 1, 0.062));
-  cama.add(redondeada(0.24, 0.05, A + 0.01, 0.025, mat('#ead9b0', 0.95), [0.68, 0.575, A / 2]));
-  const almohada = (w, h, d, m, pos, rot) => malla(superficie(48, 32, (a, b) => {
-    const th = a * 2 * Math.PI, ph = b * Math.PI - Math.PI / 2, pw = (q, k) => Math.sign(q) * Math.abs(q) ** k;
-    const cx = pw(Math.cos(th), 0.45) * pw(Math.cos(ph), 0.4), cz = pw(Math.sin(th), 0.45) * pw(Math.cos(ph), 0.4);
-    const bomba = (1 - 0.72 * Math.max(Math.abs(cx), Math.abs(cz)) ** 3);
-    return [cx * w / 2, Math.sin(ph) * (h / 2) * bomba + fbm(cx * 3, cz * 3, w * 9) * 0.014, cz * d / 2];
-  }, true), m, pos, rot);
-  cama.add(almohada(0.4, 0.2, 0.52, mat('#ecdcb4', 0.95), [0.27, 0.67, 0.31], [0.05, 0.05, 0.62]));
-  cama.add(almohada(0.4, 0.2, 0.52, mat('#dcc18a', 0.95), [0.29, 0.67, 0.82], [0, -0.1, 0.55]));
-  cama.add(almohada(0.36, 0.17, 0.37, mat('#fff', 1, { map: T.tela('#a14a20') }), [0.51, 0.71, 0.62], [0.1, 0.25, 0.75]));
+  // ── Sillón verde ──
+  const sil = grupo(e, [SILLON.x, 0, SILLON.z]);
+  const { ancho: sw, fondo: sd, asiento, respaldo, brazo } = SILLON;
+  const pana = mat('#fff', 0.9, { map: T.tela('#48703a', 0.22) }), pana2 = mat('#fff', 0.9, { map: T.tela('#507c40', 0.18) });
+  sil.add(redondeada(sw - 0.06, 0.2, sd - 0.06, 0.04, pana, [0, 0.23, sd / 2]));
+  sil.add(redondeada(sw - 0.1, respaldo - 0.2, 0.24, 0.1, pana, [0, (respaldo + 0.2) / 2, 0.13], [-0.09, 0, 0]));
+  for (const s of [-1, 1]) {
+    sil.add(redondeada(0.21, brazo - 0.13, sd, 0.09, pana, [s * (sw / 2 - 0.105), (brazo + 0.13) / 2, sd / 2]));
+    sil.add(redondeada((sw - 0.43) / 2, 0.17, sd - 0.24, 0.055, pana2, [s * (sw - 0.43) / 4, asiento - 0.085, 0.24 + (sd - 0.24) / 2]));
+    sil.add(redondeada((sw - 0.43) / 2, 0.4, 0.16, 0.07, pana2, [s * (sw - 0.43) / 4, asiento + 0.2, 0.27], [-0.17, 0, 0]));
+    for (const z of [0.08, sd - 0.08]) sil.add(cilindro(0.026, 0.016, 0.14, nogal, [s * (sw / 2 - 0.12), 0.07, z]));
+  }
+  // Manta de crochet tirada sobre el respaldo y el asiento.
+  const caida = new THREE.CatmullRomCurve3([[0.62, -0.02], [0.8, -0.03], [0.905, 0.04], [0.915, 0.16], [0.86, 0.29], [0.66, 0.37], [0.51, 0.43], [0.485, 0.56], [0.485, 0.76], [0.455, 0.885], [0.34, 0.905], [0.2, 0.9]].map(([y, z]) => new THREE.Vector3(0, y, z)));
+  sil.add(malla(superficie(50, 110, (a, b) => {
+    const p = caida.getPoint(b), x = 0.12 + a * 0.6 + 0.03 * Math.sin(b * 5);
+    const n = fbm(x * 5, b * 7, 2) * 0.018;
+    return [x, p.y + n + 0.012, p.z + n + 0.012 + (b > 0.85 ? 0.012 * Math.sin(a * 26) : 0)];
+  }), mat('#fff', 1, { map: repetir(T.crochet(), 0.7, 1.9) })));
+  const almohada = (l, alto, m, pos, rot) => {
+    const g = superficie(48, 32, F.almohadon(l, alto), true), uv = F.almohadon(l, alto, true), t = g.attributes.uv;
+    for (let i = 0; i < t.count; i++) t.setXY(i, ...uv(t.getX(i), t.getY(i)));
+    return malla(g, m, pos, rot);
+  };
+  if (moviles) for (const [x, c, rz] of [[-0.6, '#a14a20', 0.1], [-0.3, '#d39a35', -0.12], [0.62, '#e3cfa0', -0.2]]) sil.add(almohada(0.4, 0.17, mat('#fff', 1, { map: T.tela(c) }), [x, asiento + 0.21, 0.44], [1.25, 0, rz, 'ZXY']));
+
+  // ── Tele vieja, en un cajón de verdulería ──
+  semilla(41);
+  const tel = grupo(e, [TELE.x, 0, TELE.z], [0, TELE.giro, 0]); tel.name = 'tele';
+  for (const y of [0.04, 0.115, 0.19]) for (const z of [-0.18, 0.18]) tel.add(caja(0.6, 0.06, 0.012, roble, [0, y, z]));
+  for (const x of [-0.29, 0.29]) for (const y of [0.04, 0.115, 0.19]) tel.add(caja(0.012, 0.06, 0.35, roble, [x, y, 0]));
+  for (const x of [-0.27, 0.27]) for (const z of [-0.16, 0.16]) tel.add(caja(0.03, 0.22, 0.03, nogal, [x, 0.11, z]));
+  tel.add(caja(0.6, 0.012, 0.37, roble, [0, 0.222, 0]));
+  tel.add(redondeada(0.54, 0.4, 0.3, 0.03, nogal, [0, 0.435, 0.01]), redondeada(0.4, 0.3, 0.16, 0.05, negro, [0, 0.43, -0.16]));
+  tel.add(redondeada(0.5, 0.36, 0.02, 0.02, mat('#d8c293', 0.45), [0, 0.435, 0.158]), redondeada(0.365, 0.3, 0.02, 0.045, negro, [-0.052, 0.438, 0.163]));
+  const pantalla = malla(superficie(24, 20, (a, b) => {
+    const x = a * 2 - 1, y = b * 2 - 1, q = (t, o) => t * (1 - 0.075 * o * o);
+    return [q(x, y) * 0.158, q(y, x) * 0.125, 0.022 * (1 - (x * x + y * y) / 2)];
+  }), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveMap: T.tele(logo), emissiveIntensity: 0.95, roughness: 0.3 }), [-0.052, 0.438, 0.172]);
+  pantalla.name = 'pantalla'; tel.add(pantalla);
+  for (const [y, t] of [[0.55, 0.024], [0.485, 0.024], [0.43, 0.011], [0.4, 0.011]]) tel.add(cilindro(t, t * 1.1, 0.022, negro, [0.192, y, 0.175], [Math.PI / 2, 0, 0]));
+  for (let i = 0; i < 5; i++) tel.add(caja(0.055, 0.004, 0.004, negro, [0.192, 0.31 + i * 0.013, 0.17]));
+  tel.add(redondeada(0.07, 0.025, 0.05, 0.01, negro, [0.02, 0.645, 0]));
+  for (const s of [-1, 1]) tel.add(tubo([[0.02 + s * 0.02, 0.65, 0], [0.02 + s * 0.17, 0.95, -0.03]], 0.0035, laton, 4), malla(new THREE.SphereGeometry(0.009, 12, 8), laton, [0.02 + s * 0.17, 0.95, -0.03]));
 
   // ── Cuadro de Los Beatles ──
-  const cuadro = grupo(e, [-0.27, 1.93, 0.05], [0, 0, -0.012]);
+  const cuadro = grupo(e, [0.08, 1.87, 0.03], [0, 0, -0.012], 0.92);
   cuadro.add(caja(0.7, 0.7, 0.03, nogal, [0, 0, 0.01]));
   cuadro.add(caja(0.62, 0.62, 0.006, mat('#e6d3a5'), [0, 0, 0.025]));
   cuadro.add(malla(new THREE.PlaneGeometry(0.54, 0.54), mat('#fff', 0.7, { map: T.beatles() }), [0, 0, 0.03]));
 
   // ── Guitarra criolla ──
-  const gui = grupo(e, [1.43, 1.75, 0.075], [0, 0, 0.04], 1.1);
+  const gui = grupo(e, [GUITARRA.x, GUITARRA.y, GUITARRA.z], [0, GUITARRA.giro, 0], GUITARRA.escala);
   const contorno = [[0, -0.245], [0.1, -0.24], [0.17, -0.19], [0.187, -0.11], [0.165, -0.03], [0.127, 0.04], [0.122, 0.09], [0.14, 0.15], [0.137, 0.2], [0.095, 0.236], [0.03, 0.242]];
   const curva = new THREE.CatmullRomCurve3([...contorno, ...contorno.slice(1).reverse().map(([x, y]) => [-x, y])].map(([x, y]) => new THREE.Vector3(x, y - 0.14, 0)), true);
   const forma = new THREE.Shape(curva.getPoints(140).map((p) => new THREE.Vector2(p.x, p.y)));
@@ -119,7 +119,7 @@ export function crearEscena({ logo, tapas, renglones }) {
 
   // ── Pizarrón de las fechas ──
   semilla(61);
-  const piz = grupo(e, [0.66, 1.84, 0.05]);
+  const piz = grupo(e, [0.965, 1.82, 0.03]);
   const [pw, ph] = [0.98, 0.82];
   const pizarra = malla(new THREE.PlaneGeometry(pw, ph), mat('#fff', 0.95, { map: T.pizarra(renglones) }), [0, 0, 0.012]);
   piz.add(caja(pw + 0.02, ph + 0.02, 0.012, nogal, [0, 0, 0.004]), pizarra);
@@ -130,7 +130,7 @@ export function crearEscena({ logo, tapas, renglones }) {
 
   // ── Mueble de los discos ──
   semilla(21);
-  const dis = grupo(e, [0.56, 0, 0.06]); dis.name = 'discoteca';
+  const dis = grupo(e, [MUEBLE.x, 0, MUEBLE.z]); dis.name = 'discoteca';
   const W = 1.72, H = 0.93, D = 0.44;
   dis.add(redondeada(W + 0.05, 0.04, D + 0.03, 0.01, roble, [0, H, D / 2]), caja(W, 0.03, D, nogal, [0, 0.115, D / 2]), caja(W, 0.022, D, nogal, [0, 0.52, D / 2]), caja(W, H - 0.1, 0.012, mat('#1d0f07'), [0, H / 2 + 0.05, 0.01]));
   for (let i = 0; i <= 4; i++) dis.add(caja(i % 4 ? 0.02 : 0.03, H - 0.1, D, roble, [-W / 2 + (i * W) / 4, H / 2 + 0.05, D / 2]));
@@ -163,7 +163,7 @@ export function crearEscena({ logo, tapas, renglones }) {
   // Lámpara globo.
   const lampara = grupo(dis, [0.67, H + 0.02, 0.2]);
   lampara.add(cilindro(0.075, 0.085, 0.045, nogal, [0, 0.022, 0]));
-  const globo = malla(new THREE.SphereGeometry(0.135, 48, 32), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#ffc873', emissiveIntensity: 7, roughness: 1 }), [0, 0.17, 0]);
+  const globo = malla(new THREE.SphereGeometry(0.135, 48, 32), noche ? mat('#e9dcc0', 0.4) : new THREE.MeshStandardMaterial({ color: '#000', emissive: '#ffc873', emissiveIntensity: 7, roughness: 1 }), [0, 0.17, 0]);
   globo.name = 'globo'; globo.castShadow = false; lampara.add(globo);
 
   // ── Mandarinas ──
@@ -171,10 +171,7 @@ export function crearEscena({ logo, tapas, renglones }) {
   const texMand = mat('#d96c12', 0.42), blanco = mat('#e8c98c', 0.95), gajoM = mat('#e98a22', 0.35), piel = mat('#cf6410', 0.5);
   const mandarina = (padre, pos, r = 0.045) => {
     const g = grupo(padre, pos, [azar(-0.5, 0.5), azar(6), azar(-0.3, 0.3)]);
-    g.add(malla(superficie(48, 32, (a, b) => {
-      const th = a * 2 * Math.PI, ph = b * Math.PI, k = r * (1 + 0.012 * ruido(a * 40, b * 30)), hoyo = Math.exp(-ph * ph * 14) * 0.14 + Math.exp(-((Math.PI - ph) ** 2) * 14) * 0.1;
-      return [Math.sin(ph) * Math.cos(th) * k, Math.cos(ph) * k * (0.8 - hoyo), Math.sin(ph) * Math.sin(th) * k];
-    }, true), texMand), cilindro(0.004, 0.005, 0.008, verdes[2], [0, r * 0.7, 0], [0, 0, 0], 6));
+    g.add(malla(superficie(48, 32, F.mandarina(r), true), texMand), cilindro(0.004, 0.005, 0.008, verdes[2], [0, r * 0.7, 0], [0, 0, 0], 6));
     return g;
   };
   const gajo = (padre, pos, rot, k = 1) => padre.add(malla(superficie(20, 12, (a, b) => {
@@ -200,11 +197,11 @@ export function crearEscena({ logo, tapas, renglones }) {
 
   const bol = grupo(dis, [0.4, H + 0.02, 0.29]);
   bol.add(malla(new THREE.LatheGeometry([[0.045, 0], [0.05, 0.008], [0.09, 0.035], [0.118, 0.075], [0.113, 0.076], [0.085, 0.042], [0.0, 0.02]].map(([x, y]) => new THREE.Vector2(x, y)), 48), mat('#d9c08a', 0.4)));
-  for (const [x, y, z] of [[-0.05, 0.075, 0.01], [0.045, 0.078, 0.035], [0.02, 0.08, -0.05], [0.0, 0.125, 0.0]]) mandarina(bol, [x, y, z], 0.046);
+  if (moviles) for (const [x, y, z] of [[-0.05, 0.075, 0.01], [0.045, 0.078, 0.035], [0.02, 0.08, -0.05], [0.0, 0.125, 0.0]]) mandarina(bol, [x, y, z], 0.046);
 
   // ── Biblioteca ──
   semilla(44);
-  const bib = grupo(e, [2.13, 0, 0.03]);
+  const bib = grupo(e, [BIB.x, 0, BIB.z]);
   const bw = 1.0, bh = 2.12, bd = 0.32, filas = 5, paso = (bh - 0.1) / filas;
   bib.add(caja(bw, bh, 0.015, mat('#2a160b'), [0, bh / 2, 0.008]));
   for (const x of [-1, 1]) bib.add(caja(0.035, bh, bd, nogal, [x * bw / 2, bh / 2, bd / 2]));
@@ -217,23 +214,21 @@ export function crearEscena({ logo, tapas, renglones }) {
     const deco = mat(elegir(['#e5cd92', '#c9983f', '#2c170d']), 0.6);
     for (const k of azar() < 0.5 ? [0.82, 0.16] : [0.74]) g.add(caja(w * 1.01, alto * (k > 0.73 && k < 0.8 ? 0.2 : 0.018), 0.002, deco, [0, alto * k, prof / 2]));
   };
-  for (let f = 0; f < filas; f++) {
+  if (moviles) for (let f = 0; f < filas; f++) {
     const y = 0.087 + f * paso; let x = -bw / 2 + 0.025;
-    const fin = bw / 2 - 0.03 - [0.0, 0.26, 0.05, 0.34, 0.24][f];
+    const fin = bw / 2 - 0.03 - OCUPADO[f];
     while (x < fin - 0.03) { const w = azar(0.018, 0.046); libro(x + w / 2, y, w, azar(0.22, 0.335), azar(0.18, 0.23)); x += w + 0.001; }
-    if (f === 1 || f === 4) libro(x + 0.055, y, 0.032, 0.28, 0.2, 0.2);
   }
-  // Pila acostada con una cámara vieja.
-  let yp = 0.087 + paso;
-  for (const [w, c] of [[0.2, '#8a3b1d'], [0.18, '#c9a45c'], [0.16, '#555b2d']]) { bib.add(redondeada(w, 0.035, 0.2, 0.005, mat(c, 0.7), [0.36, yp + 0.018, 0.17], [0, azar(-0.15, 0.15), 0])); yp += 0.036; }
-  bib.add(redondeada(0.13, 0.08, 0.05, 0.01, negro, [0.36, yp + 0.04, 0.2]), cilindro(0.028, 0.032, 0.05, mat('#40352b', 0.3, { metalness: 0.5 }), [0.36, yp + 0.036, 0.24], [Math.PI / 2, 0, 0]), caja(0.12, 0.018, 0.045, mat('#a58a5c', 0.4), [0.36, yp + 0.086, 0.2]));
+  // Una cámara vieja.
+  const yp = 0.087 + paso;
+  bib.add(redondeada(0.13, 0.08, 0.05, 0.01, negro, [0.395, yp + 0.04, 0.2]), cilindro(0.028, 0.032, 0.05, mat('#40352b', 0.3, { metalness: 0.5 }), [0.395, yp + 0.036, 0.24], [Math.PI / 2, 0, 0]), caja(0.12, 0.018, 0.045, mat('#a58a5c', 0.4), [0.395, yp + 0.086, 0.2]));
   // El logo, chiquito, en un portarretratos.
   const porta = grupo(bib, [0.315, 0.087 + 3 * paso + 0.107, 0.22], [-0.1, -0.12, 0]);
   porta.add(caja(0.27, 0.205, 0.014, roble), malla(new THREE.PlaneGeometry(0.235, 0.172), mat('#fff', 0.8, { map: T.logo(logo) }), [0, 0, 0.0085]));
 
   // Potus que cae desde arriba de la biblioteca.
   semilla(9);
-  const potus = grupo(e, [1.9, bh, 0.2]);
+  const potus = grupo(e, [BIB.x - 0.23, bh, 0.2]);
   potus.add(cilindro(0.1, 0.075, 0.16, mat('#8d9a63', 0.5), [0, 0.07, 0]));
   const rama = (padre, puntos, n, tam, mats, forma = {}) => {
     const c = new THREE.CatmullRomCurve3(puntos.map((p) => new THREE.Vector3(...p)));
@@ -251,14 +246,14 @@ export function crearEscena({ logo, tapas, renglones }) {
 
   // Guirnaldas: enredadera a la izquierda y hojas de otoño a la derecha.
   const guir = grupo(e);
-  rama(guir, [[-2.72, 2.46, 0.1], [-2.2, 2.53, 0.1], [-1.6, 2.58, 0.1], [-1.0, 2.55, 0.08], [-0.72, 2.6, 0.06]], 30, 0.09, verdes);
-  rama(guir, [[-2.7, 2.5, 0.12], [-2.66, 2.2, 0.2], [-2.69, 1.85, 0.16], [-2.67, 1.6, 0.18]], 13, 0.09, verdes);
+  rama(guir, [[-2.74, 2.52, 0.24], [-2.2, 2.57, 0.24], [-1.5, 2.6, 0.24], [-0.8, 2.56, 0.24], [-0.2, 2.6, 0.2]], 38, 0.09, verdes);
+  rama(guir, [[-2.72, 2.52, 0.26], [-2.69, 2.2, 0.3], [-2.71, 1.8, 0.28], [-2.69, 1.45, 0.3]], 15, 0.09, verdes);
   const otono = ['#cf6a22', '#b8521c', '#d98f35', '#a5481c'].map((c) => mat(c, 0.7));
-  rama(guir, [[-0.6, 2.6, 0.07], [-0.1, 2.42, 0.08], [0.45, 2.56, 0.08], [1.0, 2.44, 0.08], [1.55, 2.58, 0.08]], 26, 0.085, otono, { ancho: 0.05 });
+  rama(guir, [[-0.14, 2.52, 0.06], [0.3, 2.4, 0.07], [0.72, 2.47, 0.07], [1.15, 2.39, 0.07], [1.6, 2.5, 0.07]], 22, 0.085, otono, { ancho: 0.05 });
 
   // ── Monstera ──
   semilla(13);
-  const mon = grupo(e, [-0.43, 0, 0.56]);
+  const mon = grupo(e, [MONSTERA.x, 0, MONSTERA.z]);
   mon.add(cilindro(0.155, 0.115, 0.27, mat('#b25a2c', 0.8), [0, 0.135, 0]), cilindro(0.168, 0.165, 0.045, mat('#b25a2c', 0.8), [0, 0.265, 0]), cilindro(0.15, 0.15, 0.01, mat('#24140b'), [0, 0.283, 0]));
   const hojaPlanta = (padre, base, ang, abre, alto, o, m) => {
     const p = [base[0] + Math.sin(ang) * abre, base[1] + alto, base[2] + Math.cos(ang) * abre];
@@ -269,7 +264,7 @@ export function crearEscena({ logo, tapas, renglones }) {
     hojaPlanta(mon, [0, 0.28, 0], a, ab, al, { largo: l, ancho: l * 0.5, caida: 0.95, cortes: 7, forma: 0.6, pliegue: 0.2 }, elegir(verdes));
 
   // Planta de hojas anchas, en primer plano a la derecha.
-  const fic = grupo(e, [2.2, 0, 1.55]);
+  const fic = grupo(e, [FICUS.x, 0, FICUS.z], [0, 0, 0], 0.86);
   fic.add(cilindro(0.19, 0.14, 0.3, mat('#cbb07a', 0.7), [0, 0.15, 0]), cilindro(0.18, 0.18, 0.01, mat('#24140b'), [0, 0.298, 0]));
   for (let i = 0; i < 17; i++) hojaPlanta(fic, [azar(-0.05, 0.05), 0.28, azar(-0.05, 0.05)], i * 2.4, azar(0.07, 0.25), azar(0.1, 0.62), { largo: azar(0.3, 0.42), ancho: azar(0.065, 0.09), caida: azar(0.7, 1.3), pliegue: 0.45, forma: 0.8 }, elegir(verdes));
 
@@ -303,29 +298,29 @@ export function crearEscena({ logo, tapas, renglones }) {
   // Un bollo de papel: el verso que no fue.
   const bollo = new THREE.IcosahedronGeometry(0.055, 5); const pb = bollo.attributes.position;
   for (let i = 0; i < pb.count; i++) { const k = 1 + 0.3 * ruido(pb.getX(i) * 45, pb.getY(i) * 45, pb.getZ(i) * 45); pb.setXYZ(i, pb.getX(i) * k, pb.getY(i) * k, pb.getZ(i) * k); }
-  bollo.computeVertexNormals(); hojas.add(malla(bollo, mat('#e6d3a3', 0.95), [0.53, 0.05, 1.7]));
+  bollo.computeVertexNormals(); if (moviles) hojas.add(malla(bollo, mat('#e6d3a3', 0.95), [0.53, 0.05, 1.7]));
 
   // Mandarinas en el piso: una entera, una a medio comer y cáscaras.
   semilla(17);
   const piso = grupo(e, [0, 0.016, -0.24]);
-  mandarina(piso, [1.22, 0.043, 1.5], 0.056);
+  if (moviles) mandarina(piso, [1.22, 0.043, 1.5], 0.056);
   cascara(piso, [1.18, 0.0, 1.86], [0, 0.5, 0], [2.2, 2.35, 2.0, 2.3, 2.15], 0.066);
   for (let i = 0; i < 5; i++) gajo(piso, [1.18 + 0.02 * Math.cos(i * 0.62), 0.03, 1.86 + 0.02 * Math.sin(i * 0.62)], [0.15, -i * 0.62, 0], 1.25);
   gajo(piso, [1.02, 0.016, 1.97], [0, 2.1, 0], 1.25); gajo(piso, [1.33, 0.016, 1.98], [0, 0.4, 0], 1.25);
   trozo(piso, [1.36, 0.026, 1.72], [Math.PI, 0.8, 0], 0.07, 0.1); trozo(piso, [-0.2, 0.001, 1.98], [0, 2, 0], 0.06, 0.09); trozo(piso, [-1.17, 0.012, 1.86], [Math.PI, 1.1, 0], 0.075, 0.1);
-  mandarina(piso, [-1.5, 0.034, 1.72], 0.054);
+  if (moviles) mandarina(piso, [-1.28, 0.034, 1.95], 0.054);
 
   // Pantuflas/taza al lado de la cama.
-  const taza = grupo(e, [-1.02, 0.0, 1.22]);
+  const taza = grupo(e, [-1.05, 0.0, 1.36]);
   taza.add(malla(new THREE.LatheGeometry([[0, 0], [0.042, 0], [0.047, 0.01], [0.05, 0.1], [0.045, 0.1], [0.043, 0.075], [0, 0.075]].map(([x, y]) => new THREE.Vector2(x, y)), 40), mat('#6f7a4c', 0.35), [0, 0.014, 0]), malla(new THREE.CircleGeometry(0.044, 30), mat('#2a1209', 0.15), [0, 0.095, 0], [-Math.PI / 2, 0, 0]), malla(new THREE.TorusGeometry(0.028, 0.007, 10, 24, Math.PI), mat('#6f7a4c', 0.35), [0.047, 0.064, 0], [0, 0, -Math.PI / 2]));
 
   // Fotitos pegadas en la pared.
   semilla(77);
   const foto = (x, y, rz, c1, c2) => { const g = grupo(e, [x, y, 0.045], [0, 0, rz]); g.add(caja(0.115, 0.14, 0.002, mat('#eadcb6')), caja(0.093, 0.09, 0.002, mat(c1), [0, 0.014, 0.0012]), malla(new THREE.CircleGeometry(0.026, 24), mat(c2), [0.012, 0.004, 0.0028])); };
-  foto(-0.5, 1.43, -0.1, '#5a4a2a', '#d08a33'); foto(-0.28, 1.4, 0.07, '#7a2f1c', '#e2bd76'); foto(-0.07, 1.45, -0.04, '#6c6a3a', '#2c1a10');
+foto(0.0, 1.38, -0.08, '#5a4a2a', '#d08a33'); foto(0.17, 1.35, 0.06, '#7a2f1c', '#e2bd76'); foto(0.34, 1.39, -0.04, '#6c6a3a', '#2c1a10');
 
   orientar(e);
-  return { e, globo, etiqueta, pizarra };
+  return { e, globo, etiqueta, pizarra, pantalla, gui, taza };
 }
 
 /** Da vuelta las superficies que quedaron mirando para atrás: si no, se sombrean a sí mismas. */
@@ -350,20 +345,28 @@ function orientar(e) {
  * Luces de área por acumulación: en cada pasada las luces se mueven un poco (y una "luz de rebote"
  * viene de una dirección al azar). El promedio da sombras suaves y oclusión ambiental.
  */
-export function iluminar(e) {
+export function iluminar(e, noche = false) {
+  const sombra = (l, res) => { l.castShadow = true; l.shadow.mapSize.set(res, res); return l; };
   const direccional = (color, i, res) => {
-    const l = new THREE.DirectionalLight(color, i); l.castShadow = true; l.shadow.mapSize.set(res, res); l.shadow.normalBias = 0.012; l.shadow.bias = -0.0004;
+    const l = sombra(new THREE.DirectionalLight(color, i), res); l.shadow.normalBias = 0.012; l.shadow.bias = -0.0004;
     Object.assign(l.shadow.camera, { left: -4, right: 4, top: 3.6, bottom: -3.6, near: 0.1, far: 14 }); l.target.position.set(0, 0.8, 1); e.add(l, l.target); return l;
   };
-  const clave = direccional('#ffbd6b', 1.42, 2048), rebote = direccional('#ffc583', 1.95, 1024);
-  const lampara = new THREE.PointLight('#ffc472', 3.3, 0, 1.7); lampara.castShadow = true; lampara.shadow.mapSize.set(1024, 1024); lampara.shadow.normalBias = 0.01; lampara.shadow.bias = -0.002; lampara.shadow.camera.near = 0.05; e.add(lampara);
-  const luna = new THREE.PointLight('#c98a63', 0.35, 0, 1.6); luna.position.set(-1.62, 1.7, 0.45); e.add(luna);
-  e.add(new THREE.HemisphereLight('#ffc27a', '#6b3517', 0.34));
+  const puntual = (color, i, cae, res) => { const l = sombra(new THREE.PointLight(color, i, 0, cae), res); l.shadow.normalBias = 0.01; l.shadow.bias = -0.002; l.shadow.camera.near = 0.05; e.add(l); return l; };
+  const clave = noche ? null : direccional('#ffbd6b', 1.42, 2048), rebote = noche ? direccional('#7f93b8', 0.5, 1024) : direccional('#ffc583', 1.95, 1024);
+  const lampara = noche ? null : puntual('#ffc472', 3.3, 1.7, 1024);
+  // De noche entra la luna por el ventanal y la tele queda prendida.
+  const luna = noche ? puntual('#9db6e0', 2.6, 1.1, 1024) : new THREE.PointLight('#c98a63', 0.35, 0, 1.6);
+  luna.position.set(VENTANA.x, 1.6, 0.5); e.add(luna);
+  const tele = puntual('#ffd592', noche ? 1.5 : 0.25, 1.8, 512);
+  e.add(new THREE.HemisphereLight(noche ? '#6d7fa3' : '#ffc27a', noche ? '#3a2620' : '#6b3517', noche ? 0.3 : 0.34));
   const r = () => Math.random() - 0.5;
   return () => {
-    clave.position.set(2.0 + r() * 1.3, 3.7 + r() * 0.9, 4.3 + r() * 1.3);
+    clave?.position.set(2.0 + r() * 1.3, 3.7 + r() * 0.9, 4.3 + r() * 1.3);
     const a = Math.random() * 2 * Math.PI, z = Math.sqrt(Math.random()), h = Math.sqrt(1 - z * z);
     rebote.position.set(Math.cos(a) * z * 6, 0.8 + h * 6, 1 + Math.abs(Math.sin(a)) * z * 6);
-    lampara.position.set(1.23 + r() * 0.2, 1.12 + r() * 0.2, 0.27 + r() * 0.2);
+    lampara?.position.set(MUEBLE.x + 0.67 + r() * 0.2, 1.12 + r() * 0.2, 0.27 + r() * 0.2);
+    if (noche) luna.position.set(VENTANA.x + r() * 1.5, 1.3 + r() * 1.6, 0.3);
+    const [sx, cx] = [Math.sin(TELE.giro), Math.cos(TELE.giro)], lx = -0.05 + r() * 0.25, lz = 0.27;
+    tele.position.set(TELE.x + lx * cx + lz * sx, 0.44 + r() * 0.2, TELE.z - lx * sx + lz * cx);
   };
 }

@@ -1,9 +1,14 @@
 import * as THREE from 'three';
 import { crearEscena, iluminar } from './escena.js';
+import { REVELADO } from '../src/components/habitacion/vivo/color.js';
+import { CAM, DETALLE, LUZ, PROF } from '../src/components/habitacion/vivo/medidas.js';
 import { ALTERNATIVAS, BASE_PIXEL, cabecera, pixelar } from './alternativas.js';
 
 const q = new URLSearchParams(location.search);
-const W = +q.get('w') || 1600, H = Math.round((W * 9) / 16);
+// La vista puede ser toda la habitación o una parte (`detalle`) al doble de resolución.
+const FW = (+q.get('w') || 1600) * (q.has('detalle') ? 2 : 1), FH = Math.round((FW * 9) / 16);
+const REG = q.has('detalle') ? DETALLE : [0, 0, 1, 1], W = Math.round(FW * REG[2]), H = Math.round(FH * REG[3]);
+const REGION = new THREE.Vector4(REG[0], 1 - REG[1] - REG[3], REG[2], REG[3]);
 const cargar = (src) => new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = src; });
 const textura = async (src) => { const t = new THREE.Texture(await cargar(src)); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
 
@@ -11,8 +16,10 @@ const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true
 r.setPixelRatio(1); r.setSize(W, H); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
 document.body.append(r.domElement);
 
-const cam = new THREE.PerspectiveCamera(33, 16 / 9, 0.1, 30);
-cam.position.set(0, 2.2, 6.05); cam.lookAt(0, 1.02, 0); cam.updateMatrixWorld();
+const cam = new THREE.PerspectiveCamera(CAM.fov, 16 / 9, CAM.cerca, CAM.lejos);
+cam.position.set(...CAM.pos); cam.lookAt(...CAM.mira); cam.updateMatrixWorld();
+const encuadrar = (dx = 0, dy = 0) => cam.setViewOffset(FW, FH, REG[0] * FW + dx, REG[1] * FH + dy, W, H);
+encuadrar();
 
 const rt = (tipo) => new THREE.WebGLRenderTarget(W, H, { type: tipo, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
 const cuadro = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); cuadro.frustumCulled = false;
@@ -24,23 +31,13 @@ const pasada = (material, destino, limpiar = true) => { cuadro.material = materi
 const sumar = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, k: { value: 1 } }, vertexShader: vs, fragmentShader: 'uniform sampler2D t; uniform float k; varying vec2 v; void main(){ gl_FragColor = vec4(min(texture2D(t, v).rgb, 12.) * k, 1.); }', blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false, depthWrite: false });
 
 /** Revelado: curva de película, tono ocre/oliva de la sesión. */
-const revelar = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, exp: { value: +q.get('exp') || 1 } }, vertexShader: vs, depthTest: false, fragmentShader: `
-  uniform sampler2D t; uniform float exp; varying vec2 v;
-  vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14), 0., 1.); }
-  void main(){
-    vec3 c = pow(aces(texture2D(t, v).rgb * exp), vec3(1./2.2));
-    float l = dot(c, vec3(.3,.59,.11));
-    c = mix(vec3(l), c, .84);
-    c = mix(c, c * vec3(1.04, .985, .84), .75);
-    c.g += (c.r - c.g) * .07;                       // rojos hacia el óxido
-    c = c * .955 + vec3(.05, .034, .016);           // negros marrones, nunca puros
-    c *= 1. - .3 * smoothstep(.42, .95, length((v - vec2(.52,.5)) * vec2(1.05, 1.)));
-    gl_FragColor = vec4(c, 1.);
-  }` });
+const revelar = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, reg: { value: REGION }, exp: { value: +q.get('exp') || 1 } }, vertexShader: vs, depthTest: false, fragmentShader: `
+  uniform sampler2D t; uniform float exp; uniform vec4 reg; varying vec2 v; ${REVELADO}
+  void main(){ gl_FragColor = vec4(revelado(texture2D(t, v).rgb * exp, reg.xy + v * reg.zw), 1.); }` });
 
 /** Acabado de ilustración: pincel (Kuwahara) + línea de tinta irregular. */
-const ilustrar = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, n: { value: null }, id: { value: null }, px: { value: new THREE.Vector2(1 / W, 1 / H) }, esc: { value: W / 2560 }, seco: { value: +(q.get('seco') || 0) } }, vertexShader: vs, depthTest: false, fragmentShader: `
-  uniform sampler2D t, n, id; uniform vec2 px; uniform float esc, seco; varying vec2 v;
+const ilustrar = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, n: { value: null }, id: { value: null }, px: { value: new THREE.Vector2(1 / W, 1 / H) }, esc: { value: FW / 2560 }, reg: { value: REGION }, seco: { value: +(q.get('seco') || 0) } }, vertexShader: vs, depthTest: false, fragmentShader: `
+  uniform sampler2D t, n, id; uniform vec2 px; uniform float esc, seco; uniform vec4 reg; varying vec2 v;
   float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
   float ns(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
   void main(){
@@ -53,14 +50,15 @@ const ilustrar = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, n: {
       if (va < minimo) { minimo = va; mejor = m; }
     }
     vec3 c = mix(texture2D(t, v).rgb, mejor, .72);
-    vec2 w = v + (vec2(ns(v * 230.), ns(v * 230. + 40.)) - .5) * px * 1.7 * esc;
-    vec2 o = px * esc * (1.1 + .5 * ns(v * 60.));
+    vec2 G = reg.xy + v * reg.zw;
+    vec2 w = v + (vec2(ns(G * 230.), ns(G * 230. + 40.)) - .5) * px * 1.7 * esc;
+    vec2 o = px * esc * (1.1 + .5 * ns(G * 60.));
     vec3 na = texture2D(n, w).rgb, ia = texture2D(id, w).rgb; float ln = 0., li = 0.;
     for (int k = 0; k < 4; k++) { vec2 d = k == 0 ? vec2(o.x,0) : k == 1 ? vec2(-o.x,0) : k == 2 ? vec2(0,o.y) : vec2(0,-o.y);
       ln = max(ln, distance(na, texture2D(n, w + d).rgb)); li = max(li, step(.004, distance(ia, texture2D(id, w + d).rgb))); }
-    float tinta = max(li * .62, smoothstep(.35, .9, ln) * .5) * (.65 + .5 * ns(v * 90.));
+    float tinta = max(li * .62, smoothstep(.35, .9, ln) * .5) * (.65 + .5 * ns(G * 90.));
     c = mix(c, c * vec3(.3, .2, .14), clamp(tinta, 0., 1.) * (1. - seco));
-    c += (h(v * vec2(1920., 1080.)) - .5) * .022;
+    c += (h(G * vec2(1920., 1080.)) - .5) * .022;
     gl_FragColor = vec4(c, 1.);
   }` });
 
@@ -68,15 +66,16 @@ window.listo = (async () => {
   const alternativas = q.has('alternativas');
   if (alternativas) document.fonts.add(await new FontFace('Tiza', 'url(/tiza.ttf)').load());
   const renglones = alternativas ? [['Mr Jones 20/11', '(Ramos Mejía)', true], ['Sesión en vivo', 'ver en YouTube'], ['26/12 Show', 'en Salas Abraxas']] : [];
-  const { e, globo, etiqueta, pizarra } = crearEscena({ renglones, logo: await cargar('/public/mandarina.png'), tapas: { departamento: await textura('/public/tapas/65Oy2PHwUzD1SxcI7D9ode.jpg') } });
-  const mover = iluminar(e); mover(); e.updateMatrixWorld(true);
+  const noche = q.has('noche');
+  const { e, globo, etiqueta, pizarra, pantalla, gui, taza } = crearEscena({ renglones, noche, moviles: !q.has('fijo'), logo: await cargar('/public/mandarina.png'), tapas: { departamento: await textura('/public/tapas/65Oy2PHwUzD1SxcI7D9ode.jpg') } });
+  const mover = iluminar(e, noche); mover(); e.updateMatrixWorld(true);
   const crudo = rt(THREE.HalfFloatType); crudo.samples = 4;
   const suma = rt(THREE.FloatType), revelado = rt(THREE.UnsignedByteType), tn = rt(THREE.UnsignedByteType), tid = rt(THREE.UnsignedByteType);
   tid.texture.minFilter = tid.texture.magFilter = THREE.NearestFilter;
   r.getContext().getExtension('EXT_float_blend');
 
   const plano = (cual, destino) => {
-    const antes = new Map(), normal = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
+    const antes = new Map(); r.shadowMap.autoUpdate = false; const normal = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
     const blanco = new THREE.MeshBasicMaterial({ color: '#fff', side: THREE.DoubleSide }), negro = new THREE.MeshBasicMaterial({ color: '#000', side: THREE.DoubleSide });
     const de = (o) => { for (let p = o; p; p = p.parent) if (p.name === cual) return true; return false; };
     const profundidad = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'varying float d; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); d = -p.z; gl_Position = projectionMatrix * p; }', fragmentShader: 'varying float d; void main(){ gl_FragColor = vec4(d, d, d, 1.); }' });
@@ -96,19 +95,62 @@ window.listo = (async () => {
     const t0 = performance.now(), gl = r.getContext(), px = new Uint8Array(4); let i = 0;
     r.setRenderTarget(suma); r.setClearColor(0, 1); r.clear();
     for (; i < total && performance.now() - t0 < ms; i++) {
-      mover(); cam.setViewOffset(W, H, Math.random() - 0.5, Math.random() - 0.5, W, H);
+      mover(); encuadrar(Math.random() - 0.5, Math.random() - 0.5); r.shadowMap.autoUpdate = true;
       r.setRenderTarget(crudo); r.render(e, cam);
       sumar.uniforms.t.value = crudo.texture; pasada(sumar, suma, false);
+      volumen && volumen.sumar();
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, new Float32Array(4)); // espera a la GPU
       if (i % 8 === 0) await new Promise((ok) => setTimeout(ok));
     }
-    cam.clearViewOffset();
+    encuadrar();
     revelar.uniforms.t.value = suma.texture; revelar.uniforms.exp.value /= i; pasada(revelar, revelado); revelar.uniforms.exp.value *= i;
     plano('normal', tn); plano('id', tid);
     Object.assign(ilustrar.uniforms.t, { value: revelado.texture }); ilustrar.uniforms.n.value = tn.texture; ilustrar.uniforms.id.value = tid.texture;
     pasada(ilustrar, null);
     hechas = i;
     return { pasadas: i, url: r.domElement.toDataURL('image/png') };
+  };
+
+  /** Mide la luz (con sus sombras) en una grilla de puntos: cada píxel del atlas es un papelito blanco puesto en ese lugar del cuarto. */
+  const volumen = q.has('volumen') && (() => {
+    const [nx, ny, nz] = LUZ.n, aw = nx * nz, ah = ny * 6, pos = [], nor = [], clip = [], idx = [];
+    const medio = (i, k) => (LUZ.max[k] - LUZ.min[k]) / (LUZ.n[k] - 1) / 2 * i;
+    for (let f = 0; f < 6; f++) for (let k = 0; k < nz; k++) {
+      const n = [0, 0, 0]; n[f >> 1] = f % 2 ? -1 : 1; const b = pos.length / 3, z = LUZ.min[2] + ((LUZ.max[2] - LUZ.min[2]) * k) / (nz - 1);
+      for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+        pos.push(i ? LUZ.max[0] + medio(1, 0) : LUZ.min[0] - medio(1, 0), j ? LUZ.max[1] + medio(1, 1) : LUZ.min[1] - medio(1, 1), z); nor.push(...n);
+        clip.push(((k + i) * nx / aw) * 2 - 1, ((f + j) * ny / ah) * 2 - 1);
+      }
+      idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('clip', new THREE.Float32BufferAttribute(clip, 2)); g.setIndex(idx);
+    const m = new THREE.MeshStandardMaterial({ color: '#fff', roughness: 1, side: THREE.FrontSide });
+    m.onBeforeCompile = (s) => { s.vertexShader = 'attribute vec2 clip;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n gl_Position = vec4(clip, 0., 1.);'); };
+    const malla = new THREE.Mesh(g, m); malla.frustumCulled = false; malla.receiveShadow = true; malla.layers.set(5); malla.name = 'volumen'; e.add(malla); malla.updateMatrixWorld();
+    e.traverse((o) => { if (o.isLight) o.layers.enable(5); });
+    const ojo = cam.clone(); ojo.layers.set(5);
+    const chico = (tipo) => new THREE.WebGLRenderTarget(aw, ah, { type: tipo, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    const una = chico(THREE.HalfFloatType), total = chico(THREE.FloatType); r.setRenderTarget(total); r.setClearColor(0, 1); r.clear();
+    return {
+      sumar() { r.shadowMap.autoUpdate = false; r.setRenderTarget(una); r.render(e, ojo); sumarLuz.uniforms.t.value = una.texture; pasada(sumarLuz, total, false); },
+      leer(n) {
+        const f = new Float32Array(aw * ah * 4), b = new Uint8ClampedArray(aw * ah * 4).fill(255); r.readRenderTargetPixels(total, 0, 0, aw, ah, f);
+        for (let i = 0; i < aw * ah; i++) for (let c = 0; c < 3; c++) b[i * 4 + c] = 255 * Math.min(1, f[i * 4 + c] / n / LUZ.tope) ** (1 / 2.2);
+        return aPng(b, aw, ah);
+      },
+    };
+  })();
+  const sumarLuz = sumar.clone();
+  const aPng = (datos, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(datos, w, h), 0, 0); return c.toDataURL('image/png'); };
+  window.luz = () => volumen.leer(hechas);
+  window.profundidad = (w, h) => {
+    const d = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), f = new Float32Array(w * h * 4), b = new Uint8ClampedArray(w * h * 4).fill(255);
+    plano('z', d); r.readRenderTargetPixels(d, 0, 0, w, h, f);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const v = f[((h - 1 - y) * w + x) * 4] || 30, n = Math.round(8191 * Math.min(1, Math.max(0, (1 / v - PROF.min) / (PROF.max - PROF.min)))), i = (y * w + x) * 4;
+      b[i] = n >> 5; b[i + 1] = (n & 31) * 8; b[i + 2] = 0;
+    }
+    return aPng(b, w, h);
   };
 
   let hechas = 0, capas;
@@ -127,6 +169,10 @@ window.listo = (async () => {
     return pixelar(datos, w, h, esc);
   };
 
-  const proyectar = (o, x = 0, y = 0) => { const p = new THREE.Vector3(x, y, 0).applyMatrix4(o.matrixWorld).project(cam); return [((p.x + 1) / 2) * 100, ((1 - p.y) / 2) * 100]; };
-  return { etiqueta: { centro: proyectar(etiqueta), u: proyectar(etiqueta, 0.052, 0), v: proyectar(etiqueta, 0, 0.052) }, globo: proyectar(globo), pizarra: [proyectar(pizarra, -0.49, 0.41), proyectar(pizarra, 0.49, 0.41), proyectar(pizarra, 0.49, -0.41), proyectar(pizarra, -0.49, -0.41)] };
+  const proyectar = (o, x = 0, y = 0, z = 0) => { cam.clearViewOffset(); const p = new THREE.Vector3(x, y, z).applyMatrix4(o.matrixWorld).project(cam); encuadrar(); return [((p.x + 1) / 2) * 100, ((1 - p.y) / 2) * 100].map((n) => +n.toFixed(3)); };
+  const esquinas = (o, x, y) => [[-x, y], [x, y], [x, -y], [-x, -y]].map((p) => proyectar(o, ...p));
+  return {
+    etiqueta: { centro: proyectar(etiqueta), u: proyectar(etiqueta, 0.052, 0), v: proyectar(etiqueta, 0, 0.052) }, globo: proyectar(globo), globoBorde: proyectar(globo, 0.135), taza: proyectar(taza, 0, 0.1),
+    pizarra: esquinas(pizarra, 0.49, 0.41), pantalla: esquinas(pantalla, 0.15, 0.118), cuerdas: [0, 1, 2, 3, 4, 5].map((i) => [proyectar(gui, (i - 2.5) * 0.0082, 0.49, 0.1115), proyectar(gui, (i - 2.5) * 0.0082, -0.2, 0.1115)]),
+  };
 })();

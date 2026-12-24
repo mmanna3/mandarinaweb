@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { ruido } from '../src/components/habitacion/vivo/formas.js';
+
+export { ruido };
 
 /** Azar con semilla: la habitación sale igual en cada render. */
 let s = 7;
@@ -10,21 +13,6 @@ export const azar = (a = 1, b) => {
 };
 export const elegir = (xs) => xs[Math.floor(azar(xs.length))];
 
-const h = (x, y, z) => {
-  const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
-  return n - Math.floor(n);
-};
-const suave = (t) => t * t * (3 - 2 * t);
-export function ruido(x, y = 0, z = 0) {
-  const [i, j, k] = [Math.floor(x), Math.floor(y), Math.floor(z)];
-  const [u, v, w] = [suave(x - i), suave(y - j), suave(z - k)];
-  const m = (a, b, t) => a + (b - a) * t;
-  return m(
-    m(m(h(i, j, k), h(i + 1, j, k), u), m(h(i, j + 1, k), h(i + 1, j + 1, k), u), v),
-    m(m(h(i, j, k + 1), h(i + 1, j, k + 1), u), m(h(i, j + 1, k + 1), h(i + 1, j + 1, k + 1), u), v),
-    w,
-  ) * 2 - 1;
-}
 export const fbm = (x, y = 0, z = 0) => ruido(x, y, z) * 0.6 + ruido(x * 2.1, y * 2.1, z * 2.1) * 0.28 + ruido(x * 4.3, y * 4.3, z * 4.3) * 0.12;
 
 export function lienzo(w, hh, dibujar) {
