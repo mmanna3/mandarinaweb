@@ -24,6 +24,8 @@ export const MATE = { x: -1.05, z: 1.36 };
 /** Dónde se echa Pochi en el sillón. */
 export const POCHI = { x: -1.13, y: 0.47, z: 0.98, giro: 0.12 };
 export const MONSTERA = { x: -0.2, z: 0.72 };
+/** Los vidrios: ancho total, altura de abajo, del travesaño y de arriba. */
+export const VIDRIOS = { ancho: 2.06, abajo: 0.1, medio: 1.92, arriba: 2.4 };
 export const GUITARRA = { x: 2.6 - 0.04, y: 1.72, z: 0.82, giro: -Math.PI / 2, escala: 1.12 };
 /** Parte de la imagen (en fracciones: x, y, ancho, alto) que además se dibuja al doble, para cuando la vista se acerca a la biblioteca. */
 export const DETALLE = [0.56, 0.12, 0.44, 0.74];
