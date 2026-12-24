@@ -54,6 +54,8 @@
 .en-discoteca .cuarto { transform: scale(1.9); filter: brightness(0.6); }
 .en-letras .cuarto { transform-origin: 52% 92%; transform: scale(1.75); filter: brightness(0.7); }
 
+.en-frasco .cuarto { filter: brightness(0.4) blur(5px); }
+
 .cuarto { touch-action: none; user-select: none; -webkit-user-select: none; }
 .cuarto__camara { position: absolute; inset: 0; transform-origin: 0 0; }
 .cuarto__img { display: block; width: 100%; height: 100%; max-width: none; }
@@ -65,6 +67,8 @@
 /* La biblioteca al doble de resolución (DETALLE, en vivo/medidas.js). */
 .cuarto__detalle { inset: auto; left: 56%; top: 12%; width: 44%; height: 74%; visibility: hidden; }
 .acercado .cuarto__detalle { visibility: visible; }
+/* Los frascos, dibujados 8 veces más grandes. El borde se funde con lo de atrás. */
+.cuarto__frasco { mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent) intersect, linear-gradient(transparent, #000 6%, #000 94%, transparent); }
 .cuarto__vivo { position: absolute; z-index: 3; pointer-events: none; opacity: 0; }
 .esta-vivo .cuarto__vivo { opacity: 1; }
 .cuarto[data-cursor="agarrar"] { cursor: grab; }
@@ -255,6 +259,11 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .redes svg { width: 23px; height: 23px; }
 
 /* Libros y orden. */
+/* El estante de los muñecos, en la pared izquierda (lo genera arte/estante.mjs). La sombra cae del lado contrario a la lámpara. */
+.repisa { left: 0.25%; top: 17.2%; width: 12.5%; border-radius: 0; padding: 0; }
+.repisa img { display: block; width: 100%; height: auto; filter: brightness(calc(0.93 - 0.55 * var(--noche, 0))) saturate(calc(1 - 0.3 * var(--noche, 0))) drop-shadow(-0.35cqw 0.5cqw 0.3cqw rgba(45, 18, 4, 0.5)); }
+.repisa:hover img, .repisa:focus-visible img { filter: brightness(calc(1.08 - 0.5 * var(--noche, 0))) drop-shadow(-0.35cqw 0.5cqw 0.3cqw rgba(45, 18, 4, 0.5)); }
+
 .libro-cartel, .libro-aviso, .papelito {
   position: absolute;
   z-index: 6;
@@ -292,6 +301,25 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .libro-mano__ayuda { margin: 14px 0; opacity: 0.8; }
 .libro-mano button { padding: 5px 12px 7px; background: #a8431f; color: #fbeecb; border: 0; transition: background 0.2s; }
 .libro-mano button:hover, .libro-mano button:focus-visible { background: #86300f; }
+
+/* Mientras dura el viaje, todo esto lo dibuja vivo/viaje.ts. */
+.viajando :is(.pizarron, .humo, .brasa, .vapor, .etiqueta, .repisa, .brillo-lampara, .tele__brillo, .resalte) { visibility: hidden; }
+
+/* ───────────── Un frasco en primer plano ───────────── */
+
+.frasco { position: fixed; inset: 0; z-index: 20; }
+.frasco canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.4s; cursor: grab; touch-action: none; }
+.frasco canvas:active { cursor: grabbing; }
+.frasco.fumando canvas { cursor: default; }
+.frasco.esta-listo canvas { opacity: 1; }
+.frasco__ficha button:disabled { opacity: 0.6; }
+.libro-mano .frasco__guardar { background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.libro-mano .frasco__guardar:hover, .libro-mano .frasco__guardar:focus-visible { background: rgba(58, 31, 16, 0.12); }
+.frasco__humo { position: absolute; inset: 0; z-index: 7; background: radial-gradient(circle at 50% 60%, #e8dabd, #b9a78a); opacity: 0; pointer-events: none; transition: opacity 0.65s ease-in; }
+.frasco__humo[data-lleno="true"] { opacity: 1; }
+/* El humo que se va, ya de vuelta en la habitación. */
+.humareda { position: fixed; inset: 0; z-index: 19; background: radial-gradient(circle at 50% 60%, #e8dabd, #b9a78a); pointer-events: none; animation: disipar 1.5s ease-out forwards; }
+@keyframes disipar { to { opacity: 0; scale: 1.2; } }
 
 /* ───────────── Reproductor ───────────── */
 

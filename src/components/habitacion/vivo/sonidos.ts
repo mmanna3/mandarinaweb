@@ -81,3 +81,36 @@ export function chistido() {
   s.start(t);
   s.stop(t + 1.9);
 }
+
+/** Un golpe de ruido filtrado: con esto se arman los sonidos de papel, metal y aire. */
+function roce(tipo: BiquadFilterType, desde: number, hasta: number, dura: number, vol: number, q = 0.8, grano = 0) {
+  const c = audio();
+  if (!c) return;
+  const { s, f, v } = soplo(c, tipo, desde, q), t = c.currentTime;
+  f.frequency.exponentialRampToValueAtTime(hasta, t + dura);
+  v.gain.setValueAtTime(0, t);
+  v.gain.linearRampToValueAtTime(vol, t + dura * 0.25);
+  if (grano) for (let x = dura * 0.25; x < dura * 0.8; x += grano) v.gain.linearRampToValueAtTime(vol * (0.15 + 0.85 * Math.random()), t + x);
+  v.gain.linearRampToValueAtTime(0, t + dura);
+  s.start(t, Math.random());
+  s.stop(t + dura + 0.05);
+}
+export const destapar = () => roce("bandpass", 700, 1800, 0.25, 0.12, 2);
+export const picar = () => roce("bandpass", 2100, 1500, 0.52, 0.2, 1.6, 0.022);
+export const papel = () => roce("highpass", 3200, 4600, 0.7, 0.05, 0.6, 0.04);
+export const encendedor = () => { roce("bandpass", 5200, 3000, 0.09, 0.4, 1.4); setTimeout(() => roce("lowpass", 500, 260, 1.3, 0.1), 130); };
+export const pitada = () => { roce("bandpass", 900, 1700, 1.15, 0.06, 0.9); setTimeout(() => roce("lowpass", 1500, 380, 1.2, 0.09, 0.6), 1150); };
+
+/** El viaje: un acorde blandito que se desafina y va y viene. */
+export function viaje(dura: number) {
+  const c = audio();
+  if (!c) return () => {};
+  const t = c.currentTime, sale = c.createGain(), f = c.createBiquadFilter(), eco = c.createDelay(1), vuelta = c.createGain(), osc: OscillatorNode[] = [];
+  f.type = "lowpass"; f.Q.value = 5; f.frequency.setValueAtTime(300, t);
+  for (let i = 1; i <= 6; i++) f.frequency.linearRampToValueAtTime(i % 2 ? 1900 : 480, t + (dura * i) / 6);
+  sale.gain.setValueAtTime(0, t); sale.gain.linearRampToValueAtTime(0.055, t + 1.6); sale.gain.setValueAtTime(0.055, t + dura - 2); sale.gain.linearRampToValueAtTime(0, t + dura);
+  eco.delayTime.value = 0.42; vuelta.gain.value = 0.55;
+  f.connect(sale); f.connect(eco).connect(vuelta).connect(eco); vuelta.connect(sale); sale.connect(c.destination);
+  [110, 164.8, 220, 277.2, 415.3].forEach((hz, i) => { const o = c.createOscillator(), l = c.createOscillator(), g = c.createGain(); o.type = i % 2 ? "triangle" : "sawtooth"; o.frequency.value = hz; l.frequency.value = 0.13 + i * 0.07; g.gain.value = 14 + i * 5; l.connect(g).connect(o.detune); o.connect(f); for (const x of [o, l]) { x.start(t); x.stop(t + dura + 0.1); osc.push(x); } });
+  return () => { sale.gain.cancelScheduledValues(c.currentTime); sale.gain.setTargetAtTime(0, c.currentTime, 0.1); };
+}

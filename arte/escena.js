@@ -5,7 +5,8 @@ import { azar, caja, cilindro, elegir, fbm, hoja, malla, mat, ruido, semilla, su
 
 import { BIB, CENICERO, CUARTO, FICUS, FRASCOS, GUITARRA, MONSTERA, MUEBLE, OCUPADO, SILLON, TECLADO, TELE, VENTANA } from '../src/components/habitacion/vivo/medidas.js';
 
-import { CEPAS, cenicero, frasco } from './flores.js';
+import { cenicero } from './flores.js';
+import { CEPAS, crearFrasco } from '../src/components/habitacion/vivo/frasco.ts';
 import { birome, teclado } from './musica.js';
 import * as F from '../src/components/habitacion/vivo/formas.js';
 
@@ -324,7 +325,7 @@ foto(0.0, 1.38, -0.08, '#5a4a2a', '#d08a33'); foto(0.17, 1.35, 0.06, '#7a2f1c', 
 
   // Dos frascos de flores entre los libros, y el cenicero al lado del cuaderno.
   semilla(71);
-  for (const q of FRASCOS) { const fr = frasco(q, CEPAS[q.cepa]); fr.position.set(q.x, BIB.base + q.estante * BIB.paso, bd - 0.028 - q.r); bib.add(fr); }
+  for (const q of FRASCOS) { const fr = crearFrasco(q, CEPAS[q.cepa]).grupo; fr.rotation.y = -0.4; fr.position.set(q.x, BIB.base + q.estante * BIB.paso, bd - 0.028 - q.r); bib.add(fr); }
   const cen = cenicero(CENICERO.r); cen.position.set(CENICERO.x, 0.016, CENICERO.z); e.add(cen);
 
   const partes = { v, sil, tel, cuadro, gui, piz, dis, bib, potus, guir, guirOtono, mon, fic, alf, hojas, piso, cen, fotos };

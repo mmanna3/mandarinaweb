@@ -114,7 +114,7 @@ export function crearPochi(u: Uniformes, nuevoId: () => number) {
   };
   poner(geoCola, pelo);
 
-  const casa = V(POCHI.x, POCHI.y, POCHI.z), ESC = 1.3;
+  const casa = V(POCHI.x, POCHI.y, POCHI.z), ESC = 1.13;
   grupo.position.copy(casa); grupo.rotation.y = POCHI.giro; grupo.scale.setScalar(ESC);
   // Si hay fuego se va a los saltos, por delante de la alfombra.
   const camino = [casa, V(-0.72, 0.02, 1.5), V(-0.95, 0.02, 2.15), V(-1.15, 0, 3.4)];

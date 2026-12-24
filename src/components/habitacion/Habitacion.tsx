@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Discoteca } from "./Discoteca";
+import { Frasco } from "./Frasco";
 import { Humo } from "./Humo";
 import { Letras } from "./Letras";
 import { Pizarron } from "./Pizarron";
 import { cargarSpotify, useSpotify } from "./useSpotify";
 import type { Cuarto, Estado } from "./vivo/cuarto";
+import { FRASCOS } from "./vivo/medidas.js";
 import "./habitacion.css";
 
-type Lugar = "cuarto" | "discoteca" | "letras";
+type Lugar = "cuarto" | "discoteca" | "letras" | "frasco";
 
 const REDES = [
   ["Instagram", "https://instagram.com/mandarina.extrema", "M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zm5 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm5-1.6v.1"],
@@ -22,9 +24,12 @@ const INICIAL: Estado = { sobre: null, mano: null, acercado: false, desordenado:
 export default function Habitacion() {
   const [lugar, setLugar] = useState<Lugar>("cuarto");
   const [letra, setLetra] = useState<string | null>(null);
+  const [humareda, setHumareda] = useState(0);
+  const [cepa, setCepa] = useState("limon");
   const spotify = useSpotify();
   const botones = { discoteca: useRef<HTMLButtonElement>(null), letras: useRef<HTMLButtonElement>(null) };
   const vengoDe = useRef<Lugar>("cuarto");
+  const abrirFrasco = (c: string) => { setCepa(c); setLugar("frasco"); };
 
   const marco = useRef<HTMLDivElement>(null), camara = useRef<HTMLDivElement>(null), lienzo = useRef<HTMLCanvasElement>(null), cuerdas = useRef<SVGSVGElement>(null);
   const teclas = useRef<SVGSVGElement>(null);
@@ -38,7 +43,7 @@ export default function Habitacion() {
     import("./vivo/cuarto")
       .then(({ crearCuarto }) =>
         cancelado ? null : crearCuarto({
-          marco: marco.current!, camara: camara.current!, lienzo: lienzo.current!, cuerdas: CUERDAS, onEstado: setEstado,
+          marco: marco.current!, camara: camara.current!, lienzo: lienzo.current!, cuerdas: CUERDAS, onEstado: setEstado, onFrasco: abrirFrasco,
           onTecla: (e) => {
             const p = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
             p.setAttribute("points", e.map((x) => x.join()).join(" "));
@@ -60,7 +65,7 @@ export default function Habitacion() {
 
   // Al volver a la habitación, el foco queda en el objeto que se había abierto.
   useEffect(() => {
-    if (lugar === "cuarto" && vengoDe.current !== "cuarto") botones[vengoDe.current].current?.focus({ preventScroll: true });
+    if (lugar === "cuarto" && (vengoDe.current === "discoteca" || vengoDe.current === "letras")) botones[vengoDe.current].current?.focus({ preventScroll: true });
     vengoDe.current = lugar;
   });
 
@@ -86,6 +91,9 @@ export default function Habitacion() {
           <img className="cuarto__fondo cuarto__detalle" src="/habitacion/detalle-dia.webp" alt="" />
           <img className="cuarto__fondo cuarto__noche" src="/habitacion/noche.webp" alt="" />
           <img className="cuarto__fondo cuarto__noche cuarto__detalle" src="/habitacion/detalle-noche.webp" alt="" />
+          {FRASCOS.flatMap(({ cepa, vista: [x, y, w, h] }) => ["dia", "noche"].map((n) => (
+            <img key={cepa + n} className={`cuarto__fondo cuarto__detalle cuarto__frasco${n === "noche" ? " cuarto__noche" : ""}`} src={`/habitacion/frasco-${cepa}-${n}.webp`} style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }} alt="" />
+          )))}
         </>}
         <canvas ref={lienzo} className="cuarto__vivo" aria-hidden="true" />
         <svg ref={cuerdas} className="cuerdas" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -128,6 +136,10 @@ export default function Habitacion() {
           <span className="cartelito">Ver YouTube</span>
         </a>
         <div className="resalte resalte--tele" />
+        <button type="button" className="objeto repisa" onClick={() => vivo.current?.acercar("repisa")}>
+          <img src="/habitacion/estante.webp" width={1400} height={723} alt="Un estante con muñecos: un ornitorrinco con una bomba, un gato con serrucho, una guillotina, la cabeza de un león y una bolsa de plata" />
+          <span className="cartelito">Ver los muñecos</span>
+        </button>
         <button type="button" className="objeto objeto--lampara" onClick={() => vivo.current?.luz()} aria-pressed={!estado.noche}>
           <span className="cartelito">{estado.noche ? "Prender la luz" : "Apagar la luz"}</span>
         </button>
@@ -151,6 +163,8 @@ export default function Habitacion() {
           {estado.desordenado && !estado.acercado && !estado.mano && <button type="button" className="papelito papelito--ordenar" onClick={() => vivo.current?.ordenar()}>Ordenar la habitación</button>}
           <button type="button" className="solo-lectores" onClick={() => vivo.current?.cortinas()}>Abrir o cerrar las cortinas</button>
           <button type="button" className="solo-lectores" onClick={() => vivo.current?.acercar("teclado")}>Acercarse al teclado</button>
+          <button type="button" className="solo-lectores" onClick={() => abrirFrasco("limon")}>Ver el frasco de Lemon Haze</button>
+          <button type="button" className="solo-lectores" onClick={() => abrirFrasco("violeta")}>Ver el frasco de Purple Kush</button>
         </>
       )}
 
@@ -163,6 +177,8 @@ export default function Habitacion() {
       </nav>
 
       {lugar === "discoteca" && <Discoteca spotify={spotify} onCerrar={volver} onLetra={abrirLetras} />}
+      {lugar === "frasco" && <Frasco cepa={cepa} onCerrar={volver} onFumado={() => { volver(); setHumareda((n) => n + 1); vivo.current?.viajar(); }} />}
+      {humareda > 0 && <div key={humareda} className="humareda" aria-hidden="true" />}
       {lugar === "letras" && <Letras spotify={spotify} inicial={letra} onCerrar={volver} />}
 
       <aside className="reproductor" hidden={!spotify.actual} aria-label="Reproductor">

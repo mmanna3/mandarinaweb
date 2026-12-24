@@ -4,10 +4,11 @@ export const CUARTO = { izq: -2.75, der: 2.6, alto: 3 };
 export const BIB = { x: 2.02, z: 0.03, ancho: 1.0, alto: 2.12, fondo: 0.32, filas: 5, base: 0.087, paso: 0.404 };
 /** Ancho ocupado a la derecha de cada estante (de abajo hacia arriba): cámara vieja y portarretrato. */
 export const OCUPADO = [0, 0.2, 0, 0.32, 0];
-/** Frascos entre los libros: `antesDe` es el libro que queda a su derecha; `x` es relativo al centro de la biblioteca. */
+/** Frascos entre los libros: `antesDe` es el libro que queda a su derecha; `x` es relativo al centro de la biblioteca;
+ * `vista` es su parte de la imagen, que además se dibuja 8 veces más grande para cuando se los mira de cerca. */
 export const FRASCOS = [
-  { cepa: 'limon', estante: 1, antesDe: 'cartero', x: -0.183, r: 0.046, alto: 0.185 },
-  { cepa: 'violeta', estante: 0, antesDe: 'jobs', x: -0.133, r: 0.069, alto: 0.215 },
+  { cepa: 'limon', estante: 1, antesDe: 'cartero', x: -0.172, r: 0.057, alto: 0.238, vista: [0.764, 0.572, 0.032, 0.078] },
+  { cepa: 'violeta', estante: 0, antesDe: 'jobs', x: -0.126, r: 0.076, alto: 0.262, vista: [0.763, 0.661, 0.0385, 0.087] },
 ];
 export const CENICERO = { x: 0.62, z: 1.87, r: 0.088 };
 export const VENTANA = { x: -1.5, barral: 2.5, z: 0.2, piso: 0.05, afuera: 1.24, abierta: 0.8 };

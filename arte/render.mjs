@@ -1,9 +1,10 @@
-// Uso: node render.mjs [--capa dia|noche|detalle-dia|detalle-noche] [--boceto [--noche]] [--alternativas] [--ancho 2560] [--muestras 400] [--salida carpeta]
+// Uso: node render.mjs [--capa dia|noche|detalle-dia|detalle-noche|frascos] [--boceto [--noche]] [--alternativas] [--ancho 2560] [--muestras 400] [--salida carpeta]
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, normalize } from 'node:path';
 import { build } from 'esbuild';
 import puppeteer from 'puppeteer-core';
+import { FRASCOS } from '../src/components/habitacion/vivo/medidas.js';
 import sharp from 'sharp'; // viene con Astro, en la carpeta de arriba
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
@@ -15,7 +16,7 @@ const salida = arg('salida', join(import.meta.dirname, 'salida'));
 const ancho = +arg('ancho', boceto ? 1600 : alternativas ? 1920 : 2560), muestras = +arg('muestras', boceto ? 48 : 400), segundos = +arg('segundos', 55);
 await mkdir(salida, { recursive: true });
 
-const { outputFiles } = await build({ entryPoints: [join(import.meta.dirname, 'principal.js')], bundle: true, format: 'esm', write: false, logLevel: 'error' });
+const { outputFiles } = await build({ entryPoints: [join(import.meta.dirname, 'principal.js')], bundle: true, alias: { three: join(import.meta.dirname, 'node_modules/three') }, format: 'esm', write: false, logLevel: 'error' });
 let tiza;
 if (alternativas) {
   const css = await (await fetch('https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace')).text();
@@ -80,5 +81,10 @@ try {
       if (!k) await exacto(await pag.evaluate(() => { const c = document.querySelector('canvas'); return window.profundidad(c.width, c.height); }), 'detalle-prof');
       await pag.close();
     }));
+    if (['frascos', undefined].includes(arg('capa'))) await Promise.all(FRASCOS.flatMap(({ cepa }) => [['', 'dia'], ['&noche', 'noche']].map(async ([k, n]) => {
+      const { pag } = await abrir(`&fijo&frasco=${cepa}${k}`);
+      await sharp(await revelar(pag)).webp({ quality: 82 }).toFile(join(web, `frasco-${cepa}-${n}.webp`));
+      await pag.close();
+    })));
   }
 } finally { await nav.close(); srv.close(); }

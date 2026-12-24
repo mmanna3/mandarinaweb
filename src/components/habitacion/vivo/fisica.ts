@@ -71,7 +71,7 @@ export async function crearFisica(limites: { ojo: THREE.Vector3; izq: THREE.Vect
   const gt = new THREE.Euler(0, TECLADO.giro, 0);
   const teclado = caja(TECLADO.largo, 0.08, 0.31, [TECLADO.x, TECLADO.alto - 0.04, TECLADO.z], gt);
   caja(0.6, TECLADO.alto - 0.08, 0.05, [TECLADO.x, (TECLADO.alto - 0.08) / 2, TECLADO.z], gt);
-  const gata = poner(RAPIER.ColliderDesc.roundCuboid(0.17, 0.05, 0.07, 0.04), [POCHI.x, POCHI.y + 0.1, POCHI.z], new THREE.Euler(0, POCHI.giro, 0));
+  const gata = poner(RAPIER.ColliderDesc.roundCuboid(0.15, 0.04, 0.06, 0.035), [POCHI.x, POCHI.y + 0.087, POCHI.z], new THREE.Euler(0, POCHI.giro, 0));
   return { RAPIER, mundo, solidos, biblioteca: biblioteca.handle, teclado: teclado.handle, cenicero: cenicero.handle, gata };
 }
 export type Fisica = Awaited<ReturnType<typeof crearFisica>>;
