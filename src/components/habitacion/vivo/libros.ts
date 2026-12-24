@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import libros from "../../../data/libros.json";
-import { BIB } from "./medidas.js";
+import { BIB, FRASCOS } from "./medidas.js";
 
 export type Libro = (typeof libros)[number];
 export const LIBROS: Libro[] = libros;
@@ -116,6 +116,8 @@ export function geometriaLibro({ grosor: gx, alto: gy, ancho: gz }: Libro, [u0, 
 export function lugares() {
   const m = new Map<string, THREE.Vector3>(), x = [0, 0, 0, 0, 0].map(() => BIB.x - BIB.ancho / 2 + 0.022);
   LIBROS.forEach((l, i) => {
+    const f = FRASCOS.find((q) => q.antesDe === l.id);
+    if (f) x[l.estante] = Math.max(x[l.estante], BIB.x + f.x + f.r + 0.002);
     m.set(l.id, new THREE.Vector3(x[l.estante] + l.grosor / 2, BIB.base + l.estante * BIB.paso + l.alto / 2, BIB.z + BIB.fondo - 0.025 - ((i * 7) % 5) * 0.004 - l.ancho / 2));
     x[l.estante] += l.grosor + 0.0008;
   });

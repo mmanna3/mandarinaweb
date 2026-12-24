@@ -67,8 +67,9 @@ window.listo = (async () => {
   if (alternativas) document.fonts.add(await new FontFace('Tiza', 'url(/tiza.ttf)').load());
   const renglones = alternativas ? [['Mr Jones 20/11', '(Ramos Mejía)', true], ['Sesión en vivo', 'ver en YouTube'], ['26/12 Show', 'en Salas Abraxas']] : [];
   const noche = q.has('noche');
-  const { e, globo, etiqueta, pizarra, pantalla, gui, taza } = crearEscena({ renglones, noche, moviles: !q.has('fijo'), logo: await cargar('/public/mandarina.png'), tapas: { departamento: await textura('/public/tapas/65Oy2PHwUzD1SxcI7D9ode.jpg') } });
-  const mover = iluminar(e, noche); mover(); e.updateMatrixWorld(true);
+  const todo = crearEscena({ renglones, noche, moviles: !q.has('fijo'), logo: await cargar('/public/mandarina.png'), tapas: { departamento: await textura('/public/tapas/65Oy2PHwUzD1SxcI7D9ode.jpg') } });
+  const { e, globo, etiqueta, pizarra, pantalla, gui } = todo;
+  const mover = iluminar(e, noche, todo); mover(); e.updateMatrixWorld(true);
   const crudo = rt(THREE.HalfFloatType); crudo.samples = 4;
   const suma = rt(THREE.FloatType), revelado = rt(THREE.UnsignedByteType), tn = rt(THREE.UnsignedByteType), tid = rt(THREE.UnsignedByteType);
   tid.texture.minFilter = tid.texture.magFilter = THREE.NearestFilter;
@@ -76,12 +77,17 @@ window.listo = (async () => {
 
   const plano = (cual, destino) => {
     const antes = new Map(); r.shadowMap.autoUpdate = false; const normal = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
+    const parejo = new THREE.MeshBasicMaterial({ color: '#8080ff', side: THREE.DoubleSide });
+    const normalAtras = new THREE.MeshNormalMaterial({ side: THREE.BackSide });
     const blanco = new THREE.MeshBasicMaterial({ color: '#fff', side: THREE.DoubleSide }), negro = new THREE.MeshBasicMaterial({ color: '#000', side: THREE.DoubleSide });
     const de = (o) => { for (let p = o; p; p = p.parent) if (p.name === cual) return true; return false; };
     const profundidad = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'varying float d; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); d = -p.z; gl_Position = projectionMatrix * p; }', fragmentShader: 'varying float d; void main(){ gl_FragColor = vec4(d, d, d, 1.); }' });
     const liso = (m) => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, ...(m.emissiveMap ? { map: m.emissiveMap } : m.emissiveIntensity > 1 ? { color: m.emissive } : { color: m.color, map: m.map }) });
     const invisible = new THREE.MeshBasicMaterial({ visible: false }); let n = 1;
     e.traverse((o) => { if (!o.isMesh) return; antes.set(o, o.material); if (o.userData.sinTinta && (cual === 'id' || cual === 'normal')) { o.material = invisible; return; }
+      // El vidrio marca su silueta sin tapar lo que tiene adentro.
+      if (o.userData.contorno && (cual === 'id' || cual === 'normal')) { o.material = cual === 'normal' ? normalAtras : new THREE.MeshBasicMaterial({ color: ((n++ * 2654435761) >>> 0) & 0xffffff, side: THREE.BackSide }); return; }
+      if (cual === 'normal' && o.userData.siluetaSola) { o.material = parejo; return; }
       if (cual === 'normal') o.material = normal;
       else if (cual === 'z') o.material = profundidad;
       else if (cual === 'color') o.material = Array.isArray(o.material) ? o.material.map(liso) : liso(o.material);
@@ -172,7 +178,7 @@ window.listo = (async () => {
   const proyectar = (o, x = 0, y = 0, z = 0) => { cam.clearViewOffset(); const p = new THREE.Vector3(x, y, z).applyMatrix4(o.matrixWorld).project(cam); encuadrar(); return [((p.x + 1) / 2) * 100, ((1 - p.y) / 2) * 100].map((n) => +n.toFixed(3)); };
   const esquinas = (o, x, y) => [[-x, y], [x, y], [x, -y], [-x, -y]].map((p) => proyectar(o, ...p));
   return {
-    etiqueta: { centro: proyectar(etiqueta), u: proyectar(etiqueta, 0.052, 0), v: proyectar(etiqueta, 0, 0.052) }, globo: proyectar(globo), globoBorde: proyectar(globo, 0.135), taza: proyectar(taza, 0, 0.1),
+    etiqueta: { centro: proyectar(etiqueta), u: proyectar(etiqueta, 0.052, 0), v: proyectar(etiqueta, 0, 0.052) }, globo: proyectar(globo), globoBorde: proyectar(globo, 0.135),
     pizarra: esquinas(pizarra, 0.49, 0.41), pantalla: esquinas(pantalla, 0.15, 0.118), cuerdas: [0, 1, 2, 3, 4, 5].map((i) => [proyectar(gui, (i - 2.5) * 0.0082, 0.49, 0.1115), proyectar(gui, (i - 2.5) * 0.0082, -0.2, 0.1115)]),
   };
 })();

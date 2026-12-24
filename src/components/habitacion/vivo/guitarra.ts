@@ -21,6 +21,9 @@ export function habilitarSonido() {
   if (ctx.state === "suspended") void ctx.resume();
 }
 
+/** El contexto de audio, si ya se puede usar. Lo comparten todos los sonidos del cuarto. */
+export const audio = () => (ctx?.state === "running" ? ctx : null);
+
 function nota(midi: number) {
   const ya = notas.get(midi);
   if (ya) return ya;

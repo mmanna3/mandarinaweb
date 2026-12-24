@@ -1,6 +1,6 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
-import { BIB, CUARTO, FICUS, GUITARRA, MONSTERA, MUEBLE, SILLON, TELE } from "./medidas.js";
+import { BIB, CENICERO, CUARTO, FICUS, GUITARRA, MONSTERA, MUEBLE, POCHI, SILLON, TECLADO, TELE } from "./medidas.js";
 
 /** Los muebles como cuerpos fijos, más paredes invisibles para que nada se escape de la vista. */
 export async function crearFisica(limites: { ojo: THREE.Vector3; izq: THREE.Vector3; der: THREE.Vector3 }) {
@@ -32,7 +32,8 @@ export async function crearFisica(limites: { ojo: THREE.Vector3; izq: THREE.Vect
 
   caja(2.72, 0.03, 1.64, [0.1, 0.003, 1.45], new THREE.Euler(0, 0.05, 0));
   caja(0.7, 0.045, 0.46, [0.13, 0.03, 1.58], new THREE.Euler(0, 0.13, 0));
-  cilindro(0.052, 0.112, [-1.05, 0, 1.36]);
+
+  const cenicero = cilindro(CENICERO.r, 0.033, [CENICERO.x, 0.015, CENICERO.z]);
 
   // Sillón, blando: casi no rebota.
   const blando = (w: number, h: number, d: number, p: number[], giro?: THREE.Euler) => poner(RAPIER.ColliderDesc.roundCuboid(w / 2 - 0.05, h / 2 - 0.05, d / 2 - 0.05, 0.05), p, giro).setRestitution(0);
@@ -62,11 +63,15 @@ export async function crearFisica(limites: { ojo: THREE.Vector3; izq: THREE.Vect
   const biblioteca = caja(BIB.ancho + 0.05, BIB.alto + 0.02, BIB.fondo + 0.03, [BIB.x, BIB.alto / 2, BIB.z + BIB.fondo / 2]);
   cilindro(0.1, 0.16, [BIB.x - 0.23, BIB.alto, 0.2]);
   cilindro(0.165, 0.29, [MONSTERA.x, 0, MONSTERA.z]);
-  cilindro(0.16, 0.26, [FICUS.x, 0, FICUS.z]);
+  cilindro(0.09, 0.14, [FICUS.x, FICUS.y, FICUS.z]);
   caja(1.1, 0.95, 0.075, [0.965, 1.82, 0.035]);
   caja(0.66, 0.66, 0.05, [0.08, 1.87, 0.03]);
   caja(0.13, 0.46, 0.4, [GUITARRA.x - 0.05, 1.56, GUITARRA.z]);
   caja(0.1, 0.55, 0.07, [GUITARRA.x - 0.08, 2.05, GUITARRA.z]);
-  return { RAPIER, mundo, solidos, biblioteca: biblioteca.handle };
+  const gt = new THREE.Euler(0, TECLADO.giro, 0);
+  const teclado = caja(TECLADO.largo, 0.08, 0.31, [TECLADO.x, TECLADO.alto - 0.04, TECLADO.z], gt);
+  caja(0.6, TECLADO.alto - 0.08, 0.05, [TECLADO.x, (TECLADO.alto - 0.08) / 2, TECLADO.z], gt);
+  const gata = poner(RAPIER.ColliderDesc.roundCuboid(0.17, 0.05, 0.07, 0.04), [POCHI.x, POCHI.y + 0.1, POCHI.z], new THREE.Euler(0, POCHI.giro, 0));
+  return { RAPIER, mundo, solidos, biblioteca: biblioteca.handle, teclado: teclado.handle, cenicero: cenicero.handle, gata };
 }
 export type Fisica = Awaited<ReturnType<typeof crearFisica>>;

@@ -3,8 +3,10 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import * as T from './texturas.js';
 import { azar, caja, cilindro, elegir, fbm, hoja, malla, mat, ruido, semilla, superficie, tubo } from './util.js';
 
-import { BIB, CUARTO, FICUS, GUITARRA, MONSTERA, MUEBLE, OCUPADO, SILLON, TELE, VENTANA } from '../src/components/habitacion/vivo/medidas.js';
+import { BIB, CENICERO, CUARTO, FICUS, FRASCOS, GUITARRA, MONSTERA, MUEBLE, OCUPADO, SILLON, TECLADO, TELE, VENTANA } from '../src/components/habitacion/vivo/medidas.js';
 
+import { CEPAS, cenicero, frasco } from './flores.js';
+import { birome, teclado } from './musica.js';
 import * as F from '../src/components/habitacion/vivo/formas.js';
 
 const { P } = T;
@@ -217,11 +219,11 @@ export function crearEscena({ logo, tapas, renglones, moviles = true, noche = fa
   if (moviles) for (let f = 0; f < filas; f++) {
     const y = 0.087 + f * paso; let x = -bw / 2 + 0.025;
     const fin = bw / 2 - 0.03 - OCUPADO[f];
-    while (x < fin - 0.03) { const w = azar(0.018, 0.046); libro(x + w / 2, y, w, azar(0.22, 0.335), azar(0.18, 0.23)); x += w + 0.001; }
+    while (x < fin - 0.03) { const w = azar(0.018, 0.046), fr = FRASCOS.find((q) => q.estante === f && x + w > q.x - q.r && x < q.x + q.r); if (fr) { x = fr.x + fr.r + 0.002; continue; } libro(x + w / 2, y, w, azar(0.22, 0.335), azar(0.18, 0.23)); x += w + 0.001; }
   }
   // Una cámara vieja.
   const yp = 0.087 + paso;
-  bib.add(redondeada(0.13, 0.08, 0.05, 0.01, negro, [0.395, yp + 0.04, 0.2]), cilindro(0.028, 0.032, 0.05, mat('#40352b', 0.3, { metalness: 0.5 }), [0.395, yp + 0.036, 0.24], [Math.PI / 2, 0, 0]), caja(0.12, 0.018, 0.045, mat('#a58a5c', 0.4), [0.395, yp + 0.086, 0.2]));
+  bib.add(redondeada(0.13, 0.08, 0.05, 0.01, negro, [0.41, yp + 0.04, 0.2]), cilindro(0.028, 0.032, 0.05, mat('#40352b', 0.3, { metalness: 0.5 }), [0.41, yp + 0.036, 0.24], [Math.PI / 2, 0, 0]), caja(0.12, 0.018, 0.045, mat('#a58a5c', 0.4), [0.41, yp + 0.086, 0.2]));
   // El logo, chiquito, en un portarretratos.
   const porta = grupo(bib, [0.315, 0.087 + 3 * paso + 0.107, 0.22], [-0.1, -0.12, 0]);
   porta.add(caja(0.27, 0.205, 0.014, roble), malla(new THREE.PlaneGeometry(0.235, 0.172), mat('#fff', 0.8, { map: T.logo(logo) }), [0, 0, 0.0085]));
@@ -245,11 +247,11 @@ export function crearEscena({ logo, tapas, renglones, moviles = true, noche = fa
   rama(potus, [[0, 0.12, 0], [-0.05, 0.24, 0.02], [-0.16, 0.22, 0.06]], 5, 0.1, verdes);
 
   // Guirnaldas: enredadera a la izquierda y hojas de otoño a la derecha.
-  const guir = grupo(e);
+  const guir = grupo(e), guirOtono = grupo(e);
   rama(guir, [[-2.74, 2.52, 0.24], [-2.2, 2.57, 0.24], [-1.5, 2.6, 0.24], [-0.8, 2.56, 0.24], [-0.2, 2.6, 0.2]], 38, 0.09, verdes);
   rama(guir, [[-2.72, 2.52, 0.26], [-2.69, 2.2, 0.3], [-2.71, 1.8, 0.28], [-2.69, 1.45, 0.3]], 15, 0.09, verdes);
   const otono = ['#cf6a22', '#b8521c', '#d98f35', '#a5481c'].map((c) => mat(c, 0.7));
-  rama(guir, [[-0.14, 2.52, 0.06], [0.3, 2.4, 0.07], [0.72, 2.47, 0.07], [1.15, 2.39, 0.07], [1.6, 2.5, 0.07]], 22, 0.085, otono, { ancho: 0.05 });
+  rama(guirOtono, [[-0.14, 2.52, 0.06], [0.3, 2.4, 0.07], [0.72, 2.47, 0.07], [1.15, 2.39, 0.07], [1.6, 2.5, 0.07]], 22, 0.085, otono, { ancho: 0.05 });
 
   // ── Monstera ──
   semilla(13);
@@ -264,7 +266,7 @@ export function crearEscena({ logo, tapas, renglones, moviles = true, noche = fa
     hojaPlanta(mon, [0, 0.28, 0], a, ab, al, { largo: l, ancho: l * 0.5, caida: 0.95, cortes: 7, forma: 0.6, pliegue: 0.2 }, elegir(verdes));
 
   // Planta de hojas anchas, en primer plano a la derecha.
-  const fic = grupo(e, [FICUS.x, 0, FICUS.z], [0, 0, 0], 0.86);
+  const fic = grupo(e, [FICUS.x, FICUS.y, FICUS.z], [0, 0, 0], FICUS.escala);
   fic.add(cilindro(0.19, 0.14, 0.3, mat('#cbb07a', 0.7), [0, 0.15, 0]), cilindro(0.18, 0.18, 0.01, mat('#24140b'), [0, 0.298, 0]));
   for (let i = 0; i < 17; i++) hojaPlanta(fic, [azar(-0.05, 0.05), 0.28, azar(-0.05, 0.05)], i * 2.4, azar(0.07, 0.25), azar(0.1, 0.62), { largo: azar(0.3, 0.42), ancho: azar(0.065, 0.09), caida: azar(0.7, 1.3), pliegue: 0.45, forma: 0.8 }, elegir(verdes));
 
@@ -310,17 +312,24 @@ export function crearEscena({ logo, tapas, renglones, moviles = true, noche = fa
   trozo(piso, [1.36, 0.026, 1.72], [Math.PI, 0.8, 0], 0.07, 0.1); trozo(piso, [-0.2, 0.001, 1.98], [0, 2, 0], 0.06, 0.09); trozo(piso, [-1.17, 0.012, 1.86], [Math.PI, 1.1, 0], 0.075, 0.1);
   if (moviles) mandarina(piso, [-1.28, 0.034, 1.95], 0.054);
 
-  // Pantuflas/taza al lado de la cama.
-  const taza = grupo(e, [-1.05, 0.0, 1.36]);
-  taza.add(malla(new THREE.LatheGeometry([[0, 0], [0.042, 0], [0.047, 0.01], [0.05, 0.1], [0.045, 0.1], [0.043, 0.075], [0, 0.075]].map(([x, y]) => new THREE.Vector2(x, y)), 40), mat('#6f7a4c', 0.35), [0, 0.014, 0]), malla(new THREE.CircleGeometry(0.044, 30), mat('#2a1209', 0.15), [0, 0.095, 0], [-Math.PI / 2, 0, 0]), malla(new THREE.TorusGeometry(0.028, 0.007, 10, 24, Math.PI), mat('#6f7a4c', 0.35), [0.047, 0.064, 0], [0, 0, -Math.PI / 2]));
+  // Teclado bajo la guitarra y una Bic sobre las hojas.
+  const tec = teclado({ negro }); tec.position.set(TECLADO.x, 0, TECLADO.z); tec.rotation.y = TECLADO.giro; e.add(tec);
+  const bic = birome(); bic.position.set(-0.49, 0.06, 1.5); bic.rotation.set(0, 0.5, 0); bic.scale.setScalar(1.5); e.add(bic);
 
   // Fotitos pegadas en la pared.
   semilla(77);
-  const foto = (x, y, rz, c1, c2) => { const g = grupo(e, [x, y, 0.045], [0, 0, rz]); g.add(caja(0.115, 0.14, 0.002, mat('#eadcb6')), caja(0.093, 0.09, 0.002, mat(c1), [0, 0.014, 0.0012]), malla(new THREE.CircleGeometry(0.026, 24), mat(c2), [0.012, 0.004, 0.0028])); };
+  const fotos = grupo(e);
+  const foto = (x, y, rz, c1, c2) => { const g = grupo(fotos, [x, y, 0.045], [0, 0, rz]); g.add(caja(0.115, 0.14, 0.002, mat('#eadcb6')), caja(0.093, 0.09, 0.002, mat(c1), [0, 0.014, 0.0012]), malla(new THREE.CircleGeometry(0.026, 24), mat(c2), [0.012, 0.004, 0.0028])); };
 foto(0.0, 1.38, -0.08, '#5a4a2a', '#d08a33'); foto(0.17, 1.35, 0.06, '#7a2f1c', '#e2bd76'); foto(0.34, 1.39, -0.04, '#6c6a3a', '#2c1a10');
 
+  // Dos frascos de flores entre los libros, y el cenicero al lado del cuaderno.
+  semilla(71);
+  for (const q of FRASCOS) { const fr = frasco(q, CEPAS[q.cepa]); fr.position.set(q.x, BIB.base + q.estante * BIB.paso, bd - 0.028 - q.r); bib.add(fr); }
+  const cen = cenicero(CENICERO.r); cen.position.set(CENICERO.x, 0.016, CENICERO.z); e.add(cen);
+
+  const partes = { v, sil, tel, cuadro, gui, piz, dis, bib, potus, guir, guirOtono, mon, fic, alf, hojas, piso, cen, fotos };
   orientar(e);
-  return { e, globo, etiqueta, pizarra, pantalla, gui, taza };
+  return { partes, e, globo, etiqueta, pizarra, pantalla, gui };
 }
 
 /** Da vuelta las superficies que quedaron mirando para atrás: si no, se sombrean a sí mismas. */
@@ -345,7 +354,9 @@ function orientar(e) {
  * Luces de área por acumulación: en cada pasada las luces se mueven un poco (y una "luz de rebote"
  * viene de una dirección al azar). El promedio da sombras suaves y oclusión ambiental.
  */
-export function iluminar(e, noche = false) {
+export function iluminar(e, noche = false, { globo, partes }) {
+  e.updateMatrixWorld(true);
+  const pg = globo.getWorldPosition(new THREE.Vector3()), pv = partes.v.position.x, frente = new THREE.Vector3();
   const sombra = (l, res) => { l.castShadow = true; l.shadow.mapSize.set(res, res); return l; };
   const direccional = (color, i, res) => {
     const l = sombra(new THREE.DirectionalLight(color, i), res); l.shadow.normalBias = 0.012; l.shadow.bias = -0.0004;
@@ -356,7 +367,7 @@ export function iluminar(e, noche = false) {
   const lampara = noche ? null : puntual('#ffc472', 3.3, 1.7, 1024);
   // De noche entra la luna por el ventanal y la tele queda prendida.
   const luna = noche ? puntual('#9db6e0', 2.6, 1.1, 1024) : new THREE.PointLight('#c98a63', 0.35, 0, 1.6);
-  luna.position.set(VENTANA.x, 1.6, 0.5); e.add(luna);
+  luna.position.set(pv, 1.6, 0.5); e.add(luna);
   const tele = puntual('#ffd592', noche ? 1.5 : 0.25, 1.8, 512);
   e.add(new THREE.HemisphereLight(noche ? '#6d7fa3' : '#ffc27a', noche ? '#3a2620' : '#6b3517', noche ? 0.3 : 0.34));
   const r = () => Math.random() - 0.5;
@@ -364,9 +375,8 @@ export function iluminar(e, noche = false) {
     clave?.position.set(2.0 + r() * 1.3, 3.7 + r() * 0.9, 4.3 + r() * 1.3);
     const a = Math.random() * 2 * Math.PI, z = Math.sqrt(Math.random()), h = Math.sqrt(1 - z * z);
     rebote.position.set(Math.cos(a) * z * 6, 0.8 + h * 6, 1 + Math.abs(Math.sin(a)) * z * 6);
-    lampara?.position.set(MUEBLE.x + 0.67 + r() * 0.2, 1.12 + r() * 0.2, 0.27 + r() * 0.2);
-    if (noche) luna.position.set(VENTANA.x + r() * 1.5, 1.3 + r() * 1.6, 0.3);
-    const [sx, cx] = [Math.sin(TELE.giro), Math.cos(TELE.giro)], lx = -0.05 + r() * 0.25, lz = 0.27;
-    tele.position.set(TELE.x + lx * cx + lz * sx, 0.44 + r() * 0.2, TELE.z - lx * sx + lz * cx);
+    lampara?.position.set(pg.x + r() * 0.2, pg.y + r() * 0.2, pg.z + 0.01 + r() * 0.2);
+    if (noche) luna.position.set(pv + r() * 1.5, 1.3 + r() * 1.6, 0.3);
+    tele.position.copy(partes.tel.localToWorld(frente.set(-0.05 + r() * 0.25, 0.44 + r() * 0.2, 0.27)));
   };
 }

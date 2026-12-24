@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { REVELADO } from "./color.js";
-import { CAM, DETALLE, LUZ, PROF } from "./medidas.js";
+import { CAM, DETALLE, LUZ, PROF, QUEMA } from "./medidas.js";
 
 /** Lee una imagen sin que el navegador le toque los números: son datos, no colores. */
 async function datos(url: string) {
@@ -48,13 +48,19 @@ export async function crearUniformes() {
     res: { value: new THREE.Vector2(1, 1) },
     tSombra: { value: null as THREE.Texture | null },
     mSombra: { value: new THREE.Matrix4() },
+    /** Lo quemado del cuarto (ver fuego.ts): r carbón, g brasa, b tizne. */
+    tQuema: { value: null as THREE.Data3DTexture | null },
+    /** Centro de las llamas y cuánto alumbran. */
+    fogata: { value: new THREE.Vector4(0, 0.4, 1, 0) },
+    bruma: { value: 0 },
+    hora: { value: 0 },
   };
 }
 export type Uniformes = Awaited<ReturnType<typeof crearUniformes>>;
 
 const f = (n: number) => n.toFixed(5);
 const v3 = (a: number[]) => `vec3(${a.map(f).join(",")})`;
-const COMUN = `
+export const COMUN = `
   precision highp float; precision highp sampler3D;
   uniform sampler3D tDia, tNoche; uniform sampler2D tProf, tProfDet, tSombra; uniform mat4 mSombra;
   uniform vec4 vista; uniform vec2 res; uniform float noche, tapada;
@@ -73,8 +79,26 @@ const COMUN = `
   }`;
 
 const VERT = `
-  attribute float tipo; varying vec3 vW, vN; varying vec2 vUv; varying float vZ, vT;
-  void main(){ vec4 w = modelMatrix * vec4(position, 1.); vec4 m = viewMatrix * w; vW = w.xyz; vN = mat3(modelMatrix) * normal; vUv = uv; vZ = -m.z; vT = tipo; gl_Position = projectionMatrix * m; }`;
+  attribute float tipo; attribute vec3 tinte; varying vec3 vW, vN, vL, vC; varying vec2 vUv; varying float vZ, vT;
+  void main(){ vL = position; vC = tinte; 
+    #ifdef USE_INSTANCING
+      mat4 mm = modelMatrix * instanceMatrix; vC *= .75 + .5 * fract(sin(float(gl_InstanceID) * 12.9898) * 43758.5);
+    #else
+      mat4 mm = modelMatrix;
+    #endif
+    vec4 w = mm * vec4(position, 1.); vec4 m = viewMatrix * w; vW = w.xyz; vN = mat3(mm) * normal; vUv = uv; vZ = -m.z; vT = tipo; gl_Position = projectionMatrix * m; }`;
+
+/** Cuánto se quemó este punto de un objeto: en las cortinas sale de su mapa; en lo demás avanza a manchones. */
+const QUEMADO = `
+      uniform sampler2D tela; uniform float conTela, carbon, ascua; varying vec3 vW, vN, vL; varying vec2 vUv; varying float vZ, vT;
+      float rq0(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float rq(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+        return mix(mix(mix(rq0(i), rq0(i + vec3(1,0,0)), f.x), mix(rq0(i + vec3(0,1,0)), rq0(i + vec3(1,1,0)), f.x), f.y), mix(mix(rq0(i + vec3(0,0,1)), rq0(i + vec3(1,0,1)), f.x), mix(rq0(i + vec3(0,1,1)), rq0(i + vec3(1,1,1)), f.x), f.y), f.z); }
+      vec2 quemado(){
+        if (conTela > .5) { vec2 q = texture2D(tela, vUv).rg; q.x += (rq(vec3(vUv * vec2(26., 60.), 1.)) - .5) * .4 * step(.04, q.x); if (q.x > .93) discard; return q; }
+        if (carbon < .004) return vec2(0.);
+        return vec2(carbon * 1.5 - rq(vL * 34.) * .55, ascua);
+      }`;
 
 export interface Aspecto {
   color?: string;
@@ -82,18 +106,20 @@ export interface Aspecto {
   lomos?: THREE.Texture | null;
   /** Tela con pliegues: la luz de costado se nota menos. */
   pliegues?: boolean;
+  /** Mapa de lo quemado sobre la tela (r carbón, g brasa). Donde se quemó del todo queda agujero. */
+  quema?: THREE.Texture | null;
 }
 
 /** `solido` pinta; `trazos` guarda qué objeto es cada píxel, para dibujarle el contorno. */
-export function crearMaterial(u: Uniformes, id: number, { color = "#ffffff", mapa = null, lomos = null, pliegues = false }: Aspecto) {
-  const propios = { color: { value: new THREE.Color(color) }, mapa: { value: mapa }, conMapa: { value: mapa ? 1 : 0 }, lomos: { value: lomos }, cerca: { value: 0 }, brillo: { value: 0 }, plancha: { value: pliegues ? 0.85 : 1 } };
+export function crearMaterial(u: Uniformes, id: number, { color = "#ffffff", mapa = null, lomos = null, pliegues = false, quema = null }: Aspecto) {
+  const propios = { color: { value: new THREE.Color(color) }, mapa: { value: mapa }, conMapa: { value: mapa ? 1 : 0 }, lomos: { value: lomos }, cerca: { value: 0 }, brillo: { value: 0 }, plancha: { value: pliegues ? 0.85 : 1 }, tela: { value: quema }, conTela: { value: quema ? 1 : 0 }, carbon: { value: 0 }, ascua: { value: 0 } };
   const solido = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: { ...u, ...propios },
     vertexShader: VERT,
     fragmentShader: `${COMUN}
-      uniform vec3 color; uniform sampler2D mapa, lomos; uniform float conMapa, cerca, brillo, plancha;
-      varying vec3 vW, vN; varying vec2 vUv; varying float vZ, vT;
+      uniform vec3 color; uniform sampler2D mapa, lomos; uniform float conMapa, cerca, brillo, plancha, hora; uniform vec4 fogata; ${QUEMADO}
+      varying vec3 vC;
       vec3 llega(sampler3D t, vec3 p, vec3 n){
         vec3 k = clamp((p - ${v3(LUZ.min)}) / ${v3(LUZ.max.map((m, i) => m - LUZ.min[i]))}, 0., 1.) * ${v3(LUZ.n.map((x) => x - 1))}, s = vec3(0.);
         for (int i = 0; i < 3; i++) { float cara = float(i * 2) + (n[i] < 0. ? 1. : 0.); s += n[i] * n[i] * texture(t, vec3((k.xy + .5) / ${`vec2(${f(LUZ.n[0])}, ${f(LUZ.n[1])})`}, (k.z + .5 + cara * ${f(LUZ.n[2])}) / ${f(LUZ.n[2] * 6)})).rgb; }
@@ -106,20 +132,28 @@ export function crearMaterial(u: Uniformes, id: number, { color = "#ffffff", map
         vec3 c = color;
         if (vT < .5) { if (conMapa > .5) c = texture2D(mapa, vUv).rgb; }
         else if (vT < 1.5) c = texture2D(lomos, vUv).rgb;
-        else if (vT > 2.5) c = vec3(.72, .57, .34) * (.82 + .18 * step(.5, fract(vUv.x * 14.)));
+        else if (vT > 2.5 && vT < 3.5) c = vec3(.72, .57, .34) * (.82 + .18 * step(.5, fract(vUv.x * 14.)));
+        else if (vT > 4.5) c = vC;
+        vec2 qm = quemado();
+        float negro = smoothstep(.3, .75, qm.x);
+        c = mix(c, vec3(.018, .013, .01) + .05 * step(.8, rq(vL * 160.)), negro);
         vec3 p = vW + n * .05;
         vec3 e = mix(llega(tDia, p, n), llega(tNoche, p, n) * (1. - .45 * tapada), noche);
         e *= mix(.62, 1., libre(vW + n * .012, .0025));
+        vec3 haciaFuego = fogata.xyz - vW; float df = length(haciaFuego);
+        e += vec3(1., .42, .12) * fogata.w * .45 / (.35 + df * df) * (.35 + .65 * max(dot(n, haciaFuego / max(df, .001)), 0.));
         e = mix(e, max(e, vec3(.95, .82, .62) * (.55 + .45 * max(n.z, 0.))), cerca);
-        gl_FragColor = vec4(c * e * (1. + brillo * .55), 1.);
+        vec3 luzPropia = vec3(3.2, .75, .12) * qm.y * smoothstep(.15, .5, qm.x) * (1. - smoothstep(.75, 1., qm.x) * .7) * (.7 + .3 * sin(hora * 9. + vL.x * 60. + vL.y * 40.));
+        if (vT > 3.5 && vT < 4.5) luzPropia += vec3(3.6, .8, .12) * ascua;
+        gl_FragColor = vec4(c * e * (1. + brillo * .55) + luzPropia, 1.);
       }`,
   });
   const trazos = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { ...u, cerca: propios.cerca, id: { value: new THREE.Vector2(((id * 97) % 255 + 1) / 255, ((id * 31) % 199 + 1) / 255) } },
+    uniforms: { ...u, cerca: propios.cerca, tela: propios.tela, conTela: propios.conTela, carbon: propios.carbon, ascua: propios.ascua, id: { value: new THREE.Vector2(((id * 97) % 255 + 1) / 255, ((id * 31) % 199 + 1) / 255) } },
     vertexShader: VERT,
-    fragmentShader: `${COMUN} uniform vec2 id; uniform float cerca; varying vec3 vW, vN; varying vec2 vUv; varying float vZ, vT;
-      void main(){ if (cerca < .5 && vZ > profundidad(lugar()) + .008) discard; vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.); gl_FragColor = vec4(id, n.x * .5 + .5, n.y * .5 + .5); }`,
+    fragmentShader: `${COMUN} uniform vec2 id; uniform float cerca; ${QUEMADO}
+      void main(){ if (cerca < .5 && vZ > profundidad(lugar()) + .008) discard; quemado(); vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.); gl_FragColor = vec4(id, n.x * .5 + .5, n.y * .5 + .5); }`,
     blending: THREE.NoBlending,
   });
   return { solido, trazos, propios };
@@ -136,6 +170,7 @@ export function crearComposicion(u: Uniformes, tColor: THREE.Texture, tTrazos: T
     uniforms: { ...u, tColor: { value: tColor }, tTrazos: { value: tTrazos }, ojo: { value: cam.position }, giro: { value: new THREE.Matrix3().setFromMatrix4(cam.matrixWorld) }, esc: { value: 1 } },
     vertexShader: "void main(){ gl_Position = vec4(position.xy, 0., 1.); }",
     fragmentShader: `${COMUN} ${REVELADO}
+      uniform sampler3D tQuema; uniform vec4 fogata; uniform float bruma, hora;
       uniform sampler2D tColor, tTrazos; uniform vec3 ojo; uniform mat3 giro; uniform float esc;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
       float ns(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
@@ -150,15 +185,33 @@ export function crearComposicion(u: Uniformes, tColor: THREE.Texture, tTrazos: T
           li = max(li, step(.003, distance(a.rg, b.rg))); ln = max(ln, distance(a.ba, b.ba) * step(.001, a.r) * step(.001, b.r));
         }
         float tinta = clamp(max(li * .62, smoothstep(.3, .8, ln) * .45) * (.65 + .5 * ns(g * 90.)), 0., 1.);
-        float sombra = 0.;
-        if (c.a < .999) {
+        float sombra = 0., negro = 0.; vec3 fuego = vec3(0.), ceniza = vec3(0.);
+        if (c.a < .999 || fogata.w > 0.) {
           vec3 dir = giro * vec3((q.x * 2. - 1.) * ${f((th * 16) / 9)}, (1. - q.y * 2.) * ${f(th)}, -1.);
-          sombra = (1. - libre(ojo + dir * profundidad(q), .0045)) * mix(.5, .3, noche);
+          vec3 p = ojo + dir * profundidad(q);
+          sombra = (1. - libre(p, .0045)) * mix(.5, .3, noche);
+          vec3 k = (p - ${v3(QUEMA.min)}) / ${v3(QUEMA.n.map((n) => n * QUEMA.celda))};
+          k.y = max(k.y, .002); // el piso cae justo en el borde de la grilla
+          if (all(greaterThan(k, vec3(0.))) && all(lessThan(k, vec3(1.)))) {
+            float r1 = ns(g * vec2(110., 62.)) * .65 + ns(g * vec2(300., 169.)) * .35, r2 = ns(g * vec2(520., 293.));
+            vec3 m = texture(tQuema, k + (r1 - .5) * .035 / ${v3(QUEMA.n.map((n) => n * QUEMA.celda))}).rgb;
+            float ch = m.r + (r1 * .6 + r2 * .4 - .5) * .45 * step(.02, m.r);
+            negro = max(smoothstep(.22, .72, ch) * .95, m.b * (.55 + .3 * r1));
+            ceniza = vec3(.2, .17, .14) * smoothstep(.45, .95, r1 * .5 + r2 * .5) * .55 * smoothstep(.75, 1., ch) * mix(1., .4, noche);
+            float filo = smoothstep(.18, .45, ch) * (1. - smoothstep(.5, .85, ch) * .9);
+            fuego = vec3(1., .33, .05) * m.g * filo * (.65 + .35 * sin(hora * 7. + r1 * 30.)) * 1.1;
+          }
+          float df = distance(p, fogata.xyz);
+          // El resplandor va después del revelado, igual sobre el fondo que sobre los objetos: así no les cambia el tono.
+          vec3 luz = vec3(.5, .2, .045) * fogata.w / (.8 + df * df * 1.6);
+          fuego += luz * (1. - negro * .6); pintura += luz * (.25 + pintura) * .9;
         }
         pintura = mix(pintura, pintura * vec3(.3, .2, .14), tinta) + (h(g * vec2(1920., 1080.)) - .5) * .022;
-        float oscuro = 1. - (1. - sombra) * (1. - tinta * .75);
+        float oscuro = 1. - (1. - sombra) * (1. - tinta * .75) * (1. - negro);
         float alfa = c.a + (1. - c.a) * oscuro;
-        gl_FragColor = vec4(pintura * c.a + vec3(.07, .035, .015) * (1. - c.a) * oscuro, alfa);
+        vec3 sale = pintura * c.a + (vec3(.07, .035, .015) * oscuro + ceniza + fuego) * (1. - c.a);
+        float humo = bruma * smoothstep(-.15, .75, g.y + .12 * ns(g * 5. + vec2(hora * .06, 0.))) * .62;
+        gl_FragColor = vec4(mix(sale, vec3(.2, .15, .11) * mix(1., .55, noche), humo), alfa + (1. - alfa) * humo);
       }`,
   });
 }
