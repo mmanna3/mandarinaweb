@@ -3,6 +3,8 @@ import { canciones, entrar, expect, mirar, musica, seguir, test, contador, vivo 
 
 /** Abre las tapas desde el reproductor. */
 const elegirOtro = async (page: Page) => { await expect(page.locator(".discoteca")).toHaveCount(0); await page.getByRole("button", { name: "Escuchar", exact: true }).press("Enter"); await page.getByRole("button", { name: "Escuchar otra" }).click(); };
+/** El primer clic, en un lugar donde no hay nada. */
+const tocarPared = (page: Page) => page.mouse.click(page.viewportSize()!.width * 0.4, 12);
 const tocadiscos = async (page: Page) => (await mirar(page)).tocadiscos;
 
 test("carga, y la física viene en su propio archivo", async ({ page }) => {
@@ -78,7 +80,7 @@ test("al entrar el disco está quieto, y con el primer clic gira, baja la púa y
   await expect.poll(() => musica(page)).toBe("ella-bailaba espera");
   await page.waitForTimeout(1000);
   expect(await tocadiscos(page)).toMatchObject({ gira: false, apoyada: false });
-  await page.mouse.click(700, 30);
+  await tocarPared(page);
   await expect.poll(() => musica(page)).toBe("ella-bailaba suena");
   await expect.poll(() => tocadiscos(page)).toMatchObject({ gira: true, apoyada: true });
   await expect.poll(() => page.evaluate(() => window.musica.tiempo().va)).toBeGreaterThan(0.5);
@@ -125,7 +127,7 @@ test("del disco largo se elige un tema: la púa va más adentro, y desde ahí se
 test("los videos y las plataformas llevan a donde dicen, y al irse a ver un video la música para", async ({ page, context }) => {
   await context.route(/youtu|spotify/, (r) => r.fulfill({ contentType: "text/html", body: "otra página" }));
   await entrar(page);
-  await page.mouse.click(700, 30);
+  await tocarPared(page);
   await expect.poll(() => musica(page)).toBe("ella-bailaba suena");
   await page.locator(".objeto--discoteca").click();
   const id = await page.evaluate(() => window.musica.estado().actual!.id);
@@ -141,7 +143,7 @@ test("los videos y las plataformas llevan a donde dicen, y al irse a ver un vide
 
 test("reproductor: pausa, sigue, adelanta, vuelve atrás, cambia el volumen y silencia; el silencio se recuerda", async ({ page }) => {
   await entrar(page);
-  await page.mouse.click(700, 30);
+  await tocarPared(page);
   await expect.poll(() => musica(page)).toBe("ella-bailaba suena");
   await page.locator(".objeto--discoteca").click();
   const r = page.locator(".reproductor");
