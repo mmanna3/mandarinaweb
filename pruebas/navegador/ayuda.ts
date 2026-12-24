@@ -11,15 +11,10 @@ function silencio(segundos: number) {
   b.writeUInt32LE(HZ, 24); b.writeUInt32LE(HZ, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write("data", 36); b.writeUInt32LE(n, 40);
   return b;
 }
-/** Las canciones que coincidan pasan a ser un silencio: el Chrome de integración continua no lee .m4a. */
+/** Las canciones que coincidan pasan a ser un silencio: el Chrome de integración continua no lee .m4a. Se entregan enteras aunque se pidan por partes, como hace Cloudflare. */
 export const canciones = (page: Page, cuales: string, segundos: number) => {
-  const todo = silencio(segundos);
-  return page.route(`**/musica/${cuales}.m4a`, (r) => {
-    const m = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range ?? "");
-    if (!m) return r.fulfill({ contentType: "audio/wav", headers: { "accept-ranges": "bytes" }, body: todo });
-    const de = +m[1], a = m[2] ? +m[2] : todo.length - 1;
-    return r.fulfill({ status: 206, contentType: "audio/wav", headers: { "accept-ranges": "bytes", "content-range": `bytes ${de}-${a}/${todo.length}` }, body: todo.subarray(de, a + 1) });
-  });
+  const body = silencio(segundos);
+  return page.route(`**/musica/${cuales}.m4a`, (r) => r.fulfill({ contentType: "audio/wav", body }));
 };
 
 /** Cada prueba arranca con el cuarto ordenado, y falla si la página tira un error. */

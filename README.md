@@ -15,7 +15,7 @@ npm test          # tests rápidos: contenido y lógica (medio segundo)
 npm run test:navegador  # compila, abre la web en Chrome y la juega (unos 2 minutos)
 ```
 
-Se publica sola en GitHub Pages con cada push a `main` (`.github/workflows/deploy.yml`), si pasan los tests. Las otras ramas no se publican, pero los tests corren en cada push (`pruebas.yml`).
+Se publica sola en GitHub Pages con cada push a `main` (`.github/workflows/deploy.yml`), si pasan los tests. El dominio lo atiende Cloudflare (Workers Builds, configurado en su panel), que compila por su cuenta con cada push a `main` y **no espera a los tests**. Las otras ramas no se publican, pero los tests corren en cada push (`pruebas.yml`).
 
 Astro 5, React 19, Tailwind 4, three.js y Rapier (física).
 
@@ -49,7 +49,7 @@ Para sumar un tema: poner el original en `masters/`, agregarlo a `TEMAS` en `art
 Cómo se comporta:
 
 - **Al entrar** el disco está puesto pero quieto, porque el navegador no deja sonar nada hasta el primer toque. Con ese toque empieza a girar, baja la púa y arranca la canción.
-- **Carga:** el audio se pide recién cuando el cuarto ya está listo, y se reproduce mientras baja. La canción que sigue se baja cuando faltan 25 segundos.
+- **Carga:** el audio se pide recién cuando el cuarto ya está listo, y cada canción se baja entera antes de sonar: Cloudflare no entrega archivos por partes, y sin eso no se puede adelantar ni reproducir en iPhone. La canción que sigue se baja cuando faltan 25 segundos.
 - **Tocar el tocadiscos** abre el reproductor; "Escuchar otra" abre las tapas.
 - **Al elegir un disco** va hasta el tocadiscos de la habitación, y la vista vuelve sola a los 5 segundos.
 - **Con la guitarra, el teclado o el viaje**, la música queda bajita. Si alguien se va a ver un video, para, y al volver sigue.

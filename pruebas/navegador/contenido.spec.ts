@@ -150,7 +150,8 @@ test("reproductor: pausa, sigue, adelanta, vuelve atrás, cambia el volumen y si
   await r.getByRole("button", { name: "Pausar" }).click();
   await expect.poll(() => musica(page)).toBe("ella-bailaba pausa");
   await expect.poll(() => tocadiscos(page)).toMatchObject({ gira: false, apoyada: false });
-  await r.getByRole("slider", { name: "Por dónde va" }).fill("1");
+  await r.getByRole("slider", { name: "Por dónde va" }).fill("60");
+  expect(Math.round((await page.evaluate(() => window.musica.tiempo())).va)).toBe(60); // se puede adelantar
   await r.getByRole("button", { name: "Canción siguiente" }).click();
   await expect.poll(() => musica(page)).not.toContain("ella-bailaba");
   await r.getByRole("button", { name: "Canción anterior" }).click();
@@ -162,6 +163,16 @@ test("reproductor: pausa, sigue, adelanta, vuelve atrás, cambia el volumen y si
   await vivo(page);
   await expect(page.getByRole("button", { name: "Volver a escuchar" })).toBeVisible();
   expect(await page.evaluate(() => window.musica.estado())).toMatchObject({ mudo: true, volumen: 0.5 });
+});
+
+test("si la canción tarda en bajar, el disco gira y suena cuando llega", async ({ page }) => {
+  await page.route("**/musica/ella-bailaba.m4a", async (r) => { await new Promise((f) => setTimeout(f, 6000)); await r.fallback(); });
+  await entrar(page);
+  await tocarPared(page);
+  await expect.poll(() => musica(page)).toBe("ella-bailaba pua");
+  await expect.poll(async () => (await tocadiscos(page)).gira).toBe(true);
+  await expect.poll(() => musica(page)).toBe("ella-bailaba suena");
+  await expect.poll(() => page.evaluate(() => window.musica.tiempo().va)).toBeGreaterThan(0.3);
 });
 
 test("si una canción no carga, avisa, y con play se reintenta", async ({ page }) => {

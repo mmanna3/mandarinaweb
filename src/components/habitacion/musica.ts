@@ -18,6 +18,27 @@ const DE = new Map(DISCOS.flatMap((d) => d.temas.map((t) => [t.id, d] as const))
 export const discoDe = (t: Tema) => DE.get(t.id)!;
 export const archivo = (t: Tema) => `/musica/${t.audio}.m4a`;
 
+/** Un instante de silencio, para destrabar el reproductor cuando la canción todavía no bajó. */
+const SILENCIO = "data:audio/wav;base64," + btoa("RIFF\x44\x03\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x40\x1f\0\0\x01\0\x08\0data\x20\x03\0\0" + "\x80".repeat(800));
+
+/**
+ * Baja las canciones enteras y las deja en memoria: la que está puesta y la que sigue.
+ * No se le da la dirección directo al reproductor porque Cloudflare no entrega archivos por partes, y sin eso no se puede adelantar y el iPhone no reproduce.
+ */
+function crearBajadas() {
+  const hechas = new Map<string, Promise<string>>();
+  const olvidar = (dir: string) => { hechas.get(dir)?.then(URL.revokeObjectURL, () => {}); hechas.delete(dir); };
+  return {
+    olvidar,
+    pedir(t: Tema, puesta?: Tema | null) {
+      const dir = archivo(t);
+      for (const d of [...hechas.keys()]) if (d !== dir && (!puesta || d !== archivo(puesta))) olvidar(d);
+      if (!hechas.has(dir)) hechas.set(dir, fetch(dir).then(async (x) => { if (!x.ok) throw new Error(`${x.status}`); return URL.createObjectURL(await x.blob()); }));
+      return hechas.get(dir)!;
+    },
+  };
+}
+
 /** El reproductor de la habitación: qué está puesto, qué sigue y cómo suena. No sabe nada de cómo se ve. */
 export function crearMusica() {
   let estado: Musica = { actual: null, disco: null, fase: "nada", error: false, mudo: false, volumen: 1 };
@@ -28,6 +49,9 @@ export function crearMusica() {
   el.preload = "auto";
   el.preservesPitch = false; // al frenar el disco, la voz se cae con él
   let temas: Tema[] = [], i = 0, volumen: GainNode | null = null, bajito = false, porVideo = false, siguienteLista = false, freno = 0, relojes: ReturnType<typeof setTimeout>[] = [];
+  /** Si la canción ya bajó y está puesta en el reproductor; `lista` se cumple en ese momento. `vez` cuenta las puestas, para ignorar lo que llega tarde. */
+  let bajada = false, lista: Promise<void> = Promise.resolve(), vez = 0;
+  const bajadas = crearBajadas();
   /** Se llama cuando un tema se escuchó de punta a punta, sin adelantarlo. */
   let alTerminar: (t: Tema) => void = () => {};
 
@@ -41,20 +65,38 @@ export function crearMusica() {
   const destrabar = () => {
     const c = habilitarSonido();
     if (!volumen) { volumen = c.createGain(); volumen.gain.value = 0; c.createMediaElementSource(el).connect(volumen).connect(salida()); }
-    if (destrabado || !estado.actual) return;
+    if (destrabado) return;
     destrabado = true;
     // En el iPhone cada reproductor se destraba sonando una vez durante el toque: suena mudo un instante.
-    if (el.paused) el.play().then(() => { if (estado.fase !== "suena") { el.pause(); el.currentTime = 0; } }, () => { destrabado = false; });
+    if (!bajada) el.src = SILENCIO;
+    if (el.paused) el.play().then(() => { if (estado.fase !== "suena") { el.pause(); el.currentTime = 0; } }, (e: DOMException) => { if (e.name === "NotAllowedError") destrabado = false; });
   };
 
-  const sonar = () => {
+  /** Pide la canción y la pone en el reproductor cuando llega. */
+  const traer = (t: Tema) => {
+    const v = ++vez;
+    bajada = false;
+    lista = bajadas.pedir(t).then((url) => { if (v === vez) { bajada = true; el.src = url; } }, () => { if (v === vez) fallar(); });
+  };
+  const fallar = () => {
+    bajadas.olvidar(archivo(estado.actual!));
+    bajada = false;
+    soltar();
+    cambiar({ fase: estado.fase === "espera" ? "espera" : "pausa", error: true });
+  };
+  /** Si la canción todavía está bajando, el disco gira hasta que llega. */
+  const sonar = async () => {
+    const v = vez;
+    await lista;
+    if (v !== vez || !bajada || (estado.fase !== "pua" && estado.fase !== "suena")) return;
     cambiar({ fase: "suena" });
     regular(0.02);
     el.play().catch((e: DOMException) => { if (e.name === "NotAllowedError" && estado.fase === "suena") { destrabado = false; cambiar({ fase: "espera" }); } });
   };
   const bajarPua = () => {
     soltar();
-    cambiar({ fase: "pua" });
+    if (estado.error) traer(estado.actual!); // no había cargado: se pide de nuevo
+    cambiar({ fase: "pua", error: false });
     luego(APOYA, apoyarPua);
     luego(APOYA + SURCO, sonar);
   };
@@ -75,7 +117,7 @@ export function crearMusica() {
     [temas, i, siguienteLista, porVideo] = [lista, n, false, false];
     const t = temas[i];
     el.pause();
-    el.src = archivo(t);
+    traer(t);
     escucha.empezar(performance.now());
     recordar(t);
     cambiar({ actual: t, disco: discoDe(t), fase, error: false });
@@ -91,12 +133,6 @@ export function crearMusica() {
   const seguir = () => {
     if (estado.fase !== "pausa" && estado.fase !== "espera") return;
     porVideo = false;
-    if (el.error) { // no había cargado: se pide de nuevo, y sigue desde donde estaba
-      const va = el.currentTime;
-      el.load();
-      if (va > 0) el.addEventListener("loadedmetadata", () => { el.currentTime = va; }, { once: true });
-      cambiar({ error: false });
-    }
     destrabar();
     bajarPua();
   };
@@ -122,17 +158,17 @@ export function crearMusica() {
     if (!siguienteLista && el.duration - el.currentTime < 25) {
       siguienteLista = true;
       if (i + 1 >= temas.length) temas = [...temas, ...alAzar(temas[i].cancion)];
-      fetch(archivo(temas[i + 1])).then((r) => r.blob()).catch(() => {});
+      bajadas.pedir(temas[i + 1], estado.actual).catch(() => bajadas.olvidar(archivo(temas[i + 1])));
     }
   });
   el.addEventListener("ended", () => {
     if (estado.fase !== "suena") return;
     const t = estado.actual!, entera = escucha.entera(el.duration * 1000);
-    if (i + 1 < temas.length && discoDe(temas[i + 1]) === discoDe(t)) { cargar(temas, i + 1, "suena"); sonar(); } // sigue el mismo disco: la púa ni se levanta
+    if (i + 1 < temas.length && discoDe(temas[i + 1]) === discoDe(t)) { cargar(temas, i + 1, "suena"); void sonar(); } // sigue el mismo disco: la púa ni se levanta
     else siguiente();
     if (entera) alTerminar(t);
   });
-  el.addEventListener("error", () => { if (!estado.actual || !el.error) return; soltar(); cambiar({ fase: "pausa", error: true }); });
+  el.addEventListener("error", () => { if (bajada && el.error) fallar(); });
 
   const vivos = new AbortController(), s = { capture: true, signal: vivos.signal };
   const toque = (e: Event) => {
@@ -173,7 +209,7 @@ export function crearMusica() {
     /** Si mientras venía se eligió otra cosa, no hace nada. */
     llego: (t: Tema) => { if (estado.fase === "cambio" && estado.actual === t) bajarPua(); },
     seguir, pausar, siguiente, anterior,
-    ir: (segundos: number) => { el.currentTime = segundos; },
+    ir: (segundos: number) => { if (bajada) el.currentTime = segundos; },
     /** Suena otra cosa en el cuarto: la música queda de fondo. */
     bajar: (si: boolean) => { if (si !== bajito) { bajito = si; regular(0.25); } },
     guardarVolumen: (x: Partial<Pick<Musica, "mudo" | "volumen">>) => {
@@ -183,14 +219,14 @@ export function crearMusica() {
       try { localStorage.setItem(CLAVE, JSON.stringify({ mudo: estado.mudo, volumen: estado.volumen })); } catch { /* sin memoria */ }
     },
     /** En segundos. */
-    tiempo: () => ({ va: el.currentTime, dura: Number.isFinite(el.duration) ? el.duration : (estado.actual?.ms ?? 0) / 1000 }),
+    tiempo: () => ({ va: bajada ? el.currentTime : 0, dura: bajada && Number.isFinite(el.duration) ? el.duration : (estado.actual?.ms ?? 0) / 1000 }),
     /** Por dónde va la púa en el disco entero, de 0 (el borde) a 1 (la etiqueta). */
     surco: () => {
       const { disco, actual } = estado;
       if (!disco || !actual) return 0;
       const antes = disco.temas.slice(0, disco.temas.findIndex((t) => t.id === actual.id)).reduce((n, t) => n + t.ms, 0);
-      return Math.min(1, (antes + el.currentTime * 1000) / disco.temas.reduce((n, t) => n + t.ms, 0));
+      return Math.min(1, (antes + (bajada ? el.currentTime * 1000 : 0)) / disco.temas.reduce((n, t) => n + t.ms, 0));
     },
-    destruir: () => { vivos.abort(); soltar(); el.pause(); el.removeAttribute("src"); oyentes.clear(); },
+    destruir: () => { vivos.abort(); soltar(); vez++; el.pause(); el.removeAttribute("src"); oyentes.clear(); },
   };
 }
