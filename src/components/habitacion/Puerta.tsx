@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { PIZARRON, yaPaso } from "../../data/pizarron";
 import { useHoy } from "./Pizarron";
+import { aRatos } from "./latido";
 import "./puerta.css";
 
 const REDES = [
@@ -71,8 +72,15 @@ export function Landing({ lista, onApoyar, onEntrar }: { lista: boolean; onApoya
     if (meta) meta.content = "#ffffff";
     return () => { raiz.style.background = ""; if (meta && antes) meta.content = antes; };
   }, [lista]);
+  // La puertita se mueve un rato cada tanto: mientras espera no se redibuja nada.
+  useEffect(() => {
+    const tramos: Record<string, readonly [number, number]> = { reflejo: [0, 1450], entornar: [5950, 9750], salir: [5950, 9400] };
+    const dejar = todo.current!.getAnimations({ subtree: true }).flatMap((a) => { const t = tramos[(a as CSSAnimation).animationName]; return t ? [aRatos(a, t)] : []; });
+    return () => dejar.forEach((f) => f());
+  }, []);
   const tocar = async () => {
     if (cruza) return;
+    onApoyar(); // con el teclado no hubo dedo que se apoyara
     setCruza(true);
     await cruzar(todo.current!);
     onEntrar();

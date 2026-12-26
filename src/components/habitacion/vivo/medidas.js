@@ -10,7 +10,11 @@ export const FRASCOS = [
   { cepa: 'limon', estante: 1, antesDe: 'cartero', x: -0.172, r: 0.057, alto: 0.238, vista: [0.764, 0.572, 0.032, 0.078] },
   { cepa: 'violeta', estante: 0, antesDe: 'jobs', x: -0.126, r: 0.076, alto: 0.262, vista: [0.763, 0.661, 0.0385, 0.087] },
 ];
-export const CENICERO = { x: 0.62, z: 1.87, r: 0.088 };
+export const CENICERO = { x: 1.24, z: 0.86, r: 0.088 };
+/** El cuaderno abierto de las letras, en el piso: el centro, su giro y su escala. */
+export const CUADERNO = { x: 0.37, z: 1.68, giro: 0.07, escala: 1.42 };
+/** La montaña de bollos de papel: el centro de cada uno. El primero es el de arriba de todo. */
+export const BOLLOS = [[1.0, 0.152, 1.46], [0.94, 0.068, 1.42], [1.055, 0.068, 1.425], [0.998, 0.068, 1.527], [1.12, 0.068, 1.535]];
 export const VENTANA = { x: -1.5, barral: 2.5, z: 0.2, piso: 0.05, afuera: 1.24, abierta: 0.8 };
 export const SILLON = { x: -1.42, z: 0.34, ancho: 1.95, fondo: 0.86, asiento: 0.46, respaldo: 0.88, brazo: 0.63 };
 export const MUEBLE = { x: 0.62, z: 0.06, ancho: 1.72, alto: 0.93, fondo: 0.44 };
@@ -38,7 +42,7 @@ export const LUGARES_ESTANTE = {
 };
 /** El tocadiscos: dónde está su origen y su escala; lo demás, en sus propias medidas (sin escalar). El disco y el brazo se mueven en la web
  * (tocadiscos.ts). `vista` es su parte de la imagen, que además se dibuja `aumento` veces más grande para cuando se lo mira de cerca. */
-export const TOCADISCOS = { x: MUEBLE.x - 0.47, y: MUEBLE.alto + 0.02, z: MUEBLE.z + 0.235, escala: 1.12, disco: [-0.06, 0.111, 0], radio: 0.151, eje: [0.185, 0.15, -0.115], brazo: 0.242, vista: [0.44, 0.4, 0.2, 0.2], aumento: 4 };
+export const TOCADISCOS = { x: MUEBLE.x - 0.51, y: MUEBLE.alto + 0.02, z: MUEBLE.z + 0.235, escala: 1.34, disco: [-0.06, 0.111, 0], radio: 0.151, eje: [0.185, 0.15, -0.115], brazo: 0.242, vista: [0.44, 0.4, 0.2, 0.2], aumento: 4 };
 /** El mouse, al lado del tocadiscos. */
 export const MOUSE = { x: 0.75, y: 0.95, z: 0.375, giro: Math.PI - 0.5 };
 /** El portarretrato de la mandarina, en la biblioteca. */

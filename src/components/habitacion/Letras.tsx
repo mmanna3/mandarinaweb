@@ -23,8 +23,10 @@ const PARADAS = [[19, 18, -5], [50, 16, 4], [81, 19, -3], [20, 39, 5], [51, 37.5
 const SUAVE = "cubic-bezier(.2,.8,.2,1)";
 
 export function Letras({ musica, inicial, onCerrar }: Props) {
+  // La que suena va primera, arriba a la izquierda. El orden queda fijo mientras están abiertas.
+  const [letras] = useState(() => { const suena = musica.actual?.cancion; return [...LETRAS].sort((a, b) => +(b.cancion === suena) - +(a.cancion === suena)); });
   const [indice, setIndice] = useState<number | null>(() => {
-    const i = LETRAS.findIndex((l) => l.cancion === inicial);
+    const i = letras.findIndex((l) => l.cancion === inicial);
     return i < 0 ? null : i;
   });
   const hojas = useRef<(HTMLButtonElement | null)[]>([]);
@@ -46,7 +48,7 @@ export function Letras({ musica, inicial, onCerrar }: Props) {
       )}
 
       <div className={`hojas${indice !== null ? " hojas--lejos" : ""}`} inert={indice !== null}>
-        {LETRAS.map((l, i) => {
+        {letras.map((l, i) => {
           const [x, y, giro] = LUGARES[i % LUGARES.length], [px, py] = PARADAS[i % PARADAS.length];
           return (
             <button
@@ -75,10 +77,10 @@ export function Letras({ musica, inicial, onCerrar }: Props) {
 
       {indice !== null && (
         <Cuaderno
-          letra={LETRAS[indice]}
+          letra={letras[indice]}
           origen={() => (hojas.current[indice] ? caja(hojas.current[indice]) : undefined)}
           musica={musica}
-          onIr={(n) => setIndice((indice + n + LETRAS.length) % LETRAS.length)}
+          onIr={(n) => setIndice((indice + n + letras.length) % letras.length)}
           onCerrar={() => setIndice(null)}
         />
       )}

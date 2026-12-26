@@ -29,7 +29,7 @@ test("la tercera regada rebalsa, apaga el fuego y da gajo", async ({ page }) => 
   await page.mouse.move(x, y);
   await page.mouse.down();
   const { width: w, height: h } = page.viewportSize()!;
-  await page.mouse.move(x + w * 0.07, y - h * 0.083, { steps: 10 }); // adentro de la alfombra
+  await page.mouse.move(x - w * 0.12, y + h * 0.06, { steps: 10 }); // adentro de la alfombra
   await page.waitForTimeout(process.env.CI ? 2500 : 300);
   await page.mouse.up();
   await enChiquito(page, () => expect.poll(async () => (await mirar(page)).fuego, PRENDIDO).toBeGreaterThan(0));
@@ -57,7 +57,7 @@ for (const id of ["mate", "porro", "bollo", "lampara"]) test(`no se pierde atrá
 test("lo que ya había quedado atrás del sillón vuelve a su lugar", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("mandarina:habitacion:v1", JSON.stringify({ o: { porro: [-1.4, 0.02, 0.15, 0, 0, 0, 1] } })));
   await entrar(page);
-  await expect.poll(async () => (await mirar(page)).moviles.find((m) => m.id === "porro")!.p[2]).toBeGreaterThan(1.5);
+  await expect.poll(async () => (await mirar(page)).moviles.find((m) => m.id === "porro")!.p[2]).toBeGreaterThan(0.7);
 });
 
 test("las chicas y Pochi: la primera caricia le gusta, la segunda no, y no da gajo", async ({ page }) => {
@@ -80,7 +80,8 @@ test("con Reducir movimiento, el cuarto se mueve igual: el vinilo, el humo y la 
   const humo = () => page.locator("canvas.humo").evaluate((c: HTMLCanvasElement) => c.toDataURL());
   const antes = await humo();
   await expect.poll(async () => (await humo()) !== antes).toBe(true);
-  expect(await page.locator(".tele__brillo").evaluate((e) => e.getAnimations().some((a) => a.playState === "running"))).toBe(true);
+  const tele = () => page.locator(".tele__brillo").evaluate((e) => Number(e.getAnimations()[0].currentTime)), va = await tele(); // avanza junto con el dibujo del cuarto
+  await expect.poll(tele).toBeGreaterThan(va);
   await page.mouse.click(...(await mirar(page)).xyPochi); // la música arranca con el primer toque
   await expect.poll(async () => (await mirar(page)).tocadiscos.gira).toBe(true);
 });

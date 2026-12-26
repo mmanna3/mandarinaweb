@@ -141,7 +141,8 @@ export const tele = (img) => lienzo(640, 512, (g, w, h) => {
   g.drawImage(img, 130, 60, 380, 246);
   g.fillStyle = 'rgba(30,14,6,.16)'; for (let y = 0; y < h; y += 6) g.fillRect(0, y, w, 2.5);
 });
-export const papel = (seed, titulo = '') => lienzo(512, 724, (g, w, h) => {
+/** Una hoja escrita a mano. Con `desde` queda lugar arriba para un título que se escribe en la web (TituloCuaderno.tsx). */
+export const papel = (seed, titulo = '', desde = 142) => lienzo(512, 724, (g, w, h) => {
   g.fillStyle = seed % 3 ? '#ecdcb4' : '#e6cf9c'; g.fillRect(0, 0, w, h);
   g.strokeStyle = 'rgba(96,110,100,.4)'; g.lineWidth = 2;
   for (let y = 110; y < h; y += 38) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
@@ -149,7 +150,7 @@ export const papel = (seed, titulo = '') => lienzo(512, 724, (g, w, h) => {
   g.fillStyle = '#33190d'; g.font = '700 50px "Bradley Hand",cursive'; g.fillText(titulo, 92, 88);
   g.strokeStyle = '#3d2415'; g.lineWidth = 3.4; g.lineCap = 'round';
   let k = seed * 31;
-  for (let y = 142, fila = 0; y < h - 40; y += 38, fila++) {
+  for (let y = desde, fila = 0; y < h - 40; y += 38, fila++) {
     if (fila % 5 === 4) continue;
     const fin = 250 + (ruido(fila * 3.7, seed) + 1) * 105;
     for (let x = 92; x < fin;) {

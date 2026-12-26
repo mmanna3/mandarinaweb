@@ -6,10 +6,11 @@ import { FOTOS, Foto } from "./Foto";
 import { Frasco } from "./Frasco";
 import { Humo } from "./Humo";
 import { Letras } from "./Letras";
+import { TituloCuaderno } from "./TituloCuaderno";
 import { Pizarron } from "./Pizarron";
 import { Guillotina } from "./Guillotina";
 import { ListaGajos } from "./ListaGajos";
-import { DISCOS, tapa, type Disco, type Tema } from "./datos";
+import { DISCOS, LETRAS, tapa, type Disco, type Tema } from "./datos";
 import { sacarPapel, type Papel } from "./papeles";
 import { Dibujo, Reproductor } from "./Reproductor";
 import { useMusica } from "./useMusica";
@@ -48,7 +49,7 @@ export default function Habitacion() {
   const [bollo, setBollo] = useState<{ papel: Papel; desde: [number, number] } | null>(null);
   const gajos = useGajos(), musica = useMusica((t) => { if (t.cancion === "cancion-para-desayunar") gajos.gano("desayuno"); });
   const botones = { discoteca: useRef<HTMLButtonElement>(null), letras: useRef<HTMLButtonElement>(null) };
-  const puerta = usePuerta();
+  const puerta = usePuerta(), [cruza, setCruza] = useState(false);
   const vengoDe = useRef<Lugar>("cuarto");
   const abrirFrasco = (c: string) => { setCepa(c); setLugar("frasco"); };
 
@@ -97,7 +98,10 @@ export default function Habitacion() {
 
   // Al entrar suena la banda: queda todo listo cuando ya cargó el cuarto (o si queda quieto, a los pocos segundos), y arranca con el primer toque.
   const { motor, actual, disco, fase, puesto, sonando } = musica;
-  useEffect(() => { if (!motor) return; const t = setTimeout(motor.ambientar, listo ? 0 : 6000); return () => clearTimeout(t); }, [listo, motor]);
+  // Con la landing adelante no se baja la canción ni se dibuja el cuarto: recién al apoyar el dedo en la puertita.
+  const tapada = puerta.tapa && !cruza;
+  useEffect(() => { if (!motor || tapada) return; const t = setTimeout(motor.ambientar, listo ? 0 : 6000); return () => clearTimeout(t); }, [listo, motor, tapada]);
+  useEffect(() => vivo.current?.tapar(tapada), [listo, tapada]);
   // El disco y el brazo del tocadiscos siguen lo que suena.
   useEffect(() => { if (motor) vivo.current?.surcos(motor.surco); }, [motor, listo]);
   useEffect(() => { if (disco && puesto) vivo.current?.musica({ tapa: tapa(disco), gira: sonando, pua: sonando, descansa: fase === "espera" || fase === "cambio" }); }, [disco, puesto, fase, sonando, listo]);
@@ -157,14 +161,14 @@ export default function Habitacion() {
   const silencio = <button type="button" className="silencio" onClick={() => motor?.guardarVolumen({ mudo: !musica.mudo })} aria-label={musica.mudo ? "Volver a escuchar" : "Silenciar todo"} aria-pressed={musica.mudo}><Dibujo de={musica.mudo ? "mudo" : "volumen"} /></button>;
 
   return (<>
-    {puerta.landing && <Landing lista={puerta.tapa} onApoyar={() => motor?.ambientar()} onEntrar={puerta.entrar} />}
+    {puerta.landing && <Landing lista={puerta.tapa} onApoyar={() => { setCruza(true); motor?.ambientar(); }} onEntrar={() => { puerta.entrar(); setCruza(false); }} />}
     {puerta.tapa && silencio}
-    <main inert={puerta.tapa} className={`habitacion en-${lugar}${sonando ? " suena" : ""}${premio ? " con-gajo" : ""}`}>
+    <main inert={puerta.tapa} className={`habitacion${tapada ? " tapada" : ""} en-${lugar}${sonando ? " suena" : ""}${premio ? " con-gajo" : ""}`}>
       <h1 className="solo-lectores">Mandarina Extrema</h1>
 
       <div ref={marco} className={`cuarto${listo ? " esta-vivo" : ""}`} inert={lugar !== "cuarto" || !!premio}>
         <div ref={camara} className="cuarto__camara">
-        <img className="cuarto__img" src="/habitacion/habitacion.webp" alt="Un living de noche, con luz cálida: un ventanal con cortinas, un sillón verde, un tocadiscos con vinilos, una biblioteca llena, una tele vieja, plantas, un teclado Casio, Pochi, una gata blanca y negra, echada en el sillón, un pizarrón, tres fotitos de la banda, un cuadro de Los Beatles y una guitarra criolla en la pared, y hojas de cuaderno, una birome, un mate, mandarinas y un cenicero con un porro prendido en el piso." width={2560} height={1440} />
+        <img className="cuarto__img" src="/habitacion/habitacion.webp" alt="Un living de noche, con luz cálida: un ventanal con cortinas, un sillón verde, un tocadiscos con vinilos, una biblioteca llena, una tele vieja, plantas, un teclado Casio, Pochi, una gata blanca y negra, echada en el sillón, un pizarrón, tres fotitos de la banda, un cuadro con la mandarina de la banda y una guitarra criolla en la pared, y hojas de cuaderno, una birome, un mate, mandarinas y un cenicero con un porro prendido en el piso." width={2560} height={1440} />
         {listo && <>
           <img className="cuarto__fondo" src="/habitacion/dia.webp" alt="" />
           <img className="cuarto__fondo cuarto__detalle" src="/habitacion/detalle-dia.webp" alt="" />
@@ -191,6 +195,7 @@ export default function Habitacion() {
             </g>
           ))}
         </svg>}
+        {actual && <TituloCuaderno titulo={LETRAS.find((l) => l.cancion === actual.cancion)?.titulo ?? actual.titulo} />}
         <canvas ref={lienzo} className="cuarto__vivo" aria-hidden="true" />
         <svg ref={cuerdas} className="cuerdas" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {CUERDAS.map(([a, b], i) => <line key={i} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />)}
@@ -201,7 +206,7 @@ export default function Habitacion() {
         <Pizarron />
         <div className="brillo-lampara" />
         <div className="vapor"><i /><i /></div>
-        <Humo quieto={lugar !== "cuarto"} />
+        <Humo quieto={lugar !== "cuarto" || tapada} />
         <div className="motas" aria-hidden="true">
           {Array.from({ length: 16 }, (_, i) => (
             <i key={i} style={{ "--x": (i * 37 + 11) % 100, "--y": (i * 53 + 20) % 80, "--t": 14 + ((i * 7) % 12), "--d": -((i * 5) % 20) } as CSSProperties} />
@@ -250,7 +255,7 @@ export default function Habitacion() {
           <button type="button" className="solo-lectores" onClick={() => abrirFrasco("limon")}>Ver el frasco de Lemon Haze</button>
           <button type="button" className="solo-lectores" onClick={() => abrirFrasco("violeta")}>Ver el frasco de Purple Kush</button>
           <button type="button" className="solo-lectores" onClick={() => vivo.current?.regar()}>Regar la planta</button>
-          <button type="button" className="solo-lectores" onClick={() => vivo.current?.desarrugar()}>Desarrugar el bollo de papel</button>
+          <button type="button" className="solo-lectores" onClick={() => vivo.current?.desarrugar()}>Desarrugar un bollo de papel</button>
           <button type="button" className="solo-lectores" onClick={() => setLugar("escritos")}>Abrir el libro de escritos</button>
         </>
       )}

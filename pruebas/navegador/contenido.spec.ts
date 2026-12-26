@@ -37,6 +37,10 @@ test("letras: abrir una, leerla, escucharla y volver", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(page.locator(".letras")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Letras", exact: true })).toBeFocused();
+  // El cuaderno del piso dice qué suena, y su letra pasa a ser la primera.
+  await expect(page.locator(".titulo-cuaderno text")).toHaveText(["Frases", "y fresas"]);
+  await page.getByRole("button", { name: "Letras", exact: true }).press("Enter");
+  await expect(page.locator(".hoja").first()).toHaveAccessibleName("Leer Frases y fresas");
 });
 
 test("un disco de la banda sacado del mueble se abre en primer plano", async ({ page }) => {
@@ -265,6 +269,16 @@ test("escuchar entera Canción para desayunar da su gajo", async ({ page }) => {
   await page.locator(".estuche").getByRole("button", { name: "Escuchar" }).click();
   await expect.poll(() => musica(page)).toBe("cancion-para-desayunar suena");
   await seguir(page, "Escuchar Canción para desayunar");
+});
+
+test("hay una montaña de bollos: queda armada y se puede abrir cualquiera", async ({ page }) => {
+  await entrar(page);
+  const bollos = async () => (await mirar(page)).moviles.filter((m) => m.id.startsWith("bollo")), antes = await bollos();
+  expect(antes).toHaveLength(5);
+  await page.waitForTimeout(1000);
+  expect((await bollos()).map((b) => b.p)).toEqual(antes.map((b) => b.p));
+  await page.mouse.click(...antes[4].xy);
+  await expect(page.locator(".bollo")).toBeVisible();
 });
 
 test("el bollo dice otra cosa cada vez, también en la visita siguiente", async ({ page }) => {

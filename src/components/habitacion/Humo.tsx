@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { alLatir } from "./latido";
 
 const ANCHO = 180, ALTO = 428, HEBRAS = [{ fase: 0, fuerza: 1 }, { fase: 2.3, fuerza: 0.7 }];
 
@@ -25,15 +26,13 @@ export function Humo({ quieto }: { quieto: boolean }) {
         g.drawImage(mota, x - r, ALTO - a * ALTO * 0.98 - r, r * 2, r * 2);
       }
     };
-    let id = 0, antes = 0;
-    const paso = (ms: number) => {
-      id = requestAnimationFrame(paso);
-      if (ms - antes < 30) return; // con 30 cuadros por segundo alcanza
-      antes = ms;
-      dibujar(ms / 1000);
-    };
-    id = requestAnimationFrame(paso);
-    return () => cancelAnimationFrame(id);
+    // Avanza con el dibujo del cuarto y solo si está en la pantalla. Aunque el cuarto se mueva a 60, el humo va a menos.
+    let t = performance.now() / 1000, falta = 0, seVe = true;
+    const ojo = new IntersectionObserver(([x]) => { seVe = x.isIntersecting; });
+    ojo.observe(lienzo.current!);
+    const dejar = alLatir((dt) => { t += dt; falta -= dt; if (seVe && falta <= 0) { falta = 0.045; dibujar(t); } });
+    dibujar(t);
+    return () => { dejar(); ojo.disconnect(); };
   }, [quieto]);
   return (
     <>

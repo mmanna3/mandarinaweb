@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import * as T from './texturas.js';
 import { azar, caja, cilindro, elegir, fbm, hoja, malla, mat, ruido, semilla, superficie, tubo } from './util.js';
 
-import { BIB, CENICERO, CUARTO, FICUS, FOTOS, FRASCOS, GUITARRA, HOJAS, LAMPARA, MONSTERA, MUEBLE, OCUPADO, PORTA, SILLON, TECLADO, TELE, TOCADISCOS, VENTANA, VERDES } from '../src/components/habitacion/vivo/medidas.js';
+import { BIB, BOLLOS, CENICERO, CUADERNO, CUARTO, FICUS, FOTOS, FRASCOS, GUITARRA, HOJAS, LAMPARA, MONSTERA, MUEBLE, OCUPADO, PORTA, SILLON, TECLADO, TELE, TOCADISCOS, VENTANA, VERDES } from '../src/components/habitacion/vivo/medidas.js';
 
 import { cenicero } from './flores.js';
 import { CEPAS } from '../src/data/cepas.ts';
@@ -18,7 +18,7 @@ const grupo = (padre, pos = [0, 0, 0], rot = [0, 0, 0], escala = 1) => {
 const redondeada = (w, h, d, r, m, pos, rot) => malla(new RoundedBoxGeometry(w, h, d, 4, r), m, pos, rot);
 const repetir = (t, x, y) => { const c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(x, y); c.needsUpdate = true; return c; };
 
-/** Con `moviles: false` no se dibuja lo que se mueve en la web: el disco y el brazo del tocadiscos, libros, vinilos, lámpara, portarretrato, hojas de la monstera, cortinas, almohadones, mandarinas y bollo. */
+/** Con `moviles: false` no se dibuja lo que se mueve en la web: el disco y el brazo del tocadiscos, libros, vinilos, lámpara, portarretrato, hojas de la monstera, cortinas, almohadones, mandarinas y bollos. */
 export function crearEscena({ logo, tapas, fotitos = {}, renglones, moviles = true, noche = false }) {
   const e = new THREE.Scene();
   const roble = mat('#fff', 0.6, { map: T.madera('#a5672f', '#5b3014', { seed: 2 }) });
@@ -296,21 +296,18 @@ export function crearEscena({ logo, tapas, fotitos = {}, renglones, moviles = tr
   }), mat('#fff', 0.95, { map: T.papel(sem, tit) }), [x, 0, z], [0, rot, 0]));
   hojaPapel(hojas, -0.9, 1.63, 0.35, 1, 'Recoleta');
   hojaPapel(hojas, -0.47, 1.72, -0.28, 2, 'Camilita', 0.024);
-  hojaPapel(hojas, 0.62, 1.42, -0.5, 4, 'Cine');
-  hojaPapel(hojas, 0.86, 1.76, 0.24, 5, 'Himno', 0.004);
-  hojaPapel(hojas, 0.28, 1.36, 0.18, 7, '');
-  const cua = grupo(hojas, [0.13, 0.014, 1.8], [0, 0.13, 0]);
+  const cua = grupo(hojas, [CUADERNO.x, 0.012, CUADERNO.z + 0.22], [0, CUADERNO.giro, 0], CUADERNO.escala);
   cua.add(redondeada(0.7, 0.012, 0.46, 0.005, mat('#7a2a1a', 0.7), [0, 0.006, 0]));
   for (const s of [-1, 1]) cua.add(malla(superficie(24, 4, (a, b) => {
     const q = s > 0 ? a : 1 - a;
     return [s * (0.008 + q * 0.33), 0.02 + 0.026 * Math.sin(Math.PI * Math.min(1, q * 1.25 + 0.12)) * (1 - q * 0.65), (0.5 - b) * 0.435];
-  }), mat('#fff', 0.95, { map: T.papel(s + 9, s < 0 ? 'Frutillas' : '') })));
+  }), mat('#fff', 0.95, { map: T.papel(s + 9, '', s < 0 ? 408 : 142) })));
   for (let i = 0; i < 17; i++) cua.add(malla(new THREE.TorusGeometry(0.013, 0.0018, 6, 18), laton, [0, 0.022, -0.2 + i * 0.025]));
-  hojas.add(cilindro(0.006, 0.006, 0.19, mat('#c98a2e', 0.4), [0.27, 0.052, 1.84], [Math.PI / 2, 0, 0.7]), cilindro(0.006, 0.0008, 0.024, mat('#e8c98c'), [0.27 - 0.107 * Math.sin(0.7), 0.052, 1.84 + 0.107 * Math.cos(0.7)], [Math.PI / 2, 0, 0.7]));
-  // Un bollo de papel: el verso que no fue.
+  hojas.add(cilindro(0.006, 0.006, 0.19, mat('#c98a2e', 0.4), [0.57, 0.066, 1.94], [Math.PI / 2, 0, 0.7]), cilindro(0.006, 0.0008, 0.024, mat('#e8c98c'), [0.57 - 0.107 * Math.sin(0.7), 0.066, 1.94 + 0.107 * Math.cos(0.7)], [Math.PI / 2, 0, 0.7]));
+  // Los bollos de papel: los versos que no fueron.
   const bollo = new THREE.IcosahedronGeometry(0.055, 5); const pb = bollo.attributes.position;
   for (let i = 0; i < pb.count; i++) { const k = 1 + 0.3 * ruido(pb.getX(i) * 45, pb.getY(i) * 45, pb.getZ(i) * 45); pb.setXYZ(i, pb.getX(i) * k, pb.getY(i) * k, pb.getZ(i) * k); }
-  bollo.computeVertexNormals(); if (moviles) hojas.add(malla(bollo, mat('#e6d3a3', 0.95), [0.53, 0.05, 1.7]));
+  bollo.computeVertexNormals(); if (moviles) for (const [x, y, z] of BOLLOS) hojas.add(malla(bollo, mat('#e6d3a3', 0.95), [x, y - 0.018, z + 0.22], [x * 9, z * 7, 0]));
 
   // Mandarinas en el piso: una entera, una a medio comer y cáscaras.
   semilla(17);

@@ -6,8 +6,10 @@ import { abrir } from './probar.mjs';
 
 const { nav, pag, esperar } = await abrir({ ancho: 1280, alto: 720, dpr: 2 });
 await pag.addStyleTag({ content: '.redes,.pizarron,.brillo-lampara,.vapor,.teclas,.humo,.brasa,.motas,.tele__brillo,.cuerdas,.objeto,.resalte,.papelito,.gajos,.silencio,astro-dev-toolbar{display:none!important}' });
+const sinTitulo = await pag.addStyleTag({ content: '.titulo-cuaderno{display:none!important}' }); // ese se escribe en la web, según lo que suene
 await esperar(300);
 await sharp(await pag.screenshot()).webp({ quality: 84 }).toFile(join(import.meta.dirname, '../public/habitacion/habitacion.webp'));
+await sinTitulo.evaluate((e) => e.remove());
 // La de compartir no lleva fechas, que quedan viejas: en el pizarrón va el nombre.
 await pag.evaluate(() => {
   const p = document.querySelector('.pizarron'); p.style.cssText = 'display:flex!important;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:0';

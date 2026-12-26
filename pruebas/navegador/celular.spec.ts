@@ -7,8 +7,11 @@ test.use({ viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true
 type P = [number, number];
 const puertita = (page: Page) => page.getByRole("button", { name: "Entrar a la habitación" });
 const entrar = async (page: Page) => { await abrir(page); await puertita(page).tap(); await expect(page.locator(".landing")).toHaveCount(0); };
-/** Espera a que el primer disco esté en su lugar y la vista haya llegado al tocadiscos. */
-const llegar = async (page: Page) => { await entrar(page); await expect.poll(async () => { const m = await mirar(page); return m.entrando === null && m.centro > 0.55; }, { timeout: 30_000 }).toBe(true); };
+/** Espera a que el primer disco esté en su lugar. */
+const llegar = async (page: Page) => { await entrar(page); await expect.poll(async () => (await mirar(page)).entrando, { timeout: 30_000 }).toBeNull(); };
+/** Los centros de las cuatro paradas en esta pantalla, de izquierda a derecha. */
+const MEDIA = 390 / ((700 * 16) / 9) / 2, [RINCON, VENTANA, MUSICA, BIBLIOTECA] = [MEDIA, 0.31, 0.607, 1 - MEDIA];
+const parada = (page: Page) => expect.poll(async () => (await mirar(page)).centro, { timeout: 15_000 });
 
 const dedos = async (page: Page) => {
   const cdp = await page.context().newCDPSession(page);
@@ -35,20 +38,36 @@ const cosa = async (page: Page, id: string) => (await mirar(page)).moviles.find(
 test("el cuarto ocupa la pantalla parada, se desliza y se pellizca", async ({ page }) => {
   await llegar(page);
   expect(await page.locator(".habitacion").evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height, document.documentElement.scrollWidth].map(Math.round); })).toEqual([0, 0, 390, 700, 390]);
-  const d = await dedos(page), antes = (await mirar(page)).centro;
+  const d = await dedos(page);
+  expect((await mirar(page)).centro).toBeCloseTo(MUSICA);
+  // Al soltar, la vista queda siempre en una parada.
   await d.arrastrar([330, 150], [130, 150]);
-  await expect.poll(async () => (await mirar(page)).centro).toBeGreaterThan(antes + 0.1);
+  await parada(page).toBeCloseTo(BIBLIOTECA, 3);
+  await d.arrastrar([100, 150], [150, 150]);
+  await parada(page).toBeCloseTo(BIBLIOTECA, 3);
+  await d.arrastrar([100, 150], [330, 150]);
+  await parada(page).toBeCloseTo(MUSICA, 3);
+  await d.arrastrar([60, 150], [330, 150]);
+  await parada(page).toBeCloseTo(VENTANA, 3);
+  await d.arrastrar([100, 150], [330, 150]);
+  await parada(page).toBeCloseTo(RINCON, 3);
+  // Quieto, el cuarto está derecho.
+  await expect.poll(() => page.locator(".cuarto__camara").evaluate((e) => e.style.transform)).not.toContain("rotateY");
   await d.pellizcar([195, 350], 100, 200);
   await expect.poll(async () => (await mirar(page)).aumento).toBeGreaterThan(1.7);
   await d.pellizcar([195, 350], 340, 40);
-  await expect.poll(async () => (await mirar(page)).aumento).toBeLessThan(0.4);
+  await expect.poll(async () => (await mirar(page)).aumento).toBeCloseTo(0.6);
+  await d.pellizcar([195, 350], 100, 152); // queda casi lleno: se acomoda solo
+  await expect.poll(async () => (await mirar(page)).aumento).toBe(1);
 });
 
 test("arrastrar mueve la vista; con el dedo apoyado, se lleva la cosa", async ({ page }) => {
   await llegar(page);
-  const d = await dedos(page), antes = await cosa(page, "bollo"), centro = (await mirar(page)).centro;
-  await d.arrastrar(antes.xy, [antes.xy[0] - 90, antes.xy[1] - 50]);
-  await expect.poll(async () => (await mirar(page)).centro).toBeGreaterThan(centro + 0.04);
+  const d = await dedos(page), antes = await cosa(page, "bollo");
+  await d.arrastrar(antes.xy, [antes.xy[0] - 190, antes.xy[1] - 50]);
+  await parada(page).toBeCloseTo(BIBLIOTECA, 3);
+  await d.arrastrar([100, 150], [330, 150]);
+  await parada(page).toBeCloseTo(MUSICA, 3);
   const quieto = await cosa(page, "bollo");
   expect(quieto.p).toEqual(antes.p);
   await d.arrastrar(quieto.xy, [quieto.xy[0] - 70, quieto.xy[1] - 50], 600);
@@ -71,7 +90,7 @@ test("tocar anda igual que siempre: Pochi, la biblioteca, y tocar cerca de algo 
   await page.getByRole("button", { name: "← Volver a la habitación" }).tap();
   await expect.poll(async () => (await mirar(page)).zoom).toBe(0);
 
-  for (let i = 0; i < 2; i++) await d.arrastrar([30, 130], [360, 130]);
+  for (const donde of [MUSICA, VENTANA]) { await d.arrastrar([60, 130], [330, 130]); await parada(page).toBeCloseTo(donde, 3); }
   const { caricias, xyPochi } = await mirar(page);
   await page.touchscreen.tap(xyPochi[0], xyPochi[1]);
   await expect.poll(async () => (await mirar(page)).caricias).toBe(caricias + 1);
@@ -101,6 +120,22 @@ test("con el celular parado se elige un disco y se vuelve", async ({ page }) => 
   await page.getByRole("button", { name: "Ver los otros discos" }).tap();
   await page.getByRole("button", { name: "Volver a la habitación", exact: true }).tap();
   await expect(page.locator(".discoteca")).toHaveCount(0);
+});
+
+test("con la landing adelante no se baja la canción ni se dibuja el cuarto", async ({ page }) => {
+  let pedidas = 0;
+  page.on("request", (r) => { if (r.url().endsWith(".m4a")) pedidas++; });
+  await abrir(page);
+  await page.waitForTimeout(1500);
+  expect(pedidas).toBe(0);
+  const dibujos = () => page.evaluate(() => window.cuarto.mirar().dibujos), antes = await dibujos();
+  await page.waitForTimeout(1000);
+  expect(await dibujos()).toBe(antes);
+  await puertita(page).tap();
+  await expect(page.locator(".landing")).toHaveCount(0);
+  await expect.poll(() => musica(page), { timeout: 30_000 }).toMatch(/ suena$/);
+  expect(pedidas).toBe(1);
+  expect(await dibujos()).toBeGreaterThan(antes);
 });
 
 test("primero está la landing, y adentro el celular se puede girar", async ({ page }) => {

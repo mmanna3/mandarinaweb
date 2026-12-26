@@ -43,10 +43,13 @@
 }
 
 .en-discoteca .cuarto { filter: brightness(0.75); }
-.en-letras .cuarto { transform-origin: 52% 92%; transform: scale(1.75); filter: brightness(0.7); }
+.en-letras .cuarto { transform-origin: 52% 92%; transform: scale(1.75); filter: brightness(0.7) blur(4px); }
 
 .en-frasco .cuarto { filter: brightness(0.4) blur(5px); }
 .en-foto .cuarto { filter: blur(3px); }
+
+/* Con la landing adelante, nada se mueve. */
+.tapada * { animation-play-state: paused !important; }
 
 .cuarto { touch-action: none; user-select: none; -webkit-user-select: none; }
 .cuarto__camara { position: absolute; inset: 0; transform-origin: 0 0; }
@@ -57,9 +60,13 @@
 
 /* Fondo sin lo que se mueve; encima va el lienzo en vivo, con la misma luz y la misma línea. */
 .cuarto__fondo { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
-.cuarto__noche { opacity: var(--noche, 0); filter: brightness(calc(1 - 0.32 * var(--tapada, 0))); }
+.cuarto__noche { opacity: var(--noche, 0); }
+/* Los filtros de pantalla entera cuestan: solo cuando cambian algo. Y lo que no se ve, no está. */
+.con-velo .cuarto__noche { filter: brightness(calc(1 - 0.32 * var(--tapada, 0))); }
 /* Con la lámpara apagada, pero de día (vivo/cielo.ts). */
-.cuarto__claro { opacity: calc(var(--noche, 0) * var(--claro, 0)); filter: brightness(calc(var(--brillo, 1) * (1 - 0.4 * var(--tapada, 0)))); }
+.cuarto__claro { opacity: calc(var(--noche, 0) * var(--claro, 0)); }
+.sin-noche .cuarto__noche, .sin-claro .cuarto__claro { visibility: hidden !important; }
+.con-velo .cuarto__claro { filter: brightness(calc(var(--brillo, 1) * (1 - 0.4 * var(--tapada, 0)))); }
 /* La biblioteca al doble de resolución (DETALLE, en vivo/medidas.js). */
 .cuarto__detalle { inset: auto; left: 56%; top: 12%; width: 44%; height: 74%; visibility: hidden; }
 /* El tocadiscos, 4 veces más grande. */
@@ -67,6 +74,9 @@
 .acercado .cuarto__detalle { visibility: visible; }
 /* Los frascos, dibujados 8 veces más grandes. El borde se funde con lo de atrás. */
 .cuarto__frasco { mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent) intersect, linear-gradient(transparent, #000 6%, #000 94%, transparent); }
+/* El nombre de lo que suena, escrito en el cuaderno del piso. Va abajo del lienzo: lo que se mueve lo tapa. */
+.titulo-cuaderno { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; fill: #33190d; font-family: var(--font-birome), cursive; }
+.titulo-cuaderno g { animation: aparecer 0.8s; }
 .cuarto__vivo { position: absolute; z-index: 3; pointer-events: none; opacity: 0; }
 .esta-vivo .cuarto__vivo { opacity: 1; }
 .cuarto[data-cursor="agarrar"] { cursor: grab; }
@@ -210,10 +220,10 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 
 /* Lo clickeable: una zona invisible y, al pasar, la misma imagen iluminada con su máscara. */
 .objeto { position: absolute; z-index: 4; border: 0; background: none; border-radius: 14px; }
-.objeto--discoteca { left: 49.4%; top: 45.6%; width: 12.8%; height: 9%; }
+.objeto--discoteca { left: 47.9%; top: 45.6%; width: 14.3%; height: 9.4%; }
 .objeto--foto { width: 1.9%; height: 4%; border-radius: 3px; }
 .objeto--foto:hover { box-shadow: 0 0 0 0.12cqw #ffe9b0, 0 0 1.2cqw rgba(255, 225, 150, 0.7); }
-.objeto--letras { left: 34%; top: 82%; width: 38.5%; height: 13.2%; }
+.objeto--letras { left: 34%; top: 83.5%; width: 37.5%; height: 14.5%; }
 .objeto--tele { left: 8.8%; top: 69%; width: 12.6%; height: 27%; }
 
 .resalte {
@@ -350,6 +360,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 @keyframes gajo-letra { from { opacity: 0; transform: translateY(0.7em) rotate(14deg) scale(0.3); } }
 .gajo__logro { position: fixed; left: 50%; bottom: max(8.5%, calc(2.6% + 40px)); translate: -50% 0; padding: 8px 24px 12px; background: #efdfb6; color: #3a1f10; rotate: 0.8deg; font: 400 clamp(26px, 4.6vmin, 42px)/1.05 var(--font-birome), cursive; box-shadow: 0 10px 26px rgba(20, 8, 0, 0.55); animation: gajo-logro 0.6s 1.3s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
 .gajo.esta-listo { cursor: pointer; }
+.esta-listo .gajo__rayos { animation-play-state: paused; }
 .gajo__seguir { position: fixed; left: 50%; bottom: 2.6%; translate: -50% 0; padding: 4px 12px; background: none; border: 0; color: #fbeecb; font: 400 27px/1 var(--font-birome), cursive; animation: aparecer 0.5s, latir 1.8s 0.5s ease-in-out infinite alternate; }
 @keyframes latir { to { opacity: 0.45; } }
 .gajo--lista { cursor: pointer; background: rgba(20, 9, 3, 0.66); }
@@ -411,7 +422,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 /* ───────────── Discoteca ───────────── */
 
 .discoteca, .letras { position: fixed; inset: 0; z-index: 20; }
-.letras__fondo { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 60%, rgba(72, 38, 18, 0.45), rgba(24, 12, 6, 0.8)); backdrop-filter: blur(7px); animation: aparecer 0.7s 0.15s both; }
+.letras__fondo { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 60%, rgba(72, 38, 18, 0.45), rgba(24, 12, 6, 0.8)); animation: aparecer 0.7s 0.15s both; }
 
 .cerrar {
   position: fixed;
@@ -445,7 +456,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 }
 .suelta--larga { --w: min(calc(17.5 * var(--vw)), calc(27 * var(--vh))); }
 .suelta:hover, .suelta:focus-visible { transform: translateY(-9px) rotate(calc(var(--giro) * 0.3)) scale(1.07); z-index: 21; }
-.suelta__flota { display: block; height: 100%; animation: flotar calc(4.6s + var(--i) * 0.31s) calc(var(--i) * -1.7s) infinite alternate ease-in-out; }
+.suelta__flota { display: block; height: 100%; animation: flotar calc(4.6s + var(--i) * 0.31s) calc(var(--i) * -1.7s) 4 alternate ease-in-out; }
 .suelta img, .sobre img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 2px; filter: sepia(0.1) saturate(0.96); box-shadow: 0 0 0 1.5px #2a1408, 0 14px 22px rgba(10, 4, 0, 0.55); }
 .suelta__titulo { position: absolute; left: 50%; bottom: -12px; width: max-content; max-width: 135%; translate: -50% 0; padding: 2px 11px 4px; background: #efdfb6; color: #3a1f10; font: 400 23px/0.95 var(--font-birome), cursive; box-shadow: 0 4px 10px rgba(20, 8, 0, 0.45); rotate: -1.5deg; opacity: 0; transition: opacity 0.2s; }
 .suelta:is(:hover, :focus-visible) .suelta__titulo { opacity: 1; }

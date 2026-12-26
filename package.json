@@ -9,7 +9,8 @@
     "astro": "astro",
     "tipos": "astro sync && tsc --noEmit",
     "test": "vitest run",
-    "test:navegador": "playwright test"
+    "test:navegador": "playwright test",
+    "consumo": "node pruebas/consumo.mjs"
   },
   "dependencies": {
     "@astrojs/react": "^4.4.2",

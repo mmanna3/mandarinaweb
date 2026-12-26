@@ -364,6 +364,8 @@ export function crearChicas(u: Uniformes, nuevoId: () => number, vapor: (p: THRE
     return true;
   };
   return {
+    /** Ya están sentadas tomando mate: se mueven poco. */
+    sentadas: () => grupo.visible && q >= TOTAL,
     grupo, piezas: [...a.piezas, ...b.piezas, ...cosas], actualizar,
     venir: (si: boolean) => { quieren = si; },
     /** Una le está haciendo mimos a Pochi. */
