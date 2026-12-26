@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { tipear, type Papel } from "./papeles";
-import { tamanio } from "./pantalla";
+import { parada, tamanio } from "./pantalla";
 import { Tinta } from "./Tinta";
 
 interface Props {
@@ -29,8 +29,11 @@ export function Bollo({ papel, desde: [x0, y0], onArrugar, onCerrar }: Props) {
   const mover = useRef<HTMLElement>(null), hoja = useRef<HTMLDivElement>(null), arrugas = useRef<HTMLDivElement>(null), texto = useRef<HTMLDivElement>(null);
   const cerrando = useRef(false);
   // Los versos cortos no necesitan más ancho; la prosa va en columnas angostas, que se leen mejor.
-  const renglones = tipear(papel, papel.estrofas.some((e) => e.some((v) => v.length > 90)) ? 50 : 60);
-  const lineas = renglones.length + (papel.titulo ? 2 : 0), columnas = lineas > 24 ? 2 : 1, largo = Math.max(...renglones.map((v) => v.length));
+  const comodo = papel.estrofas.some((e) => e.some((v) => v.length > 90)) ? 50 : 60, alto = papel.titulo ? 2 : 0;
+  // En una pantalla angosta no entran tantas letras: con el renglón más chico, cada una mide 0,4 de 17 píxeles.
+  const [columnas, entran] = parada() ? [1, (innerWidth * 0.96 - 60) / 6.8] : tipear(papel, comodo).length + alto > 24 ? [2, (innerWidth * 0.88 - 154) / 13.6] : [1, comodo];
+  const renglones = tipear(papel, Math.min(comodo, Math.floor(entran)));
+  const lineas = renglones.length + alto, largo = Math.max(...renglones.map((v) => v.length));
 
   const animar = useCallback((abrir: boolean) => {
     const { offsetWidth: w, offsetHeight: h } = mover.current!, [ancho, alto] = tamanio(), dx = x0 - ancho / 2, dy = y0 - alto / 2, chico = 62 / (Math.min(w, h) * 0.84);

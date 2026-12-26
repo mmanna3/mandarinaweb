@@ -35,7 +35,7 @@ export function tipear({ estrofas }: Papel, ancho: number): string[] {
 
 export interface Pagina { titulo?: string; renglones: string[]; /** Va sola en el medio de la página. */ centrada?: boolean }
 /** Cuántas letras entran en un renglón del libro, y cuántos renglones en una página. */
-export const LIBRO = { ancho: 40, alto: 23 };
+export const LIBRO = { ancho: 42, alto: 23 };
 
 /** Reparte cada texto en páginas, sin dejar una estrofa partida si entra en la siguiente. */
 export function paginar(papeles: Papel[], { ancho, alto } = LIBRO): Pagina[] {
