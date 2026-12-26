@@ -17,6 +17,8 @@ const LUGARES = [
   [25, 52, 5], [45, 50, -5], [65, 52, 3], [84, 50, -6],
   [15, 77, -3], [36, 78, 6], [56, 77, -4], [76, 78, 5],
 ] as const;
+/** Lo mismo con el celular parado: tres por fila. */
+const PARADAS = [[19, 18, -5], [50, 16, 4], [81, 19, -3], [20, 39, 5], [51, 37.5, -4], [81, 40, 3], [19, 60.5, -3], [50, 59, 5], [80, 61.5, -5], [20, 82, 4], [51, 80.5, -3], [81, 83, 4]] as const;
 
 const SUAVE = "cubic-bezier(.2,.8,.2,1)";
 
@@ -45,7 +47,7 @@ export function Letras({ musica, inicial, onCerrar }: Props) {
 
       <div className={`hojas${indice !== null ? " hojas--lejos" : ""}`} inert={indice !== null}>
         {LETRAS.map((l, i) => {
-          const [x, y, giro] = LUGARES[i % LUGARES.length];
+          const [x, y, giro] = LUGARES[i % LUGARES.length], [px, py] = PARADAS[i % PARADAS.length];
           return (
             <button
               key={l.cancion}
@@ -54,7 +56,7 @@ export function Letras({ musica, inicial, onCerrar }: Props) {
                 hojas.current[i] = el;
               }}
               className="hoja"
-              style={{ "--x": x, "--y": y, "--giro": `${giro}deg`, "--i": i } as CSSProperties}
+              style={{ "--ax": x, "--ay": y, "--px": px, "--py": py, "--giro": `${giro}deg`, "--i": i } as CSSProperties}
               onClick={() => setIndice(i)}
               aria-label={`Leer ${l.titulo}`}
             >

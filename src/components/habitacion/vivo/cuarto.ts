@@ -20,6 +20,7 @@ import { punto as enPagina } from "../pantalla";
 import { crearVidrios } from "./ventana";
 import { crearViaje, type Viaje } from "./viaje";
 import { crearNitidez } from "./nitidez";
+import { crearPaseo } from "./paseo";
 import { crearTocadiscos, type Desde, type Lugar, type Puesto } from "./tocadiscos";
 import { dibujarTapas, geometriaVinilo, VINILOS } from "./vinilos";
 import { crearRegadera, REBALSA } from "./regadera";
@@ -34,7 +35,10 @@ const suave = (t: number) => t * t * (3 - 2 * t);
 const limitar = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
 /** A qué parte de la imagen se acerca la vista: ancho, centro y alto que tiene que entrar. */
+type Foco = { w: number; x: number; y: number[] };
 const FOCOS = { biblioteca: { w: 0.4, x: 0.795, y: [0.19, 0.79] }, teclado: { w: 0.22, x: 0.91, y: [0.53, 0.75] }, guitarra: { w: 0.36, x: 0.925, y: [0.1, 0.49] }, tocadiscos: { w: 0.2, x: 0.541, y: [0.4, 0.59] }, /** Corrido a la izquierda: al lado va el reproductor. */ reproductor: { w: 0.24, x: 0.596, y: [0.4, 0.59] } };
+/** Lo mismo, con la pantalla parada. El reproductor va abajo, así que el tocadiscos queda en la parte de arriba. */
+const FOCOS_PARADA: Record<keyof typeof FOCOS, Foco> = { biblioteca: { w: 0.19, x: 0.82, y: [0.19, 0.79] }, teclado: { w: 0.17, x: 0.92, y: [0.53, 0.75] }, guitarra: { w: 0.13, x: 0.927, y: [0.1, 0.49] }, tocadiscos: { w: 0.13, x: 0.541, y: [0.4, 0.59] }, reproductor: { w: 0.14, x: 0.541, y: [0.53, 0.73] } };
 const DISCOS = new Set(["tocadiscos", "reproductor"]);
 /** Dónde está la guitarra en la imagen: el mástil y la caja. */
 const enGuitarra = ([x, y]: number[]) => (x > 0.918 && x < 0.958 && y > 0.1 && y < 0.31) || (x > 0.898 && x < 0.96 && y >= 0.3 && y < 0.485);
@@ -126,7 +130,11 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
 
   // ───── Encuadre ─────
   let Wc = 1, Hc = 1, vw = 1, vh = 1;
-  const base = { x: 0, y: 0, w: 1 };
+  const base = { x: 0, y: 0, w: 1, h: 1 }, origen = { x: 0, y: 0 }; // `base`: lo que se ve sin acercarse a nada; `origen`: lo que se ve sin mover la imagen
+  /** Se maneja con los dedos: el cuarto se desliza y se pellizca. */
+  const dedosSolo = matchMedia("(pointer: coarse)").matches;
+  const EMPIEZA = 0.22, TOCADISCOS_X = 0.57, paseo = crearPaseo(dedosSolo ? EMPIEZA : 0.5);
+  const parada = () => vw < vh, focoDe = (n: keyof typeof FOCOS): Foco => (parada() ? FOCOS_PARADA : FOCOS)[n];
   const vista = { x: 0, y: 0, w: 1, k: 0 }; // k: 0 toda la habitación, 1 la biblioteca
   const mira = { w: 1, x: 0.5, a: 0, b: 1 }; // el encuadre de cerca: va de un lugar a otro sin saltar
   let foco: keyof typeof FOCOS = "biblioteca", acercado = false, paneo = 0.4, paneoY = 0.4;
@@ -140,7 +148,8 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     if (w < 1 || h < 1) return; // escondida o a medio acomodar: no hay dónde dibujar
     [vw, vh] = [w, h];
     [Wc, Hc] = [marco.offsetWidth, marco.offsetHeight];
-    Object.assign(base, { x: (Wc - vw) / 2, y: Hc - vh, w: vw });
+    Object.assign(origen, { x: (Wc - vw) / 2, y: Hc - vh });
+    paseo.medir(Wc, Hc, vw, vh, dedosSolo);
     r.setPixelRatio(puntos() * nitidez.nivel());
     r.setSize(vw, vh, false);
     r.getDrawingBufferSize(u.res.value);
@@ -150,12 +159,15 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     despertar();
   };
   const encuadrar = () => {
+    Object.assign(base, paseo.recorte());
     const F = mira, w1 = Math.min(vw, Wc * F.w), h1 = (w1 * vh) / vw, [a, b] = [F.a * Hc, F.b * Hc], k = suave(vista.k);
-    const x1 = limitar(Wc * F.x - w1 / 2, 0, Wc - w1), y1 = b - a > h1 ? a + (b - a - h1) * paneo : (a + b - h1) / 2;
+    const x1 = limitar(Wc * F.x - w1 / 2, 0, Wc - w1), y1 = b - a > h1 ? a + (b - a - h1) * paneo : limitar((a + b - h1) / 2, 0, Math.max(0, Hc - h1));
     const w = base.w * (w1 / base.w) ** k, q = base.w === w1 ? k : (base.w - w) / (base.w - w1);
     Object.assign(vista, { w, x: base.x + (x1 - base.x) * q, y: base.y + (y1 - base.y) * q });
     const h = (w * vh) / vw, s = vw / w;
-    camara.style.transform = k ? `translate(${base.x - vista.x * s}px, ${base.y - vista.y * s}px) scale(${s})` : "";
+    const tx = origen.x - vista.x * s, ty = origen.y - vista.y * s;
+    camara.style.transform = Math.abs(tx) + Math.abs(ty) + Math.abs(s - 1) * 100 > 0.01 ? `translate(${tx}px, ${ty}px) scale(${s})` : "";
+    camara.classList.toggle("de-lejos", w > Wc + 1 || h > Hc + 1);
     Object.assign(lienzo.style, { left: `${vista.x}px`, top: `${vista.y}px`, width: `${w}px`, height: `${h}px` });
     cam.setViewOffset(Wc, Hc, vista.x, vista.y, w, h);
     u.vista.value.set(vista.x / Wc, vista.y / Hc, w / Wc, h / Hc);
@@ -188,7 +200,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
 
   medir0();
   function medir0() { const p = marco.parentElement!; [Wc, Hc, vw, vh] = [marco.offsetWidth, marco.offsetHeight, p.offsetWidth, p.offsetHeight]; }
-  const borde = Math.max(0, (Wc - vw) / 2 / Wc) + 0.015;
+  const borde = (dedosSolo ? 0 : Math.max(0, (Wc - vw) / 2 / Wc)) + 0.015;
   const fis = await crearFisica({ ojo: cam.position, izq: dirDe(borde, 0.8), der: dirDe(1 - borde, 0.8) });
   const { RAPIER, mundo } = fis;
 
@@ -515,7 +527,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     // Solo se lee el título de los libros y los discos.
     const t = !fuego.hay() && !enMano && !agarre && !tocando && sobre?.ficha ? sobre : null;
     const xy = t ? enPantalla(t.malla.position.clone().add(V(0, (t.libro ? t.libro.alto / 2 : 0.04) + (t.clase === "vinilo" ? 0.17 : 0), t.estado === "guardado" && t.libro ? t.libro.ancho / 2 : 0))) : [0, 0], n = t?.ficha;
-    const e: Estado = { sobre: n ? { titulo: n.titulo, autor: n.autor, x: Math.round(limitar(xy[0], 150, vw - 190)), y: Math.round(xy[1]) } : null, mano: deLibro(enMano), acercado, instrumento: acercado && (foco === "guitarra" || foco === "teclado"), noche: !alumbra(), viajando: !!viaje, agarrando: !!agarre, fuego: fuego.hay(), sinLampara: lamparaRota, desordenado: caricias > 2 || moviles.some(lejos) || cortinas.some((c) => Math.abs(c.meta) > 0.05) || yerba.hay() || !encendido || lamparaRota || mouseRoto || porta.golpes > 0 || cortados > 0 || vidrios.hay() || pedacitos.some((x) => x.hay()) || fuego.hay() || fuego.danio() || regadera.nivel() === REBALSA };
+    const e: Estado = { sobre: n ? { titulo: n.titulo, autor: n.autor, x: Math.round(limitar(xy[0], Math.min(150, vw / 2), Math.max(vw / 2, vw - 190))), y: Math.round(xy[1]) } : null, mano: deLibro(enMano), acercado, instrumento: acercado && (foco === "guitarra" || foco === "teclado"), noche: !alumbra(), viajando: !!viaje, agarrando: !!agarre, fuego: fuego.hay(), sinLampara: lamparaRota, desordenado: caricias > 2 || moviles.some(lejos) || cortinas.some((c) => Math.abs(c.meta) > 0.05) || yerba.hay() || !encendido || lamparaRota || mouseRoto || porta.golpes > 0 || cortados > 0 || vidrios.hay() || pedacitos.some((x) => x.hay()) || fuego.hay() || fuego.danio() || regadera.nivel() === REBALSA };
     const s = JSON.stringify(e);
     if (s !== ultimoEstado) { ultimoEstado = s; onEstado(e); }
   };
@@ -658,7 +670,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
 
   // ───── Agarrar y soltar ─────
   type Agarre = { m?: Movil; c?: Cortina; de?: number; meta: THREE.Vector3; q: THREE.Quaternion; punto: number[]; quieto: number; donde: THREE.Vector3; vuelca: boolean; rastro: [number, number, number][] };
-  let agarre: Agarre | null = null, toque: { x: number; y: number; m?: Movil; c?: Cortina; punto: number[]; biblio: boolean; teclado?: boolean; pochi?: boolean; frasco?: string; porta?: boolean; guitarra?: boolean; estante?: boolean; planta?: boolean; id: number; movio: boolean } | null = null;
+  let agarre: Agarre | null = null, toque: { x: number; y: number; m?: Movil; c?: Cortina; punto: number[]; biblio: boolean; teclado?: boolean; pochi?: boolean; frasco?: string; porta?: boolean; guitarra?: boolean; estante?: boolean; planta?: boolean; id: number; movio: boolean; /** Con este dedo se puede mover la vista. */ libre?: boolean; /** Ya estuvo apoyado un rato. */ firme?: boolean; cuando?: number } | null = null;
 
   const frascos = FRASCOS.map((f) => ({ ...f, x: BIB.x + f.x, y: BIB.base + f.estante * BIB.paso, z: BIB.z + BIB.fondo - 0.028 - f.r }));
   /** El frasco que está en esa dirección, y a qué distancia. */
@@ -807,10 +819,13 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   let entrada: { m: Movil; de: THREE.Vector3; t: number; paso: number; tapa: string; listo: () => void; luego?: Puesto } | null = null;
   /** La vista se acerca apenas, despacio, y vuelve. `lento` dura hasta que volvió. */
   let asomo = 0, lento = false;
+  /** A qué distancia se muestra algo del tamaño de un estuche, para que no pase de esa parte del ancho de la pantalla. */
+  const aQue = (parte: number, d: number) => Math.max(d, (0.34 * Hc * vw) / (vista.w * 2 * Math.tan((CAM.fov * Math.PI) / 360) * parte * vw));
   /** El estuche en primer plano: siempre se ve del mismo tamaño, aunque la vista esté cerca de algo. */
   const enPrimerPlano = (o: Pose) => {
-    const h = (vista.w * vh) / vw, t = performance.now() / 1000;
-    o.p.copy(cam.position).addScaledVector(dirDe((vista.x + vista.w * 0.46) / Wc, (vista.y + h * 0.47) / Hc), 1.3 * Math.max(1, Hc / vh) * (base.w / vista.w));
+    const h = (vista.w * vh) / vw, t = performance.now() / 1000, p = parada();
+    // Con la pantalla parada va a la izquierda, para que se vea salir el disco.
+    o.p.copy(cam.position).addScaledVector(dirDe((vista.x + vista.w * (p ? 0.3 : 0.46)) / Wc, (vista.y + h * (p ? 0.36 : 0.47)) / Hc), aQue(p ? 0.48 : 1, 1.3 * Math.max(1, Hc / vh) * (vw / vista.w)));
     o.q.copy(cam.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.2 + Math.sin(t * 0.9) * 0.05, 0))).multiply(FRENTE);
   };
   /** El disco adentro del estuche, y cuánto se deslizó hacia afuera. */
@@ -832,6 +847,8 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     m.cuerpo.setEnabled(false);
     m.viaje = undefined;
     m.sale = 0;
+    // Con el celular parado se entra por la ventana y la vista va sola hasta el tocadiscos: así se nota que hay más cuarto a los costados.
+    if (paseo.puede() && Math.abs(paseo.centro()[0] - EMPIEZA) < 0.12) paseo.ir(TOCADISCOS_X);
     entrada = { m, de: m.malla.position.clone(), t: -0.45, paso: m.estado === "guardado" ? 0 : 1, tapa, listo };
     m.estado = "escena";
     if (sobre === m) sobre = null;
@@ -904,10 +921,104 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     previo = p;
   };
 
+  // Con los dedos, arrastrar mueve la vista; para llevarse algo hay que dejar el dedo apoyado un instante. Con dos dedos se acerca y se aleja.
+  const APOYADO = 280, dedos = new Map<number, [number, number]>();
+  let pellizco = 0, llevando: { x: number; y: number; rastro: [number, number, number][] } | null = null, apoyo = 0, toqueVacio = { t: -1e9, x: 0, y: 0 }, ultimo: { clientX: number; clientY: number } | null = null;
+  /** Arrastrar mueve la vista: el cuarto no entra entero, o se están mirando los estantes. */
+  const seDesliza = () => (acercado ? foco === "biblioteca" : paseo.puede());
+  const entreDedos = () => { const [[ax, ay], [bx, by]] = [...dedos.values()]; return { x: (ax + bx) / 2, y: (ay + by) / 2, d: Math.max(20, Math.hypot(ax - bx, ay - by)) }; };
+  /** Un dedo tapa mucho: si no le dio a nada, vale la cosa suelta que tenga más cerca. */
+  const buscarDedo = (e: PointerEvent, punto: number[]) => {
+    const h = buscar(punto);
+    if (h.m || (acercado && foco !== "biblioteca") || Object.entries(h).some(([k, v]) => v && k !== "biblio" && k !== "planta") || (e.target as Element).closest?.("a")) return h;
+    const alcance = (e.target as Element).closest?.(".objeto") ? 19 : 26; // sobre algo que también se toca, menos
+    const [x, y] = enPagina(e), cerca = moviles.filter((m) => m.malla.visible && m.clase === "cosa" && (m.estado === "suelto")).map((m) => { const [a, b] = enPantalla(m.malla.position); return { m, a, b, d: Math.hypot(a - x, b - y) }; }).filter((c) => c.d < alcance).sort((a, b) => a.d - b.d);
+    for (const c of cerca) { const otro = buscar(lugar({ clientX: c.a, clientY: c.b })); if (otro.m === c.m) return otro; }
+    return h;
+  };
+  const apoyar = () => {
+    const t = toque;
+    if (!t || t.movio || llevando || pellizco) return;
+    t.firme = true;
+    if (t.m || t.c) { t.movio = true; navigator.vibrate?.(12); }
+    if (t.m) empezar(t.m, t.punto); else if (t.c) correrTela(t.c, t.punto, t.punto);
+  };
+  const correrTela = (c: Cortina, de: number[], punto: number[]) => {
+    const p = enCortina(de);
+    agarre = { c, de: Math.abs(p.x) - VENTANA.abierta * (1 - c.meta), meta: V(), q: new THREE.Quaternion(), punto, quieto: 0, donde: V(), vuelca: false, rastro: [] };
+    c.fila = Math.round(limitar((VENTANA.barral - p.y) / (VENTANA.barral - VENTANA.piso), 0, 1) * NB);
+  };
+  /** Devuelve si el movimiento era para mover la vista. */
+  const moverVista = (e: PointerEvent) => {
+    if (e.pointerType !== "touch" || !dedos.has(e.pointerId)) return false;
+    const antes = pellizco ? entreDedos() : null;
+    ultimo = { clientX: e.clientX, clientY: e.clientY };
+    dedos.set(e.pointerId, enPagina(e));
+    if (antes) {
+      if (dedos.size < 2 || pellizco < 0) return true;
+      const ya = entreDedos();
+      if (acercado) { if (ya.d / pellizco < 0.75) { alejar(); pellizco = -1; } }
+      else { paseo.correr(ya.x - antes.x, ya.y - antes.y); paseo.pellizcar(ya.x, ya.y, ya.d / antes.d); }
+      despertar();
+      return true;
+    }
+    const [x, y] = enPagina(e);
+    if (!llevando && toque?.libre && !toque.movio && !toque.firme && Math.hypot(e.clientX - toque.x, e.clientY - toque.y) > 8) {
+      clearTimeout(apoyo);
+      toque.movio = true;
+      llevando = { x, y, rastro: [] };
+      asomo = 0; // la entrada ya no lo acerca: ahora la vista la lleva el dedo
+    }
+    if (!llevando) return !!toque?.libre && !toque.movio && !toque.firme;
+    if (acercado) paneoY = limitar(paneoY - (y - llevando.y) / (vh * 0.7), 0, 1);
+    else paseo.correr(x - llevando.x, y - llevando.y);
+    [llevando.x, llevando.y] = [x, y];
+    llevando.rastro.push([performance.now(), x, y]);
+    if (llevando.rastro.length > 8) llevando.rastro.shift();
+    despertar();
+    return true;
+  };
+  /** Se levantó un dedo. Devuelve si estaba moviendo la vista. */
+  const soltarVista = (e: PointerEvent) => {
+    clearTimeout(apoyo);
+    if (!dedos.delete(e.pointerId)) return false;
+    ultimo = null;
+    if (pellizco) { if (!dedos.size) pellizco = 0; comerClic = performance.now(); return true; }
+    if (!llevando) return false;
+    const ya = performance.now(), r = llevando.rastro.filter((p) => ya - p[0] < 90);
+    if (!acercado && r.length > 1) { const [a, b] = [r[0], r[r.length - 1]], s = Math.max(0.012, (b[0] - a[0]) / 1000); paseo.lanzar((b[1] - a[1]) / s, (b[2] - a[2]) / s); }
+    llevando = null; toque = null;
+    comerClic = performance.now();
+    despertar();
+    return true;
+  };
+
+  /** Con los dedos no hay un cursor que avise qué se puede tocar: hasta que se tocan un par de cosas, cada tanto brilla una de las que están a la vista. */
+  let guino: { m: Movil; t: number } | null = null, tocadas = 0;
+  const guinar = () => {
+    if (tocadas > 2 || guino || toque || acercado || enMano || entrada || inactivo() || document.hidden) return;
+    const aLaVista = moviles.filter((m) => { if (m.clase !== "cosa" || m.estado !== "suelto" || !m.malla.visible) return false; const [x, y] = enPantalla(m.malla.position); return x > 20 && x < vw - 20 && y > 60 && y < vh - 20; });
+    if (aLaVista.length) { guino = { m: aLaVista[Math.floor(Math.random() * aLaVista.length)], t: 0 }; despertar(); }
+  };
+  const guinos = dedosSolo ? window.setInterval(guinar, 6000) : 0;
+
   const abajo = (e: PointerEvent) => {
     habilitarSonido();
     if (e.button || enBoton(e) || inactivo()) return;
-    const punto = lugar(e), h = buscar(punto);
+    const conDedo = e.pointerType === "touch";
+    if (conDedo) {
+      if (e.isPrimary) { dedos.clear(); pellizco = 0; llevando = null; }
+      paseo.frenar();
+      dedos.set(e.pointerId, enPagina(e));
+      if (dedos.size > 1) { // el segundo dedo: lo que se estaba haciendo con uno se deja
+        clearTimeout(apoyo);
+        if (agarre) soltar(true);
+        toque = llevando = null; tocando = false;
+        if (dedos.size === 2) { pellizco = entreDedos().d; asomo = 0; }
+        return;
+      }
+    }
+    const punto = lugar(e), h = conDedo ? buscarDedo(e, punto) : buscar(punto);
     if (enMano && h.m !== enMano) { // con un libro en la mano, tocar un lugar es dejarlo ahí
       const m = enMano;
       empezar(m, punto);
@@ -916,15 +1027,17 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
       e.preventDefault();
       return;
     }
-    toque = { x: e.clientX, y: e.clientY, ...h, punto, id: e.pointerId, movio: false };
+    toque = { x: e.clientX, y: e.clientY, ...h, punto, id: e.pointerId, movio: false, libre: conDedo && seDesliza(), cuando: e.timeStamp };
+    if (toque.libre) { clearTimeout(apoyo); apoyo = window.setTimeout(apoyar, APOYADO); }
     if (h.teclado && acercado) tocando = tocar(punto);
     if (h.m || h.c || h.biblio || h.teclado || h.pochi || h.porta || h.guitarra || h.estante || h.planta) { marco.setPointerCapture(e.pointerId); e.preventDefault(); }
     else if (acercado) toque.biblio = false;
   };
   const mover = (e: PointerEvent) => {
     if (inactivo()) return;
+    if (moverVista(e)) return;
     const punto = lugar(e);
-    if (e.pointerType !== "touch" || toque) paneoY = limitar((enPagina(e)[1] / vh - 0.15) / 0.7, 0, 1);
+    if (e.pointerType !== "touch" || (toque && !toque.libre)) paneoY = limitar((enPagina(e)[1] / vh - 0.15) / 0.7, 0, 1);
     if (acercado) despertar();
     cursor = punto;
     rasguear(punto);
@@ -932,11 +1045,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     if (toque && !toque.movio && Math.hypot(e.clientX - toque.x, e.clientY - toque.y) > 6) {
       toque.movio = true;
       if (toque.m) empezar(toque.m, punto);
-      else if (toque.c) {
-        const p = enCortina(toque.punto);
-        agarre = { c: toque.c, de: Math.abs(p.x) - VENTANA.abierta * (1 - toque.c.meta), meta: V(), q: new THREE.Quaternion(), punto, quieto: 0, donde: V(), vuelca: false, rastro: [] };
-        toque.c.fila = Math.round(limitar((VENTANA.barral - p.y) / (VENTANA.barral - VENTANA.piso), 0, 1) * NB);
-      }
+      else if (toque.c) correrTela(toque.c, toque.punto, punto);
     }
     if (agarre) {
       agarre.punto = punto;
@@ -950,11 +1059,19 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   };
   const enCortina = (punto: number[]) => { const d = apuntar(punto); return cam.position.clone().addScaledVector(d, (VENTANA.z + 0.02 - cam.position.z) / d.z).sub(V(VENTANA.x)); };
   const arriba = (e: PointerEvent) => {
+    if (soltarVista(e)) return;
     const t = toque;
     if (!t || t.id !== e.pointerId) return;
     toque = null;
     if (tocando) { tocando = false; ultimaTecla = -1; comerClic = performance.now(); avisar(); return; }
-    if (agarre) soltar(Math.hypot(e.clientX - t.x, e.clientY - t.y) < 6);
+    const quieto = Math.hypot(e.clientX - t.x, e.clientY - t.y) < 6;
+    // Si el teléfono viene lento, un toque corto puede llegar tarde y pasar por un dedo apoyado: vale la hora en que se levantó.
+    if (t.firme && quieto && e.type === "pointerup" && e.timeStamp - t.cuando! < APOYADO) {
+      if (agarre?.m && agarre.m.clase !== "cosa") { const { m } = agarre; agarre = null; guardar = false; devolver(m); } else if (agarre) soltar(true);
+      t.movio = false;
+    }
+    if (agarre?.m && t.firme && quieto && agarre.m.clase !== "cosa") { const { m } = agarre; agarre = null; guardar = false; devolver(m); } // lo levantó y no lo llevó a ningún lado
+    else if (agarre) soltar(quieto);
     else if (e.type === "pointerup" && !t.movio) {
       if (t.porta) golpearPorta();
       else if (t.planta) regar();
@@ -975,9 +1092,14 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
       else if (t.frasco) onFrasco(t.frasco);
       else if (acercado && !t.biblio && !t.teclado && !t.guitarra) alejar();
       else if (t.biblio && !acercado) acercar();
+      else if (t.libre && !acercado && !(e.target as Element).closest?.(".objeto, a")) { // en la pared, dos toques seguidos acercan o vuelven
+        const [x, y] = enPagina(e), ya = performance.now();
+        if (ya - toqueVacio.t < 340 && Math.hypot(x - toqueVacio.x, y - toqueVacio.y) < 40) { paseo.doble(x, y); toqueVacio.t = -1e9; } else toqueVacio = { t: ya, x, y };
+      }
       if (t.m || t.c || t.biblio || t.teclado || t.pochi || t.porta || t.guitarra || t.estante || t.planta) comerClic = performance.now();
     }
     if (t.movio) comerClic = performance.now();
+    if (t.m) tocadas++;
     marco.dataset.cursor = "";
     despertar();
     avisar();
@@ -1002,7 +1124,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
       if (m.estado === "afuera") continue;
       if (m.estado === "guardado") { const saca = m === sobre && (m.clase === "vinilo" ? 0.07 : acercado && m.clase === "libro" ? 0.05 : 0); m.sale += (+saca - m.sale) * Math.min(1, dt * 14); pose.p.copy(m.hogar.p).z += m.sale; pose.q.copy(m.hogar.q); if (Math.abs(+saca - m.sale) > 0.0004) mueve = true; }
       else if (m.estado === "mano") {
-        const t = performance.now() / 1000, d = (m.clase === "vinilo" ? 1.25 : 1.02) * Math.max(1, (Hc / vh) * 1), dir = dirDe((base.x + vw * (vw > 900 ? 0.44 : 0.5)) / Wc, (base.y + vh * 0.47) / Hc);
+        const t = performance.now() / 1000, d = aQue(parada() ? 0.7 : 1, (m.clase === "vinilo" ? 1.25 : 1.02) * Math.max(1, Hc / vh) * (vw / base.w)), dir = dirDe((base.x + base.w * (vw > 900 ? 0.44 : 0.5)) / Wc, (base.y + base.h * (parada() ? 0.38 : 0.47)) / Hc);
         pose.p.copy(cam.position).addScaledVector(dir, d);
         pose.p.y += Math.sin(t * 1.3) * 0.004;
         pose.q.copy(cam.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler((paneoY - 0.5) * 0.35, 0.22 + Math.sin(t * 0.7) * 0.06, 0))).multiply(FRENTE);
@@ -1161,9 +1283,21 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     if (lento && !asomo && !vista.k) lento = false;
     if (acercado && Math.abs(paneoY - paneo) > 0.001) { paneo += (paneoY - paneo) * Math.min(1, dt * 5); mueve = true; }
     { // Si ya se estaba mirando algo de cerca, la vista se corre hasta lo otro.
-      const { w, x, y: [a, b] } = FOCOS[foco], c = calmo || vista.k < 0.02 ? 1 : Math.min(1, dt * 5);
+      const { w, x, y: [a, b] } = focoDe(foco), c = calmo || vista.k < 0.02 ? 1 : Math.min(1, dt * 5);
       if (Math.abs(mira.w - w) + Math.abs(mira.x - x) + Math.abs(mira.a - a) < 0.0004 || c === 1) Object.assign(mira, { w, x, a, b });
       else { mira.w += (w - mira.w) * c; mira.x += (x - mira.x) * c; mira.a += (a - mira.a) * c; mira.b += (b - mira.b) * c; mueve = true; }
+    }
+    if (agarre?.m && ultimo && toque?.libre && !acercado) { // lo que se lleva hasta el borde arrastra la vista
+      const [x] = enPagina(ultimo), b = vw * 0.16, falta = x < b ? 1 - x / b : x > vw - b ? -(1 - (vw - x) / b) : 0;
+      if (falta) { paseo.correr(falta * dt * 620, 0); encuadrar(); agarre.punto = lugar(ultimo); }
+    }
+    if (paseo.paso(dt)) mueve = true;
+    if (guino) {
+      guino.t += real;
+      const sigue = guino.t < 1.5 && !toque && !acercado && guino.m.estado === "suelto";
+      guino.m.mat.propios.resalta.value = sigue ? 0.42 * Math.sin((guino.t / 1.5) * Math.PI) ** 2 : 0;
+      if (!sigue) guino = null;
+      mueve = true;
     }
     encuadrar();
     // Prendida y en su lugar, el cuarto está de día; si se la llevan, alumbra por donde anda.
@@ -1278,7 +1412,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     /** El bollo se vuelve a arrugar. */
     arrugar: () => arrugado(0.35),
     /** Diez segundos con la habitación derretida. */
-    viajar: () => { terminarViaje(); acercado = false; vista.k = 0; encuadrar(); viaje = crearViaje(u, marco, calmo); marco.classList.add("viajando"); despertar(); avisar(); },
+    viajar: () => { terminarViaje(); acercado = false; vista.k = 0; paseo.frenar(); encuadrar(); viaje = crearViaje(u, marco, calmo); marco.classList.add("viajando"); despertar(); avisar(); },
     /** Cuántos muñecos quedaron sin cabeza. */
     cortar: (n: number) => { cortados = limitar(n, 0, 3); munecos.dejar(cortados); if (cortados === 3) lograr("serpiente"); guardarEstado(); despertar(); avisar(); },
     cortados: () => cortados,
@@ -1292,12 +1426,14 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     cielo,
     /** Para las pruebas automáticas. */
     teclas: () => [0.3, TECLADO.blancas - 0.7, 14.5].map((i) => enPantalla(V(-TECLADO.largo / 2 + 0.02 + i * anchoTecla, TECLADO.alto + 0.005, TECLADO.zTeclas + 0.05).applyQuaternion(qTec).add(oTec))),
-    mirar: () => ({ moviles: moviles.map((m) => ({ id: m.id, album: m.album, estado: m.estado, p: m.malla.position.toArray().map((n) => +n.toFixed(3)), xy: enPantalla(m.malla.position).map(Math.round), lomo: m.album && enPantalla(m.malla.position.clone().add(V(0, 0, VINILOS.find((v) => v.id === m.id)!.ancho / 2))), viaja: !!m.viaje, duerme: m.cuerpo.isSleeping() })), cortinas: cortinas.map((c) => +c.x[15].toFixed(2)), quieto: !pedido, calidad: nitidez.nivel(), acercado, zoom: +vista.k.toFixed(2), entrando: entrada?.paso ?? null, exhibido: exhibido?.album ?? null, lamparaRota, mouseRoto, alumbra: alumbra(), vidrios: vidrios.piezas.map((v) => v.estado), porta: porta.golpes, xyPorta: enPantalla(porta.malla.position), cortados, xyEscritos: (({ malla, libro }) => enPantalla(malla.position.clone().add(V(0.012, 0, libro!.ancho / 2))))(moviles.find((m) => m.id === ESCRITOS)!), xyEstante: enPantalla(munecos.grupo.position.clone().add(V(0.2, 0.12, 0))), cortinasQuemadas: +fuego.cortinas().toFixed(2), logrados: [...logrados], arden: moviles.filter((m) => m.mat.propios.ascua.value > 0 && m.dura).map((m) => m.id), quemados: moviles.filter((m) => m.mat.propios.carbon.value > 0.3).length, viaje: !!viaje, frascos: frascos.map((f) => enPantalla(V(f.x, f.y + f.alto * 0.4, f.z + f.r))), fuego: Math.round(fuego.total()), yerba: yerba.malla.count, carga: +carga.toFixed(2), encendido, chicas: chicas.mirar(), tocadiscos: tocadiscos.mirar(), agua: regadera.nivel(), regando: regadera.regando(), xyPlanta: enPantalla(V(MONSTERA.x, 0.15, MONSTERA.z + 0.13)), pochi: pochi.enCasa(), caricias, ocupada: pochi.ocupada(), xyPochi: enPantalla(pochi.grupo.position.clone().add(V(0, 0.1, 0))) }),
+    mirar: () => ({ moviles: moviles.map((m) => ({ id: m.id, album: m.album, estado: m.estado, p: m.malla.position.toArray().map((n) => +n.toFixed(3)), xy: enPantalla(m.malla.position).map(Math.round), lomo: m.album && enPantalla(m.malla.position.clone().add(V(0, 0, VINILOS.find((v) => v.id === m.id)!.ancho / 2))), viaja: !!m.viaje, duerme: m.cuerpo.isSleeping() })), cortinas: cortinas.map((c) => +c.x[15].toFixed(2)), quieto: !pedido, calidad: nitidez.nivel(), acercado, zoom: +vista.k.toFixed(2), centro: paseo.centro()[0], aumento: paseo.aumento(), entrando: entrada?.paso ?? null, exhibido: exhibido?.album ?? null, lamparaRota, mouseRoto, alumbra: alumbra(), vidrios: vidrios.piezas.map((v) => v.estado), porta: porta.golpes, xyPorta: enPantalla(porta.malla.position), cortados, xyEscritos: (({ malla, libro }) => enPantalla(malla.position.clone().add(V(0.012, 0, libro!.ancho / 2))))(moviles.find((m) => m.id === ESCRITOS)!), xyEstante: enPantalla(munecos.grupo.position.clone().add(V(0.2, 0.12, 0))), cortinasQuemadas: +fuego.cortinas().toFixed(2), logrados: [...logrados], arden: moviles.filter((m) => m.mat.propios.ascua.value > 0 && m.dura).map((m) => m.id), quemados: moviles.filter((m) => m.mat.propios.carbon.value > 0.3).length, viaje: !!viaje, frascos: frascos.map((f) => enPantalla(V(f.x, f.y + f.alto * 0.4, f.z + f.r))), fuego: Math.round(fuego.total()), yerba: yerba.malla.count, carga: +carga.toFixed(2), encendido, chicas: chicas.mirar(), tocadiscos: tocadiscos.mirar(), agua: regadera.nivel(), regando: regadera.regando(), xyPlanta: enPantalla(V(MONSTERA.x, 0.15, MONSTERA.z + 0.13)), pochi: pochi.enCasa(), caricias, ocupada: pochi.ocupada(), xyPochi: enPantalla(pochi.grupo.position.clone().add(V(0, 0.1, 0))) }),
     destruir: () => {
       vivo = false;
       cancelAnimationFrame(pedido);
       clearTimeout(espera);
+      clearTimeout(apoyo);
       clearInterval(reloj);
+      clearInterval(guinos);
       document.removeEventListener("visibilitychange", callarse);
       sonarLluvia(0);
       ro.disconnect();

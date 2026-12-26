@@ -169,7 +169,7 @@ src/
     habitacion.css
     Discoteca, Reproductor, Letras, Foto, Frasco, Gajo, Guillotina, ListaGajos, Pizarron (.tsx)
     Puerta.tsx, usePuerta.ts   lo que se ve antes del cuarto en el celular, y la landing
-    pantalla.ts              dónde está el dedo y cada cosa, también con la página girada en el celular
+    pantalla.ts              dónde está el dedo y cada cosa, y si el celular está parado
     vivo/
       cuarto.ts                el motor: mouse, física, estado, dibujo de cada cuadro
       medidas.js               medidas y lugares; las usa también arte/
@@ -230,9 +230,9 @@ await nav.close();
 
 ## Antes de cambiar algo
 
-**Celular.** Con el teléfono parado, la página entera se dibuja girada un cuarto de vuelta, para verla acostada como en el monitor ("Celular", al final de `habitacion.css`). Por eso: en el CSS va `calc(50 * var(--vh))` en lugar de `50vh` (y `--vw`), y para saber dónde está el dedo o un elemento se usa `pantalla.ts`, no `clientX` ni `getBoundingClientRect`.
+**Celular.** Con el teléfono parado, el cuarto ocupa todo el alto y se ve una parte: se desliza con un dedo hacia los costados, se pellizca para acercar o alejar, y dos toques en la pared acercan o vuelven. Esa ventana es `vivo/paseo.ts`. Como arrastrar mueve la vista, para llevarse algo hay que dejar el dedo apoyado un instante (`APOYADO`, en `vivo/cuarto.ts`), y si se lo lleva hasta el borde la vista lo sigue. Tocar cerca de algo chico vale como tocarlo, y hasta que se tocan un par de cosas, cada tanto brilla una. Lo que se abre (discos, letras, libro, fichas) va de arriba a abajo: "Celular parado", al final de `habitacion.css`. En el CSS va `calc(50 * var(--vh))` en lugar de `50vh`, porque en el teléfono la barra del navegador cambia el alto. Acostado se ve como en el monitor.
 
-En el celular primero está la landing, blanca y casi vacía: lo mismo que dice el pizarrón (`data/pizarron.ts`), las redes y la puertita para entrar al cuarto (`Puerta.tsx`; las reglas, en `usePuerta.ts`). La puerta tiene el contorno de la mandarina, con sus hojas, y adentro está negro. El único color es el reflejo que la cruza y la mandarina, que sale cada 15 segundos (los tiempos, en `puerta.css`). Al tocarla, la vista se mete por la puerta y el cuarto gira hasta quedar de costado (`cruzar`). En Android entra a pantalla completa y queda acostada a la fuerza. En iPhone eso no existe: si al acostarlo la pantalla gira, la rotación no está bloqueada y se vuelve a la landing, que explica cómo bloquearla. En la compu, la landing se ve en `/#pizarron`.
+En el celular primero está la landing, blanca y casi vacía: lo mismo que dice el pizarrón (`data/pizarron.ts`), las redes y la puertita para entrar al cuarto (`Puerta.tsx`; las reglas, en `usePuerta.ts`). La puerta tiene el contorno de la mandarina, con sus hojas, y adentro está negro. El único color es el reflejo que la cruza y la mandarina, que sale cada 15 segundos (los tiempos, en `puerta.css`). Al tocarla, la vista se mete por la puerta (`cruzar`), aparece frente a la ventana y va sola hasta el tocadiscos: así se nota que hay más cuarto a los costados. En la compu, la landing se ve en `/#pizarron`.
 
 - **Estilo:** ilustración a tinta, cálida, lo-fi. Lo nuevo tiene que parecer dibujado con el resto; por eso todo pasa por `sombreado.ts` o `tinta.ts`.
 - **Código y textos en español**, con voseo en lo que se lee en pantalla.

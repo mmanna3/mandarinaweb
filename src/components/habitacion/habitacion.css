@@ -1,7 +1,7 @@
 .habitacion {
   /* Un centésimo del ancho y del alto de la página. Se usan en lugar de vw y vh porque en el celular parado van cambiados. */
   --vw: 1vw;
-  --vh: 1vh;
+  --vh: 1dvh;
   --papel: #f3ead8;
   --tinta: #2a1e16;
   --laton-1: #e6c57e;
@@ -50,6 +50,8 @@
 
 .cuarto { touch-action: none; user-select: none; -webkit-user-select: none; }
 .cuarto__camara { position: absolute; inset: 0; transform-origin: 0 0; }
+/* Alejado del todo sobra lugar: lo que se mueve no sale del cuarto. */
+.cuarto__camara.de-lejos { clip-path: inset(0); }
 .cuarto__img { display: block; width: 100%; height: 100%; max-width: none; }
 .cuarto img { pointer-events: none; -webkit-user-drag: none; }
 
@@ -427,6 +429,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 /* Las tapas flotando: salen del tocadiscos y cada una va a su lugar. */
 .tapas { position: absolute; inset: 0; transition: opacity 0.35s, visibility 0.35s; }
 .tapas--lejos { opacity: 0; visibility: hidden; }
+.suelta, .hoja { --x: var(--ax); --y: var(--ay); }
 .suelta {
   --w: min(calc(14.5 * var(--vw)), calc(23 * var(--vh)));
   z-index: calc(20 - var(--i));
@@ -636,10 +639,6 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 
 /* ───────────── Celular ───────────── */
 
-/* Con el teléfono parado, la página va girada: entra el cuarto completo y se mira acostándolo. Ver pantalla.ts. */
-@media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) {
-  .habitacion { --vw: 1dvh; --vh: 1vw; inset: 0 auto auto 100vw; width: 100dvh; height: 100vw; transform: rotate(90deg); transform-origin: 0 0; }
-}
 /* Acostado, de alto hay menos de la mitad que en un monitor: lo que va encima del cuarto se achica. */
 @media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px) {
   .silencio { left: 10px; bottom: 10px; width: 30px; height: 30px; }
@@ -656,4 +655,68 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
   .suelta { --w: min(calc(14.5 * var(--vw)), calc(24 * var(--vh))); }
   .suelta--larga { --w: min(calc(17 * var(--vw)), calc(28 * var(--vh))); }
   .suelta__titulo { padding: 1px 7px 3px; max-width: 112%; font-size: 15px; line-height: 0.85; bottom: -7px; }
+}
+
+/* ───────────── Celular parado ───────────── */
+
+/* Del cuarto se ve una parte y se desliza hacia los costados (vivo/paseo.ts). Lo que se abre va de arriba a abajo. */
+@media (orientation: portrait) and (max-width: 600px) {
+  .silencio { width: 40px; height: 40px; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .silencio svg { width: 24px; height: 24px; }
+  .redes { top: 10px; right: 112px; gap: 8px; }
+  .redes a { width: 36px; height: 36px; }
+  .redes svg { width: 21px; height: 21px; }
+  .gajos { top: 11px; right: 12px; scale: 0.9; }
+  .papelito { font-size: 23px; }
+  .papelito--volver, .papelito--ordenar { left: auto; right: 14px; bottom: 16px; }
+
+  .libro-mano { left: 50%; top: auto; bottom: 76px; translate: -50% 0; width: min(330px, calc(84 * var(--vw))); padding: 18px 20px; font-size: 22px; }
+  .libro-mano h2 { font-size: 31px; }
+  .guillotina__ficha { width: max-content; max-width: calc(88 * var(--vw)); }
+  .guillotina__ficha p { white-space: normal; }
+
+  .foto figure { width: calc(92 * var(--vw)); padding: 12px 12px 0; }
+  .foto figcaption { font-size: 27px; }
+  .foto figcaption a { font-size: 22px; }
+  .foto__paso { top: auto; bottom: calc(9 * var(--vh)); }
+  .foto__paso--antes { left: 26%; }
+  .foto__paso--despues { right: 26%; }
+
+  .reproductor__fondo { background: linear-gradient(transparent 30%, rgba(24, 12, 6, 0.6) 62%); }
+  .ficha-disco { --t: min(calc(4.05 * var(--vw)), calc(2.7 * var(--vh))); top: auto; bottom: 68px; translate: -50% 0; }
+
+  .suelta, .hoja { --x: var(--px); --y: var(--py); }
+  .suelta, .suelta--larga { --w: min(calc(27 * var(--vw)), calc(14.5 * var(--vh))); }
+  .suelta__titulo { font-size: 17px; }
+  .estuche { --l: min(calc(61 * var(--vw)), calc(38 * var(--vh))); --t: min(calc(5.7 * var(--vw)), calc(3.3 * var(--vh))); padding: 54px 12px 60px; }
+  .estuche--largo { --l: min(calc(52 * var(--vw)), calc(27 * var(--vh))); --t: min(calc(5 * var(--vw)), calc(2.7 * var(--vh))); flex-direction: column; gap: calc(var(--t) * 0.9); }
+  .estuche--largo .estuche__ficha { text-align: center; }
+  .estuche--largo .estuche__acciones { justify-content: center; }
+  .estuche .redondo, .lectura .redondo, .escritos .redondo { position: absolute; z-index: 6; bottom: 14px; }
+
+  .hoja { --w: min(calc(29 * var(--vw)), calc(17.5 * var(--vh))); }
+  .lectura { --abajo: 74px; padding: 22px 12px var(--abajo); }
+  .lectura > .redondo:first-of-type, .escritos > .redondo:first-of-type { left: 30%; }
+  .lectura > .redondo:last-of-type, .escritos > .redondo:nth-of-type(2) { right: 30%; }
+  .cuaderno, .cuaderno--doble { --r: clamp(17px, calc((100 * var(--vw) - 92px) / (var(--largo) * 0.4)), 29px); width: 100%; }
+  .cuaderno__hojas { flex-direction: column; gap: 0; }
+  .pagina { flex: none; padding: calc(var(--r) * 1.6) 18px calc(var(--r) * 1.6) 40px; }
+  .pagina:not(:last-child) { padding-bottom: 0; }
+  .pagina + .pagina { translate: 0; rotate: none; padding-top: 0; }
+  .pagina + .pagina .pagina__cabeza { height: var(--r); }
+  .pagina + .pagina .pagina__anio { position: absolute; right: 18px; bottom: calc(var(--r) * 1.6); }
+  .cuaderno__play { right: 6px; bottom: -14px; }
+  .cuaderno__cerrar { top: -10px; right: -2px; }
+
+  .bollo__hoja { --columnas: 1 !important; max-width: calc(96 * var(--vw)); --r: clamp(17px, calc((96 * var(--vw) - 60px) / (var(--largo) * 0.4)), 28px); }
+  .bollo__texto { padding-inline: 38px 20px; }
+
+  /* Una página por vez. */
+  .tomo { flex: none; --alto: min(calc(136 * var(--vw)), calc(74 * var(--vh))); }
+  .tomo--abierto { transform: translateX(-25%); }
+  .tomo--abierto.tomo--izquierda { transform: translateX(25%); }
+
+  .gajo--lista canvas { left: 0; top: -22%; }
+  .lista-gajos { left: 50%; top: auto; bottom: 66px; translate: -50% 0; width: calc(88 * var(--vw)); max-height: calc(52 * var(--vh)); padding: 18px 22px; font-size: 25px; }
+  .gajo__texto { top: 11%; }
 }

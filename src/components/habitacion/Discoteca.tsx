@@ -23,6 +23,8 @@ const LUGARES = [
   [14, 53, 4], [32, 50, -4], [50.5, 54, 3], [68, 50, -3], [87, 54, 5],
   [20, 80, 4], [40, 82, -4], [60, 79, 3], [80, 82, -3],
 ] as const;
+/** Lo mismo con el celular parado: tres por fila. */
+const PARADOS = [[20, 15, -5], [51, 13, 3], [81, 16, -3], [19, 32.5, 4], [50, 31, -3], [80, 33.5, 5], [20, 50, -4], [51, 49, 4], [81, 51, -3], [19, 67.5, 3], [50, 66.5, -4], [80, 68.5, 3], [34, 85, -3], [66, 85.5, 4]] as const;
 /** Cuánto tarda en irse esta pantalla cuando el disco sale para el tocadiscos. */
 const SE_VA = 420;
 
@@ -47,9 +49,9 @@ export function Discoteca({ inicial, puesto, onCerrar, onLetra, onEscuchar }: Pr
 
       <div className={`tapas${elegido ? " tapas--lejos" : ""}`} inert={!!elegido}>
         {TAPAS.map((d, i) => {
-          const [x, y, giro] = LUGARES[i % LUGARES.length];
+          const [x, y, giro] = LUGARES[i % LUGARES.length], [px, py] = PARADOS[i % PARADOS.length];
           return (
-            <button key={d.id} type="button" className={`suelta${d.temas.length > 1 ? " suelta--larga" : ""}`} style={{ "--x": x, "--y": y, "--giro": `${giro}deg`, "--i": i } as CSSProperties} onClick={() => setElegido(d)} aria-label={`Ver ${d.titulo}, ${anio(d.fecha)}`}>
+            <button key={d.id} type="button" className={`suelta${d.temas.length > 1 ? " suelta--larga" : ""}`} style={{ "--ax": x, "--ay": y, "--px": px, "--py": py, "--giro": `${giro}deg`, "--i": i } as CSSProperties} onClick={() => setElegido(d)} aria-label={`Ver ${d.titulo}, ${anio(d.fecha)}`}>
               <span className="suelta__flota">
                 <img ref={(el) => { if (el) tapas.current.set(d.id, el); }} src={tapa(d)} alt="" draggable={false} />
                 <span className="suelta__titulo">{d.titulo}</span>

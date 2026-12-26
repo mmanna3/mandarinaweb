@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { HOJAS, type Pagina } from "./papeles";
+import { parada } from "./pantalla";
 import { Tinta } from "./Tinta";
 
 const Cara = ({ pagina: p }: { pagina?: Pagina }) => p && (
@@ -11,9 +12,15 @@ const Cara = ({ pagina: p }: { pagina?: Pagina }) => p && (
 
 /** El libro de los escritos propios. La hoja 0 es la tapa, que se abre sola. */
 export function Escritos({ onCerrar }: { onCerrar: () => void }) {
-  const [vueltas, setVueltas] = useState(0), ultima = HOJAS.length + (HOJAS[HOJAS.length - 1][1] ? 1 : 0);
-  const pasar = useCallback((n: number) => setVueltas((v) => Math.min(ultima, Math.max(1, v + n))), [ultima]);
-  useEffect(() => { const t = setTimeout(() => setVueltas((v) => Math.max(1, v)), 650); return () => clearTimeout(t); }, []);
+  const [{ vueltas, derecha }, setLugar] = useState({ vueltas: 0, derecha: true }), ultima = HOJAS.length + (HOJAS[HOJAS.length - 1][1] ? 1 : 0);
+  /** Con el celular parado se ve una página por vez: primero la izquierda y después la derecha. */
+  const pasar = useCallback((n: number) => setLugar(({ vueltas: v, derecha: d }) => {
+    if (parada() && n > 0 && !d && v <= HOJAS.length) return { vueltas: v, derecha: true };
+    if (parada() && n < 0 && d && v > 1 && HOJAS[v - 2][1]) return { vueltas: v, derecha: false };
+    const va = Math.min(ultima, Math.max(1, v + n));
+    return va === v ? { vueltas: v, derecha: d } : { vueltas: va, derecha: n < 0 || !HOJAS[va - 2]?.[1] };
+  }), [ultima]);
+  useEffect(() => { const t = setTimeout(() => setLugar((l) => ({ ...l, vueltas: Math.max(1, l.vueltas) })), 650); return () => clearTimeout(t); }, []);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") onCerrar(); else if (e.key === "ArrowRight") pasar(1); else if (e.key === "ArrowLeft") pasar(-1); };
     window.addEventListener("keydown", tecla);
@@ -23,7 +30,7 @@ export function Escritos({ onCerrar }: { onCerrar: () => void }) {
   return (
     <div className="escritos" role="dialog" aria-modal="true" aria-label="Libro de escritos" onClick={(e) => e.target === e.currentTarget && onCerrar()}>
       <button type="button" className="redondo" onClick={() => pasar(-1)} disabled={vueltas < 2} aria-label="Hoja anterior">‹</button>
-      <div className={`tomo${vueltas ? " tomo--abierto" : ""}`}>
+      <div className={`tomo${vueltas ? " tomo--abierto" : ""}${derecha ? "" : " tomo--izquierda"}`}>
         <div className="tomo__contratapa" />
         {/* La hoja `i` se da vuelta sobre el lomo; las que ya pasaron quedan apiladas a la izquierda. */}
         {[null, ...HOJAS].map((hoja, i) => {

@@ -92,8 +92,8 @@ export function crearGuillotina({ lienzo, cortados, onCorte, onListo }: Opciones
     poses();
     copos.forEach((c, i) => { if (c.tam) { c.v.y -= 2.6 * dt; c.v.multiplyScalar(1 - dt * 1.6); c.p.addScaledVector(c.v, dt); if (c.p.y < 0.008 && Math.abs(c.p.x) < ESTANTE.largo / 2 && c.p.z > 0 && c.p.z < ESTANTE.fondo) { c.p.y = 0.008; c.v.set(0, 0, 0); } else c.giro += dt * 3; } pelusas.setMatrixAt(i, M.compose(S.copy(c.p).setZ(c.p.z - ESTANTE.fondo / 2), Q.setFromEuler(E.set(c.giro, c.giro * 0.7, 0)), V(c.tam, c.tam * 0.8, c.tam))); });
     pelusas.instanceMatrix.needsUpdate = true;
-    const lejos = Math.max(1, 1.6 / cam.aspect), va = entre(hora, 0, 1.1);
-    cam.position.set(0.75 + Math.sin(hora * 0.4) * 0.04, 2.15 + 0.35 * (1 - va), (7.7 + 1.8 * (1 - va)) * lejos); cam.lookAt(0.5, 0.86, 0); cam.updateMatrixWorld();
+    const lejos = Math.max(1, (cam.aspect < 1 ? 1.95 : 1.6) / cam.aspect), va = entre(hora, 0, 1.1);
+    cam.position.set(0.75 + Math.sin(hora * 0.4) * 0.04, 2.15 + 0.35 * (1 - va), (7.7 + 1.8 * (1 - va)) * lejos); cam.lookAt(0.5, cam.aspect < 1 ? 0.1 : 0.86, 0); /* parado, la ficha va abajo */ cam.updateMatrixWorld();
     tinta.dibujar(cam);
   };
   const medir = () => { const { clientWidth: w, clientHeight: h } = lienzo; if (w < 1 || h < 1) return; r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.setSize(w, h, false); tinta.medir(); cam.aspect = w / h; cam.updateProjectionMatrix(); };

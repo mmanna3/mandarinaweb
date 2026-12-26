@@ -1,4 +1,4 @@
-/* La landing: una hoja en blanco, lo mínimo escrito y la puertita. Va afuera de .habitacion porque en el celular esa se dibuja girada, y esto no. */
+/* La landing: una hoja en blanco, lo mínimo escrito y la puertita. */
 .landing { position: fixed; inset: 0; z-index: 100; overflow: hidden; container-type: size; background: #fff; color: #111; font: 400 var(--t)/1.25 var(--font-birome), cursive; --t: clamp(24px, 7.4vw, 34px); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
 @media not ((pointer: coarse) and (max-width: 600px)) { @media not ((pointer: coarse) and (max-height: 500px)) { .landing--sin-saber { display: none; } } }
 .landing :focus-visible { outline: 1.5px solid #111; outline-offset: 5px; }
@@ -12,13 +12,6 @@
 .landing .landing__paso svg { position: absolute; left: -2%; top: 18%; width: 104%; height: 60%; stroke: #8a8a8a; }
 .landing nav { display: grid; justify-items: start; margin-top: 1.1em; font-size: 0.84em; color: #666; }
 .landing nav a { padding: 0.14em 0; }
-.landing__nota { font-size: 1.3em; line-height: 1.05; }
-.landing__nota span { display: block; margin-top: 0.4em; font-size: 0.76em; line-height: 1.05; }
-.landing .landing__boton { display: block; width: 3.4em; height: 3.4em; margin: 0.45em 0 0 1.2em; stroke: #fff; stroke-width: 1.7px; }
-.landing__boton circle { fill: #111; stroke: none; }
-.landing__boton rect { fill: #fff; stroke: none; }
-/* La flecha va del mensaje a la puerta. */
-.landing .landing__flecha { position: absolute; left: 52%; top: 105%; width: 2em; height: 2.3em; stroke-width: 1.8px; }
 
 /* Descolgada y a un costado: hay que encontrarla. */
 .puertita { --w: calc(var(--t) * 1.75); position: absolute; left: 67cqw; top: 67cqh; width: calc(var(--w) * 1.4); aspect-ratio: 150 / 165; border: 0; background: none; perspective: calc(var(--w) * 5); rotate: 11deg; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -62,6 +55,5 @@
 @media (orientation: landscape) {
   .landing { --t: clamp(19px, 6.9vh, 40px); }
   .landing__texto { left: 11cqw; top: 9cqh; }
-  .landing__nota { position: fixed; left: 52cqw; top: 13cqh; width: 42cqw; }
   .puertita { left: 80cqw; top: 53cqh; }
 }

@@ -10,24 +10,13 @@ const REDES = [
   ["instagram", "https://instagram.com/mandarina.extrema"],
 ] as const;
 
-/** Se mete por la puertita y, con el celu parado, el cuarto aparece derecho y gira hasta quedar de costado. */
-async function cruzar(landing: HTMLElement, gira: boolean) {
-  // Con "Reducir movimiento" no hay viaje ni giro, solo un fundido. Lo chiquito (la puerta, la mandarina) se mueve igual.
+/** Se mete por la puertita: la landing se agranda desde ahí hasta que se ve el cuarto. */
+async function cruzar(landing: HTMLElement) {
+  // Con "Reducir movimiento" no hay viaje, solo un fundido. Lo chiquito (la puerta, la mandarina) se mueve igual.
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { await landing.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, fill: "forwards" }).finished.catch(() => {}); return; }
-  const p = landing.querySelector(".puertita")!.getBoundingClientRect(), cuarto = document.querySelector<HTMLElement>(".habitacion")!;
-  const x = p.x + p.width / 2, y = p.y + p.height / 2;
+  const p = landing.querySelector(".puertita")!.getBoundingClientRect(), x = p.x + p.width / 2, y = p.y + p.height / 2;
   landing.style.transformOrigin = `${x}px ${y}px`;
-  const fin = [landing.animate([{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.62 }, { transform: `translate(${innerWidth / 2 - x}px, ${innerHeight / 2 - y}px) scale(13)`, opacity: 0 }], { duration: 700, easing: "cubic-bezier(0.5, 0, 0.75, 0.6)", fill: "forwards" })];
-  if (gira) {
-    // El cuarto girado mide `largo` por `corto`. En cada ángulo se agranda lo justo para que no asomen los bordes.
-    const largo = cuarto.offsetWidth, corto = cuarto.offsetHeight;
-    const pasos = Array.from({ length: 19 }, (_, i) => {
-      const a = (i / 18) * (Math.PI / 2), s = Math.sin(a) + (largo / corto) * Math.cos(a);
-      return { transform: `translate(${-corto / 2}px, ${largo / 2}px) rotate(${i * 5}deg) scale(${s}) translate(${-largo / 2}px, ${-corto / 2}px)` };
-    });
-    fin.push(cuarto.animate(pasos, { duration: 1000, delay: 480, easing: "cubic-bezier(0.55, 0, 0.25, 1)", fill: "backwards" }));
-  }
-  await Promise.all(fin.map((f) => f.finished)).catch(() => {});
+  await landing.animate([{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.62 }, { transform: `translate(${innerWidth / 2 - x}px, ${innerHeight / 2 - y}px) scale(13)`, opacity: 0 }], { duration: 700, easing: "cubic-bezier(0.5, 0, 0.75, 0.6)", fill: "forwards" }).finished.catch(() => {});
 }
 
 /** El contorno de la parte naranja de la mandarina de la banda, estirado a lo alto y con la base plana. */
@@ -71,31 +60,9 @@ function Puertita({ cruza, onApoyar, onEntrar }: { cruza: boolean; onApoyar: () 
   );
 }
 
-/** El botón del teléfono que bloquea la rotación: el candadito del iPhone o el celu con flechas de Android. */
-function Boton() {
-  const iphone = /iPhone|iPod/.test(navigator.userAgent);
-  return iphone ? (
-    <svg className="landing__boton" viewBox="0 0 48 48" role="img" aria-label="un candado con una flecha que le da la vuelta">
-      <circle cx="24" cy="24" r="23" />
-      <path d="M17.5 13.2A13 13 0 1 0 30.5 13.2M17.5 13.2l-5.2-.6M17.5 13.2l-1.8 4.9" />
-      <path d="M20.5 23.5V20.3a3.5 3.5 0 0 1 7 0V23.5" />
-      <rect x="18.5" y="23.5" width="11" height="8.5" rx="1.8" />
-    </svg>
-  ) : (
-    <svg className="landing__boton" viewBox="0 0 48 48" role="img" aria-label="un celular con flechas que lo giran">
-      <circle cx="24" cy="24" r="23" />
-      <path transform="rotate(-45 24 24)" d="M20 13.5h8a2 2 0 0 1 2 2v17a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-17a2 2 0 0 1 2-2z" />
-      <path d="M28 7.5A17 17 0 0 1 40.5 20M28 7.5l5-1.2M28 7.5l2.7 4.3M20 40.5A17 17 0 0 1 7.5 28M20 40.5l-5 1.2M20 40.5l-2.7-4.3" />
-    </svg>
-  );
-}
-
 /** La web en versión quieta: las fechas, las redes y la puertita para entrar al cuarto. */
-export function Landing({ lista, girada, forzable, onApoyar, onAgrandar, onEntrar }: { lista: boolean; girada: boolean; forzable: boolean; onApoyar: () => void; onAgrandar: () => void; onEntrar: () => void }) {
-  const [ayuda, setAyuda] = useState(false), [cruza, setCruza] = useState(false), todo = useRef<HTMLElement>(null), papel = useRef<HTMLParagraphElement>(null), hoy = useHoy();
-  const trabada = girada && !forzable;
-  // Si la pantalla giró mientras se entraba, la landing sigue: vuelve a su tamaño.
-  useEffect(() => { if (!cruza) todo.current?.getAnimations().forEach((a) => a.cancel()); }, [cruza]);
+export function Landing({ lista, onApoyar, onEntrar }: { lista: boolean; onApoyar: () => void; onEntrar: () => void }) {
+  const [cruza, setCruza] = useState(false), todo = useRef<HTMLElement>(null), hoy = useHoy();
   // Lo que rodea a la página (la barra del iPhone, el costado de la cámara) también va en blanco.
   useEffect(() => {
     if (!lista) return;
@@ -106,17 +73,10 @@ export function Landing({ lista, girada, forzable, onApoyar, onAgrandar, onEntra
   }, [lista]);
   const tocar = async () => {
     if (cruza) return;
-    if (!trabada) {
-      setCruza(true);
-      onAgrandar();
-      await cruzar(todo.current!, !forzable && matchMedia("(orientation: portrait) and (pointer: coarse) and (max-width: 600px)").matches);
-      onEntrar();
-      return setCruza(false);
-    }
-    // Con la rotación sin bloquear sigue tapado, y entra solo cuando la pantalla vuelve a quedar parada.
+    setCruza(true);
+    await cruzar(todo.current!);
     onEntrar();
-    setAyuda(true);
-    papel.current?.animate([0, -7, 6, -4, 2, 0].map((x) => ({ transform: `translateX(${x}px)` })), 420);
+    setCruza(false);
   };
   return (
     <section ref={todo} className={`landing${lista ? "" : " landing--sin-saber"}${cruza ? " landing--cruza" : ""}`} aria-label="Mandarina Extrema">
@@ -137,13 +97,6 @@ export function Landing({ lista, girada, forzable, onApoyar, onAgrandar, onEntra
           })}
         </ul>
         <nav aria-label="Redes">{REDES.map(([nombre, href]) => <a key={nombre} href={href} target="_blank" rel="noopener noreferrer">{nombre}</a>)}</nav>
-        {trabada && (
-          <p className="landing__nota" ref={papel} role="status">
-            Para entrar, bloqueá la rotación del celu.
-            {!ayuda && <svg className="landing__flecha" viewBox="0 0 60 70" aria-hidden="true"><path d="M6 4Q4 38 46 56M46 56L30 57M46 56L38 42" /></svg>}
-            {ayuda && <span>El botoncito es parecido a este: <Boton /></span>}
-          </p>
-        )}
       </div>
       <Puertita cruza={cruza} onApoyar={onApoyar} onEntrar={tocar} />
     </section>

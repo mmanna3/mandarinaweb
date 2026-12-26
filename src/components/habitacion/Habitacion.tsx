@@ -157,7 +157,7 @@ export default function Habitacion() {
   const silencio = <button type="button" className="silencio" onClick={() => motor?.guardarVolumen({ mudo: !musica.mudo })} aria-label={musica.mudo ? "Volver a escuchar" : "Silenciar todo"} aria-pressed={musica.mudo}><Dibujo de={musica.mudo ? "mudo" : "volumen"} /></button>;
 
   return (<>
-    {puerta.landing && <Landing lista={puerta.tapa} girada={puerta.girada} forzable={puerta.forzable} onApoyar={() => motor?.ambientar()} onAgrandar={puerta.agrandar} onEntrar={puerta.entrar} />}
+    {puerta.landing && <Landing lista={puerta.tapa} onApoyar={() => motor?.ambientar()} onEntrar={puerta.entrar} />}
     {puerta.tapa && silencio}
     <main inert={puerta.tapa} className={`habitacion en-${lugar}${sonando ? " suena" : ""}${premio ? " con-gajo" : ""}`}>
       <h1 className="solo-lectores">Mandarina Extrema</h1>
