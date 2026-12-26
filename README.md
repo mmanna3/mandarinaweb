@@ -48,7 +48,8 @@ Para sumar un tema: poner el original en `masters/`, agregarlo a `TEMAS` en `art
 
 Cómo se comporta:
 
-- **Al entrar** el disco está puesto pero quieto, porque el navegador no deja sonar nada hasta el primer toque. Con ese toque empieza a girar, baja la púa y arranca la canción.
+- **Al entrar** el plato está vacío, porque el navegador no deja sonar nada hasta el primer toque (en el celular, el de la puertita). Con ese toque el estuche sale del mueble, muestra la tapa, larga el disco, baja el brazo, el disco gira unos segundos con el ruido del surco vacío y arranca la canción. Los tiempos están en `PASOS` (`vivo/cuarto.ts`) y `VACIO` (`musica.ts`). Si el cuarto no carga o va muy lento, la música no lo espera.
+- **El estuche del disco que suena** queda a la vista al lado del tocadiscos, tapando el que está pintado en el fondo, y cambia con cada disco.
 - **Carga:** el audio se pide recién cuando el cuarto ya está listo, y cada canción se baja entera antes de sonar: Cloudflare no entrega archivos por partes, y sin eso no se puede adelantar ni reproducir en iPhone. La canción que sigue se baja cuando faltan 25 segundos.
 - **Tocar el tocadiscos** abre el reproductor; "Escuchar otra" abre las tapas.
 - **Al elegir un disco** va hasta el tocadiscos de la habitación, y la vista vuelve sola a los 5 segundos.

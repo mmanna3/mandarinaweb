@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Tema } from "./datos";
 import { crearMusica, type Musica } from "./musica";
 
-const NADA: Musica = { actual: null, disco: null, fase: "nada", error: false, mudo: false, volumen: 1 };
+const NADA: Musica = { actual: null, disco: null, fase: "nada", puesto: false, error: false, mudo: false, volumen: 1 };
 type Motor = ReturnType<typeof crearMusica>;
 
 /** `onEntera` avisa cuando un tema se escuchó de punta a punta, sin adelantarlo. */

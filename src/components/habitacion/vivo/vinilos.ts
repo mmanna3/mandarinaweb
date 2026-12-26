@@ -52,8 +52,8 @@ export function dibujarTapas() {
   return t;
 }
 
-/** Sobre de cartón con el disco asomado por atrás. El lomo mira a +z y la tapa a +x, igual que los libros. */
-export function geometriaVinilo({ grosor, alto, ancho, lomo, tapa, dibujo }: Vinilo) {
+/** Sobre de cartón con el disco asomado por atrás, o vacío. El lomo mira a +z y la tapa a +x, igual que los libros. */
+export function geometriaVinilo({ grosor, alto, ancho, lomo, tapa, dibujo }: Vinilo, vacio = false) {
   const cara = new THREE.PlaneGeometry(ancho * 0.995, alto * 0.995).rotateY(Math.PI / 2).translate(grosor / 2 + 0.0006, 0, 0), uv = cara.attributes.uv;
   if (!tapa) for (let i = 0; i < uv.count; i++) uv.setXY(i, ((dibujo % COLS) + uv.getX(i)) / COLS, 1 - (Math.floor(dibujo / COLS) + 1 - uv.getY(i)) / FILAS);
   const R = 0.152, disco = new THREE.CylinderGeometry(R, R, 0.003, 40).rotateZ(Math.PI / 2).translate(0, 0, -0.034);
@@ -61,6 +61,6 @@ export function geometriaVinilo({ grosor, alto, ancho, lomo, tapa, dibujo }: Vin
     pintar(new THREE.BoxGeometry(grosor, alto, ancho), (p) => (p.z > 0 ? lomo : "#cbb384")),
     pintar(cara, "#fff", 0),
     pintar(cara.clone().rotateY(Math.PI), "#fff", 0), // atrás, el mismo dibujo
-    pintar(disco, "#17110e"),
+    ...(vacio ? [] : [pintar(disco, "#17110e")]),
   ]);
 }

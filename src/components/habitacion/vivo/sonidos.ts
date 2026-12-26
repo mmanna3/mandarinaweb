@@ -191,4 +191,21 @@ export const mordisco = () => { chasquido(0.12); tono("triangle", 430, 170, 0.07
 
 /** El vinilo que sale del sobre, y la púa que se apoya: un golpecito y la fritura del surco. */
 export const sacarVinilo = () => roce("bandpass", 800, 1500, 0.42, 0.08, 0.7, 0.03);
-export const apoyarPua = () => { tono("sine", 120, 60, 0.09, 0.3); roce("bandpass", 2400, 2000, 0.6, 0.018, 0.5); for (let i = 0; i < 7; i++) mas(60 + Math.random() * 700, () => chispazo(0.12)); };
+export const apoyarPua = () => { tono("sine", 120, 60, 0.09, 0.16); roce("bandpass", 2400, 2000, 0.6, 0.018, 0.5); for (let i = 0; i < 7; i++) mas(60 + Math.random() * 700, () => chispazo(0.12)); };
+
+/** La entrada: el estuche roza a los demás al salir del mueble, viene, el disco se desliza afuera del cartón, se apoya en el plato y el estuche queda contra la pared. Todo bajito. */
+export const sacarEstuche = () => { roce("bandpass", 420, 900, 0.55, 0.07, 0.8, 0.035); mas(430, () => roce("lowpass", 700, 300, 0.12, 0.09)); };
+export const acercarEstuche = () => roce("lowpass", 320, 620, 0.8, 0.05, 0.5);
+export const deslizarDisco = () => { roce("highpass", 2600, 4200, 0.75, 0.03, 0.6, 0.05); roce("bandpass", 900, 1500, 0.7, 0.035, 0.7, 0.04); };
+export const apoyarDisco = () => { tono("sine", 150, 75, 0.12, 0.16); roce("lowpass", 900, 350, 0.16, 0.06); };
+export const apoyarEstuche = () => { tono("triangle", 190, 110, 0.07, 0.08); roce("bandpass", 700, 400, 0.12, 0.07); };
+
+/** El surco vacío: un soplido parejo y las motitas de polvo que van pasando. De 0 a 1. */
+const soplido = continuo((c) => { const { s, v } = soplo(c, "bandpass", 1700, 0.35); v.gain.value = 0; s.start(); return v.gain; });
+let motitas: ReturnType<typeof setTimeout> | undefined;
+export const surcoVacio = (x: number) => {
+  soplido(x * 0.035);
+  clearTimeout(motitas);
+  const crujir = () => { chispazo(x * (0.08 + 0.3 * Math.random() ** 3)); motitas = setTimeout(crujir, 40 + 300 * Math.random() ** 2); };
+  if (x > 0) crujir();
+};

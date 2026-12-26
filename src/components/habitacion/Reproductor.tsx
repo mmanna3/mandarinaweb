@@ -62,7 +62,7 @@ export function Reproductor({ musica, onCerrar, onOtra, onTema }: Props) {
         </div>
         <div className="ficha-disco__controles">
           <button type="button" onClick={motor.anterior} aria-label="Canción anterior"><Dibujo de="anterior" /></button>
-          <button type="button" className="ficha-disco__play" onClick={() => (fase === "pausa" || fase === "espera" ? motor.seguir() : motor.pausar())} aria-label={sonando || fase === "cambio" ? "Pausar" : "Reproducir"} autoFocus><Dibujo de={sonando || fase === "cambio" ? "pausa" : "play"} /></button>
+          <button type="button" className="ficha-disco__play" onClick={() => (fase === "pausa" || fase === "espera" ? motor.seguir() : motor.pausar())} aria-label={sonando || fase === "cambio" || fase === "entra" ? "Pausar" : "Reproducir"} autoFocus><Dibujo de={sonando || fase === "cambio" || fase === "entra" ? "pausa" : "play"} /></button>
           <button type="button" onClick={motor.siguiente} aria-label="Canción siguiente"><Dibujo de="siguiente" /></button>
           <label className="ficha-disco__volumen"><Dibujo de="volumen" /><input type="range" min={0} max={1} step={0.05} value={volumen} onChange={(e) => motor.guardarVolumen({ volumen: +e.target.value, mudo: false })} style={{ "--k": volumen } as CSSProperties} aria-label="Volumen" /></label>
         </div>

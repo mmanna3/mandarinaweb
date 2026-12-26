@@ -65,17 +65,19 @@ const formaBrazo = () => {
 export interface Puesto { tapa: string; /** Está girando. */ gira: boolean; /** Con la púa apoyada. */ pua: boolean; /** Con el brazo en descanso: no hay nada puesto o se está cambiando el disco. */ descansa: boolean }
 /** Dónde se ve en la pantalla el disco que se eligió: centro y diámetro. */
 export type Desde = [number, number, number];
+/** O dónde está en el cuarto, si se va moviendo. */
+export type Lugar = () => { p: THREE.Vector3; q: THREE.Quaternion; escala: number };
 
 /** El tocadiscos de la habitación: el disco que gira, el brazo y el cambio de un disco por otro. Lo demás está pintado en el fondo. */
 export function crearTocadiscos(u: Uniformes, id: () => number, escena: THREE.Scene, enPantalla: (d: Desde) => { p: THREE.Vector3; q: THREE.Quaternion }) {
-  const discos = [0, 1].map((n) => { const c = cara(), mat = crearMaterial(u, id(), { mapa: c.t }), malla = new THREE.Mesh(redondo(), mat.solido); malla.position.copy(PLATO); malla.visible = !n; escena.add(malla); return { malla, mat, dibujar: c.dibujar }; });
+  const discos = [0, 1].map(() => { const c = cara(), mat = crearMaterial(u, id(), { mapa: c.t }), malla = new THREE.Mesh(redondo(), mat.solido); malla.position.copy(PLATO); malla.visible = false; escena.add(malla); return { malla, mat, dibujar: c.dibujar }; });
   const mat = crearMaterial(u, id(), {}), brazo = { malla: new THREE.Mesh(formaBrazo(), mat.solido), mat };
   brazo.malla.position.copy(PIVOTE);
   brazo.malla.rotation.order = "YXZ";
   escena.add(brazo.malla);
 
   let [puesto, otro] = discos, meta: Puesto = { tapa: "", gira: false, pua: false, descansa: true }, surco = () => 0;
-  let angulo = haciaDonde(AFUERA), alzado = 0, vel = 0, vuelta = 0, vuelo: { t: number; desde: Desde | null; mismo: boolean; listo: () => void } | null = null;
+  let angulo = haciaDonde(AFUERA), alzado = 0, vel = 0, vuelta = 0, vuelo: { t: number; desde: Desde | Lugar | null; mismo: boolean; listo: () => void } | null = null, hay = false, estreno = false; // `hay`: el plato no está vacío; `estreno`: el primer disco espera quieto a que baje el brazo
   const EJE_Y = V(0, 1, 0), giro = new THREE.Quaternion();
 
   /** Pinta la tapa en la etiqueta. Si la imagen no llega, queda lisa. */
@@ -87,7 +89,7 @@ export function crearTocadiscos(u: Uniformes, id: () => number, escena: THREE.Sc
   };
   let despertar = () => {};
 
-  const cambiar = (tapa: string, desde: Desde | null, listo: () => void) => {
+  const cambiar = (tapa: string, desde: Desde | Lugar | null, listo: () => void) => {
     vuelo?.listo();
     const mismo = tapa === meta.tapa;
     if (!mismo) {
@@ -97,7 +99,7 @@ export function crearTocadiscos(u: Uniformes, id: () => number, escena: THREE.Sc
     meta = { ...meta, tapa, descansa: true, pua: false };
     vuelo = { t: 0, desde, mismo, listo };
   };
-  const asentar = () => { puesto.malla.visible = true; puesto.malla.position.copy(PLATO); puesto.mat.propios.cerca.value = 0; };
+  const asentar = () => { hay = puesto.malla.visible = true; puesto.malla.scale.setScalar(1); puesto.malla.position.copy(PLATO); puesto.mat.propios.cerca.value = 0; };
 
   const volar = (dt: number) => {
     const v = vuelo!;
@@ -106,18 +108,20 @@ export function crearTocadiscos(u: Uniformes, id: () => number, escena: THREE.Sc
     const s = tramo(v.t, T.sale);
     puesto.malla.position.copy(PLATO).add(V(-0.45 * s * s, 0.62 * s, 0.1 * s));
     puesto.malla.quaternion.setFromAxisAngle(V(0.3, 0, 1).normalize(), 0.7 * s).multiply(giro);
-    puesto.malla.visible = s < 1;
+    puesto.malla.visible = hay && s < 1;
     const k = tramo(v.t, T.viene), b = tramo(v.t, T.apoya), arriba = PLATO.clone().add(V(0, 0.13 * (1 - b), 0));
-    const de = v.desde ? enPantalla(v.desde) : { p: PLATO.clone().add(V(0.5, 0.75, 0.15)), q: new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -0.8) };
+    const de: { p: THREE.Vector3; q: THREE.Quaternion; escala?: number } = typeof v.desde === "function" ? v.desde() : v.desde ? enPantalla(v.desde) : { p: PLATO.clone().add(V(0.5, 0.75, 0.15)), q: new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -0.8) };
     otro.malla.visible = !!v.desde || k > 0;
     // Visto de cerca, el camino es derecho en la pantalla aunque en el cuarto recorra varios metros.
     otro.malla.position.lerpVectors(de.p, arriba, k);
     otro.malla.quaternion.slerpQuaternions(de.q, new THREE.Quaternion(), k);
+    otro.malla.scale.setScalar((de.escala ?? 1) + (1 - (de.escala ?? 1)) * k);
     otro.mat.propios.cerca.value = v.desde ? 1 - tramo(v.t, [T.viene[1] - 0.35, T.viene[1]]) : 0;
     if (v.t < T.apoya[1]) return;
     [puesto, otro] = [otro, puesto];
     otro.malla.visible = false;
     vuelta = vel = 0;
+    estreno = !hay;
     asentar();
     vuelo = null;
     v.listo();
@@ -130,9 +134,7 @@ export function crearTocadiscos(u: Uniformes, id: () => number, escena: THREE.Sc
     /** Trae un disco desde ese lugar de la pantalla hasta el plato, y avisa cuando quedó apoyado. */
     traer: cambiar,
     poner(p: Puesto) {
-      const nuevo = p.tapa !== meta.tapa;
-      if (nuevo && !meta.tapa) void etiquetar(puesto, p.tapa); // recién se entra: ya está puesto
-      else if (nuevo) cambiar(p.tapa, null, () => {});
+      if (p.tapa !== meta.tapa) cambiar(p.tapa, null, () => {});
       meta = p;
       despertar();
     },
@@ -141,7 +143,8 @@ export function crearTocadiscos(u: Uniformes, id: () => number, escena: THREE.Sc
     paso(dt: number) {
       let mueve = false;
       if (vuelo) { volar(dt); mueve = true; }
-      const vMeta = meta.gira && !vuelo ? VEL : 0;
+      if (alzado === 0 && meta.pua && Math.abs(angulo - haciaDonde(AFUERA)) > 0.05) estreno = false;
+      const vMeta = meta.gira && !vuelo && !estreno ? VEL : 0;
       vel += (vMeta - vel) * Math.min(1, dt * (vMeta ? 3.5 : 5));
       if (!vMeta && vel < 0.05) vel = 0;
       vuelta = (vuelta - vel * dt) % (Math.PI * 2);
@@ -155,6 +158,6 @@ export function crearTocadiscos(u: Uniformes, id: () => number, escena: THREE.Sc
       brazo.malla.rotation.set(-0.1 * suave(alzado), angulo, 0);
       return mueve;
     },
-    mirar: () => ({ tapa: meta.tapa, gira: vel > 0.1, apoyada: alzado < 0.05, angulo: +angulo.toFixed(3), volando: !!vuelo }),
+    mirar: () => ({ tapa: meta.tapa, vacio: !hay, gira: vel > 0.1, apoyada: alzado < 0.05, angulo: +angulo.toFixed(3), volando: !!vuelo }),
   };
 }

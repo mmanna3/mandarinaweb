@@ -2,14 +2,16 @@ import { DISCOS, tapa, type Disco, type Tema } from "./datos";
 import { crearEscucha } from "./escucha";
 import { alAzar, programa, recordado, recordar } from "./radio";
 import { habilitarSonido, salida, silenciar } from "./vivo/guitarra";
-import { apoyarPua } from "./vivo/sonidos";
+import { apoyarPua, surcoVacio } from "./vivo/sonidos";
 
-/** `espera`: el disco está puesto y quieto, porque el navegador no deja sonar hasta que se toque algo. `cambio`: se está cambiando el disco. `pua`: la púa está bajando. */
-export type Fase = "nada" | "espera" | "cambio" | "pua" | "suena" | "pausa";
-export interface Musica { actual: Tema | null; disco: Disco | null; fase: Fase; error: boolean; mudo: boolean; volumen: number }
+/** `espera`: hay una canción elegida, pero el navegador no deja sonar hasta que se toque algo. `entra`: se está sacando el primer disco de su estuche. `cambio`: se está cambiando el disco. `pua`: la púa está bajando. */
+export type Fase = "nada" | "espera" | "entra" | "cambio" | "pua" | "suena" | "pausa";
+export interface Musica { actual: Tema | null; disco: Disco | null; fase: Fase; /** Ya se puso algún disco. Antes, el plato está vacío. */ puesto: boolean; error: boolean; mudo: boolean; volumen: number }
 
 /** Cuánto tarda la púa en apoyarse, y desde ahí la canción en empezar. En milésimas. */
 const APOYA = 450, SURCO = 450;
+/** Al entrar, cuánto gira el disco sin música: solo se oye el surco. */
+const VACIO = 3400;
 /** Cuánto lleva cambiar el disco cuando termina uno y sigue otro, y cuánto se espera como mucho al que se eligió. */
 const CAMBIO = 2150, PACIENCIA = 7000;
 const CLAVE = "mandarina:volumen:v1";
@@ -41,23 +43,23 @@ function crearBajadas() {
 
 /** El reproductor de la habitación: qué está puesto, qué sigue y cómo suena. No sabe nada de cómo se ve. */
 export function crearMusica() {
-  let estado: Musica = { actual: null, disco: null, fase: "nada", error: false, mudo: false, volumen: 1 };
+  let estado: Musica = { actual: null, disco: null, fase: "nada", puesto: false, error: false, mudo: false, volumen: 1 };
   try { const g = JSON.parse(localStorage.getItem(CLAVE) ?? "{}"); estado = { ...estado, mudo: g.mudo === true, volumen: typeof g.volumen === "number" ? Math.min(1, Math.max(0, g.volumen)) : 1 }; } catch { /* sin memoria */ }
   silenciar(estado.mudo);
 
   const oyentes = new Set<() => void>(), escucha = crearEscucha(), el = new Audio();
   el.preload = "auto";
   el.preservesPitch = false; // al frenar el disco, la voz se cae con él
-  let temas: Tema[] = [], i = 0, volumen: GainNode | null = null, bajito = false, porVideo = false, siguienteLista = false, freno = 0, relojes: ReturnType<typeof setTimeout>[] = [];
+  let temas: Tema[] = [], i = 0, volumen: GainNode | null = null, bajito = false, porVideo = false, siguienteLista = false, estreno = false, freno = 0, relojes: ReturnType<typeof setTimeout>[] = [];
   /** Si la canción ya bajó y está puesta en el reproductor; `lista` se cumple en ese momento. `vez` cuenta las puestas, para ignorar lo que llega tarde. */
   let bajada = false, lista: Promise<void> = Promise.resolve(), vez = 0;
   const bajadas = crearBajadas();
   /** Se llama cuando un tema se escuchó de punta a punta, sin adelantarlo. */
   let alTerminar: (t: Tema) => void = () => {};
 
-  const cambiar = (x: Partial<Musica>) => { estado = { ...estado, ...x }; for (const f of oyentes) f(); };
+  const cambiar = (x: Partial<Musica>) => { estado = { ...estado, ...x }; estado.puesto ||= !["nada", "espera", "entra"].includes(estado.fase); for (const f of oyentes) f(); };
   const luego = (ms: number, f: () => void) => relojes.push(setTimeout(f, ms));
-  const soltar = () => { relojes.forEach(clearTimeout); relojes = []; clearInterval(freno); freno = 0; el.playbackRate = 1; };
+  const soltar = () => { relojes.forEach(clearTimeout); relojes = []; clearInterval(freno); freno = 0; el.playbackRate = 1; surcoVacio(0); };
   const regular = (seg = 0.05) => volumen?.gain.setTargetAtTime(estado.fase === "suena" ? estado.volumen ** 1.6 * (bajito ? 0.16 : 1) : 0, volumen.context.currentTime, seg);
 
   /** Con un clic o una tecla de por medio: desde ahí el navegador deja sonar. */
@@ -89,6 +91,7 @@ export function crearMusica() {
     const v = vez;
     await lista;
     if (v !== vez || !bajada || (estado.fase !== "pua" && estado.fase !== "suena")) return;
+    surcoVacio(0);
     cambiar({ fase: "suena" });
     regular(0.02);
     el.play().catch((e: DOMException) => { if (e.name === "NotAllowedError" && estado.fase === "suena") { destrabado = false; cambiar({ fase: "espera" }); } });
@@ -97,8 +100,10 @@ export function crearMusica() {
     soltar();
     if (estado.error) traer(estado.actual!); // no había cargado: se pide de nuevo
     cambiar({ fase: "pua", error: false });
-    luego(APOYA, apoyarPua);
-    luego(APOYA + SURCO, sonar);
+    const vacio = estreno ? VACIO : 0;
+    estreno = false;
+    luego(APOYA, () => { apoyarPua(); if (vacio) surcoVacio(estado.volumen ** 1.6); });
+    luego(APOYA + SURCO + vacio, sonar);
   };
   /** El disco frena de a poco y el sonido se cae con él. */
   const frenar = () => {
@@ -127,6 +132,7 @@ export function crearMusica() {
   /** Pone un tema: si es del disco que ya está, solo se mueve la púa. */
   const poner = (lista: Tema[], n: number) => {
     const mismo = estado.disco === discoDe(lista[n]);
+    if (mismo && estado.fase === "entra") { cargar(lista, n, "entra"); return; } // el disco todavía está llegando
     cargar(lista, n, "cambio");
     luego(mismo ? 350 : CAMBIO, bajarPua);
   };
@@ -176,13 +182,13 @@ export function crearMusica() {
     if (link) return;
     destrabar();
     // Después del clic, que puede ser para poner otro disco.
-    if (estado.fase === "espera") setTimeout(() => { if (estado.fase === "espera") bajarPua(); }, 60);
+    if (estado.fase === "espera") setTimeout(() => { if (estado.fase !== "espera") return; if (estado.puesto) bajarPua(); else cambiar({ fase: "entra" }); }, 60);
   };
   for (const n of ["pointerup", "keydown"]) window.addEventListener(n, toque, s);
   // Si se van a ver un video o a escuchar en otro lado, acá se hace silencio; al volver del video, sigue.
   window.addEventListener("click", (e) => {
     const a = (e.target as Element).closest?.<HTMLAnchorElement>("a[target=_blank]"), donde = a && new URL(a.href).hostname;
-    if (!donde || !/youtu|spotify/.test(donde) || !["pua", "suena", "cambio", "espera"].includes(estado.fase)) return;
+    if (!donde || !/youtu|spotify/.test(donde) || !["pua", "suena", "cambio", "espera", "entra"].includes(estado.fase)) return;
     pausar();
     porVideo = !/music|spotify/.test(donde);
   }, s);
@@ -195,7 +201,7 @@ export function crearMusica() {
     estado: () => estado,
     oir: (f: () => void) => { oyentes.add(f); return () => { oyentes.delete(f); }; },
     alTerminar: (f: (t: Tema) => void) => { alTerminar = f; },
-    /** La música con la que se entra: queda lista, con el disco puesto y quieto, y arranca con el primer toque. */
+    /** La música con la que se entra: queda lista, y con el primer toque pasa a `entra`: el cuarto trae el disco y avisa con `llego`. */
     ambientar: () => { if (estado.fase === "nada") cargar(programa(recordado()), 0, "espera"); },
     /** Pone un tema, o pausa / sigue si es el que ya está. */
     reproducir: (lista: Tema[], n = 0) => {
@@ -207,7 +213,7 @@ export function crearMusica() {
     /** Deja un disco elegido, en silencio, hasta que llegue al tocadiscos y se llame a `llego`. */
     elegir: (lista: Tema[], n = 0) => { cargar(lista, n, "cambio"); destrabar(); luego(PACIENCIA, bajarPua); },
     /** Si mientras venía se eligió otra cosa, no hace nada. */
-    llego: (t: Tema) => { if (estado.fase === "cambio" && estado.actual === t) bajarPua(); },
+    llego: (t: Tema) => { if (estado.actual !== t || (estado.fase !== "cambio" && estado.fase !== "entra")) return; estreno = estado.fase === "entra"; bajarPua(); },
     seguir, pausar, siguiente, anterior,
     ir: (segundos: number) => { if (bajada) el.currentTime = segundos; },
     /** Suena otra cosa en el cuarto: la música queda de fondo. */

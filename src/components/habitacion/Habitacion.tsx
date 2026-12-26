@@ -55,7 +55,7 @@ export default function Habitacion() {
   const marco = useRef<HTMLDivElement>(null), camara = useRef<HTMLDivElement>(null), lienzo = useRef<HTMLCanvasElement>(null), cuerdas = useRef<SVGSVGElement>(null);
   const teclas = useRef<SVGSVGElement>(null);
   const vivo = useRef<Cuarto>(null);
-  const [listo, setListo] = useState(false);
+  const [listo, setListo] = useState(false), [quieta, setQuieta] = useState(false);
   const [estado, setEstado] = useState(INICIAL);
 
   // Todo lo que se mueve se carga aparte. Hasta entonces (o si no hay WebGL) se ve la foto de la habitación.
@@ -80,7 +80,7 @@ export default function Habitacion() {
         if (__PRUEBAS__) Object.assign(window, { cuarto: c });
         setListo(true);
       })
-      .catch((e) => console.error("La habitación queda quieta:", e));
+      .catch((e) => { console.error("La habitación queda quieta:", e); setQuieta(true); });
     return () => { cancelado = true; vivo.current?.destruir(); vivo.current = null; };
   }, []);
 
@@ -96,11 +96,19 @@ export default function Habitacion() {
   useEffect(() => { vivo.current?.visitas(visita); }, [visita, listo]);
 
   // Al entrar suena la banda: queda todo listo cuando ya cargó el cuarto (o si queda quieto, a los pocos segundos), y arranca con el primer toque.
-  const { motor, actual, disco, fase, sonando } = musica;
+  const { motor, actual, disco, fase, puesto, sonando } = musica;
   useEffect(() => { if (!motor) return; const t = setTimeout(motor.ambientar, listo ? 0 : 6000); return () => clearTimeout(t); }, [listo, motor]);
   // El disco y el brazo del tocadiscos siguen lo que suena.
   useEffect(() => { if (motor) vivo.current?.surcos(motor.surco); }, [motor, listo]);
-  useEffect(() => { if (disco) vivo.current?.musica({ tapa: tapa(disco), gira: sonando, pua: sonando, descansa: fase === "espera" || fase === "cambio" }); }, [disco, fase, sonando, listo]);
+  useEffect(() => { if (disco && puesto) vivo.current?.musica({ tapa: tapa(disco), gira: sonando, pua: sonando, descansa: fase === "espera" || fase === "cambio" }); }, [disco, puesto, fase, sonando, listo]);
+  // El primer disco se saca de su estuche cuando ya se está viendo el cuarto. Si el cuarto no termina de cargar o va muy lento, la música no se queda esperando.
+  useEffect(() => {
+    if (!motor || !actual || !disco || fase !== "entra" || puerta.tapa) return;
+    const llego = () => motor.llego(actual);
+    if (listo) vivo.current?.presentar(tapa(disco), llego);
+    const t = setTimeout(llego, quieta ? 0 : listo ? 10000 : 15000);
+    return () => clearTimeout(t);
+  }, [motor, actual, disco, fase, listo, quieta, puerta.tapa]);
   // Con la guitarra, el teclado y el sitar del viaje, la música queda de fondo.
   const otroSonido = estado.instrumento || estado.viajando;
   useEffect(() => motor?.bajar(otroSonido), [otroSonido, motor]);

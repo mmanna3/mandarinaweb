@@ -52,7 +52,10 @@ test("un disco de la banda sacado del mueble se abre en primer plano", async ({ 
 test("todos los discos de la banda se pueden sacar, también los que están detrás de la planta", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await entrar(page);
-  const discos = (await mirar(page)).moviles.filter((m) => m.album);
+  // El que suena no está en el mueble: queda a la vista, y también se lo puede agarrar.
+  await tocarPared(page);
+  await expect.poll(async () => { const { entrando, exhibido, moviles } = await mirar(page); return !!exhibido && entrando === null && !moviles.some((m) => m.viaja); }).toBe(true);
+  const { exhibido, moviles } = await mirar(page), discos = moviles.filter((m) => m.album).map((m) => (m.album === exhibido ? { ...m, lomo: m.xy } : m));
   expect(discos.length).toBeGreaterThan(5);
   const enMano = async () => (await mirar(page)).moviles.find((m) => m.estado === "mano")?.id;
   /** Lo guarda y espera a que llegue: mientras vuelve, tapa a los demás. */
@@ -75,11 +78,11 @@ test("todos los discos de la banda se pueden sacar, también los que están detr
   }
 });
 
-test("al entrar el disco está quieto, y con el primer clic gira, baja la púa y suena Ella bailaba", async ({ page }) => {
+test("al entrar el plato está vacío, y con el primer clic se pone el disco, baja la púa y suena Ella bailaba", async ({ page }) => {
   await entrar(page);
   await expect.poll(() => musica(page)).toBe("ella-bailaba espera");
   await page.waitForTimeout(1000);
-  expect(await tocadiscos(page)).toMatchObject({ gira: false, apoyada: false });
+  expect(await tocadiscos(page)).toMatchObject({ vacio: true, gira: false, apoyada: false });
   await tocarPared(page);
   await expect.poll(() => musica(page)).toBe("ella-bailaba suena");
   await expect.poll(() => tocadiscos(page)).toMatchObject({ gira: true, apoyada: true });
@@ -163,6 +166,53 @@ test("reproductor: pausa, sigue, adelanta, vuelve atrás, cambia el volumen y si
   await vivo(page);
   await expect(page.getByRole("button", { name: "Volver a escuchar" })).toBeVisible();
   expect(await page.evaluate(() => window.musica.estado())).toMatchObject({ mudo: true, volumen: 0.5 });
+});
+
+/** Los estuches de la banda que no están guardados adentro del mueble. */
+const afuera = async (page: Page) => (await mirar(page)).moviles.filter((m) => m.album && (m.estado !== "guardado" || m.p[1] > 0.95)).map((m) => m.album);
+
+test("el primer disco sale de su estuche: va al plato, baja el brazo, gira sin música unos segundos y recién ahí suena", async ({ page }) => {
+  await entrar(page);
+  await expect.poll(() => musica(page)).toBe("ella-bailaba espera");
+  expect(await afuera(page)).toEqual([]);
+  // Anota cuándo pasa cada cosa por primera vez.
+  await page.evaluate(() => {
+    const vio: Record<string, number> = {};
+    Object.assign(window, { vio });
+    const mirar = () => {
+      const { entrando, tocadiscos: t } = window.cuarto.mirar(), { fase } = window.musica.estado();
+      for (const [n, si] of Object.entries({ sale: entrando === 1, viene: entrando === 2, larga: entrando === 3, puesto: !t.vacio, brazo: t.apoyada, gira: t.gira, suena: fase === "suena" })) if (si) vio[n] ??= performance.now();
+      if (!vio.suena) setTimeout(mirar, 15);
+    };
+    mirar();
+  });
+  await tocarPared(page);
+  await expect.poll(() => musica(page)).toBe("ella-bailaba suena");
+  const vio = await page.evaluate(() => (window as unknown as { vio: Record<string, number> }).vio);
+  // Sin placa de video la escena va muy lenta y la música no la espera: ahí el orden no dice nada.
+  if (!process.env.CI) {
+    expect(Object.keys(vio).sort((a, b) => vio[a] - vio[b])).toEqual(["sale", "viene", "larga", "puesto", "brazo", "gira", "suena"]);
+    expect(vio.suena - vio.gira).toBeGreaterThan(2500);
+  }
+  // El estuche queda a la vista, y al cambiar de disco lo reemplaza el otro.
+  const disco = () => page.evaluate(() => window.musica.estado().disco!.id), primero = await disco();
+  await expect.poll(() => afuera(page)).toEqual([primero]);
+  await expect.poll(async () => { await page.evaluate(() => window.musica.siguiente()); return disco(); }).not.toBe(primero); // la que sigue puede ser del mismo
+  const segundo = await disco();
+  await expect.poll(() => afuera(page)).toEqual([segundo]);
+  await expect.poll(async () => (await mirar(page)).zoom).toBe(0); // la vista se había acercado apenas
+});
+
+test("si se elige otro disco mientras sale el primero, queda solo el elegido", async ({ page }) => {
+  await entrar(page);
+  await expect.poll(() => musica(page)).toBe("ella-bailaba espera");
+  await tocarPared(page);
+  await expect.poll(async () => (await mirar(page)).entrando).toBe(2);
+  await page.evaluate(() => window.musica.siguiente());
+  const elegido = await page.evaluate(() => window.musica.estado().disco!.id);
+  await expect.poll(() => musica(page)).toMatch(/ suena$/);
+  await expect.poll(() => afuera(page)).toEqual([elegido]);
+  await expect.poll(() => tocadiscos(page)).toMatchObject({ gira: true, apoyada: true, volando: false, tapa: `/tapas/${elegido}.jpg` });
 });
 
 test("si la canción tarda en bajar, el disco gira y suena cuando llega", async ({ page }) => {
