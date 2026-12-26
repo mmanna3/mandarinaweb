@@ -67,7 +67,7 @@ export interface Puesto { tapa: string; /** Está girando. */ gira: boolean; /**
 export type Desde = [number, number, number];
 
 /** El tocadiscos de la habitación: el disco que gira, el brazo y el cambio de un disco por otro. Lo demás está pintado en el fondo. */
-export function crearTocadiscos(u: Uniformes, id: () => number, escena: THREE.Scene, enPantalla: (d: Desde) => { p: THREE.Vector3; q: THREE.Quaternion }, quieto: boolean) {
+export function crearTocadiscos(u: Uniformes, id: () => number, escena: THREE.Scene, enPantalla: (d: Desde) => { p: THREE.Vector3; q: THREE.Quaternion }) {
   const discos = [0, 1].map((n) => { const c = cara(), mat = crearMaterial(u, id(), { mapa: c.t }), malla = new THREE.Mesh(redondo(), mat.solido); malla.position.copy(PLATO); malla.visible = !n; escena.add(malla); return { malla, mat, dibujar: c.dibujar }; });
   const mat = crearMaterial(u, id(), {}), brazo = { malla: new THREE.Mesh(formaBrazo(), mat.solido), mat };
   brazo.malla.position.copy(PIVOTE);
@@ -101,7 +101,7 @@ export function crearTocadiscos(u: Uniformes, id: () => number, escena: THREE.Sc
 
   const volar = (dt: number) => {
     const v = vuelo!;
-    v.t += quieto ? 9 : dt;
+    v.t += dt;
     if (v.mismo) { if (v.t > SOLO_BRAZO) { vuelo = null; v.listo(); } return; }
     const s = tramo(v.t, T.sale);
     puesto.malla.position.copy(PLATO).add(V(-0.45 * s * s, 0.62 * s, 0.1 * s));
@@ -141,7 +141,7 @@ export function crearTocadiscos(u: Uniformes, id: () => number, escena: THREE.Sc
     paso(dt: number) {
       let mueve = false;
       if (vuelo) { volar(dt); mueve = true; }
-      const vMeta = meta.gira && !vuelo && !quieto ? VEL : 0;
+      const vMeta = meta.gira && !vuelo ? VEL : 0;
       vel += (vMeta - vel) * Math.min(1, dt * (vMeta ? 3.5 : 5));
       if (!vMeta && vel < 0.05) vel = 0;
       vuelta = (vuelta - vel * dt) % (Math.PI * 2);
@@ -150,11 +150,8 @@ export function crearTocadiscos(u: Uniformes, id: () => number, escena: THREE.Sc
 
       const apoyada = meta.pua && !vuelo, destino = haciaDonde(meta.descansa || vuelo ? AFUERA : BORDE + (FIN - BORDE) * surco());
       const falta = destino - angulo, lejos = Math.abs(falta) > 0.02, alza = lejos || !apoyada ? 1 : 0;
-      if (quieto) { angulo = destino; alzado = alza; }
-      else {
-        if (alzado !== alza) { alzado = Math.min(1, Math.max(0, alzado + (Math.sign(alza - alzado) * dt) / 0.14)); mueve = true; }
-        if (!lejos) angulo = destino; else if (alzado > 0.7) { angulo += Math.sign(falta) * Math.min(Math.abs(falta), dt * 1.5); mueve = true; }
-      }
+      if (alzado !== alza) { alzado = Math.min(1, Math.max(0, alzado + (Math.sign(alza - alzado) * dt) / 0.14)); mueve = true; }
+      if (!lejos) angulo = destino; else if (alzado > 0.7) { angulo += Math.sign(falta) * Math.min(Math.abs(falta), dt * 1.5); mueve = true; }
       brazo.malla.rotation.set(-0.1 * suave(alzado), angulo, 0);
       return mueve;
     },

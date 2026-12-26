@@ -73,3 +73,14 @@ test("las chicas y Pochi: la primera caricia le gusta, la segunda no, y no da ga
   expect((await mirar(page)).caricias).toBe(0);
   await expect(contador(page)).toHaveText("gajos 0/9");
 });
+
+test("con Reducir movimiento, el cuarto se mueve igual: el vinilo, el humo y la tele", async ({ page }) => {
+  await page.emulateMedia(RAPIDO);
+  await entrar(page);
+  const humo = () => page.locator("canvas.humo").evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  const antes = await humo();
+  await expect.poll(async () => (await humo()) !== antes).toBe(true);
+  expect(await page.locator(".tele__brillo").evaluate((e) => e.getAnimations().some((a) => a.playState === "running"))).toBe(true);
+  await page.mouse.click(...(await mirar(page)).xyPochi); // la música arranca con el primer toque
+  await expect.poll(async () => (await mirar(page)).tocadiscos.gira).toBe(true);
+});

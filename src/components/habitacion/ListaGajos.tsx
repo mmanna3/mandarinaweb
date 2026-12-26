@@ -7,7 +7,7 @@ export function ListaGajos({ ganados, total, onCerrar }: { ganados: Logro[]; tot
   useEffect(() => {
     let cancelado = false, escena: { destruir: () => void } | null = null;
     import("./vivo/gajo")
-      .then(({ crearGajo }) => { if (!cancelado) escena = crearGajo({ lienzo: lienzo.current!, habia: ganados.length - 1, total, quieto: matchMedia("(prefers-reduced-motion: reduce)").matches, mirar: true }); })
+      .then(({ crearGajo }) => { if (!cancelado) escena = crearGajo({ lienzo: lienzo.current!, habia: ganados.length - 1, total, mirar: true }); })
       .catch((e) => console.error("No se pudo dibujar la mandarina:", e));
     const tecla = (e: KeyboardEvent) => e.key === "Escape" && onCerrar();
     window.addEventListener("keydown", tecla);

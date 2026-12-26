@@ -296,17 +296,16 @@ export function crearChicas(u: Uniformes, nuevoId: () => number, vapor: (p: THRE
     return { elMate, elTermo, tm };
   };
 
-  const actualizar = (dt: number, { quieto, susto, pochi }: { quieto: boolean; susto: boolean; pochi: THREE.Vector3 | null }) => {
+  const actualizar = (dt: number, { susto, pochi }: { susto: boolean; pochi: THREE.Vector3 | null }) => {
     const entran = quieren && !susto;
     mimando = false;
     if (!entran && q <= 0) { grupo.visible = false; return false; }
     if (!grupo.visible) { grupo.visible = true; i = 0; ronda = 0; desde = 0; caricias = 0; caricia = ataque = null; giros = [Math.PI * 0.8, Math.PI * 0.8]; inclina.termo = 0; }
     const antes = q;
-    if (quieto) q = entran ? TOTAL : 0; else q = limitar(q + (entran ? dt : -dt * (susto ? 1.7 : 1)), 0, TOTAL);
-    if (quieto && q === 0) { grupo.visible = false; return true; }
-    const paso = quieto ? 0.3 : dt; t += quieto ? 0 : dt;
+    q = limitar(q + (entran ? dt : -dt * (susto ? 1.7 : 1)), 0, TOTAL);
+    t += dt;
     const camina = q < ANDAR, k = Math.min(1, q / ANDAR), sentada = limitar((q - ANDAR - GIRAR) / SENTARSE, 0, 1), arranque = Math.min(1, (ANDAR - q) / 0.35);
-    const anda = camina && !quieto ? Math.max(0, arranque) : 0, listas = sentada === 1;
+    const anda = camina ? Math.max(0, arranque) : 0, listas = sentada === 1;
     [a, b].forEach((c, n) => {
       // Llegan frenando.
       const e = k < 0.8 ? k * 1.1 : 0.88 + 0.12 * (1 - (1 - (k - 0.8) / 0.2) ** 2), p = curvas[n].getPointAt(Math.min(1, e)), d = curvas[n].getTangentAt(Math.min(1, e));
@@ -314,13 +313,13 @@ export function crearChicas(u: Uniformes, nuevoId: () => number, vapor: (p: THRE
       c.grupo.position.copy(p);
       const s = entran ? 1 : -1, haciaDonde = camina || (!entran && q < ANDAR + GIRAR) ? Math.atan2(d.x * s, d.z * s) : 0;
       let falta = haciaDonde - giros[n]; falta = Math.atan2(Math.sin(falta), Math.cos(falta));
-      giros[n] += quieto ? falta : falta * (1 - Math.exp(-dt * (listas ? 12 : 6)));
+      giros[n] += falta * (1 - Math.exp(-dt * (listas ? 12 : 6)));
       c.grupo.rotation.y = giros[n]; c.grupo.updateMatrixWorld(true);
     });
 
     let tiene: { elMate: "a" | "b" | "apoyo"; elTermo: "mano" | "falda"; tm: number }, manoTermo: 0 | 1 = 0, manoMateB: 0 | 1 = 0;
     if (listas) {
-      desde += paso;
+      desde += dt;
       let [parte, dura]: readonly [Parte, number] = RONDA[i];
       if (desde > dura) { desde = 0; if (++i === RONDA.length) { i = 0; ronda++; } [parte, dura] = RONDA[i]; }
       if (parte === "extra") parte = EXTRAS[ronda % EXTRAS.length];
@@ -343,7 +342,7 @@ export function crearChicas(u: Uniformes, nuevoId: () => number, vapor: (p: THRE
       if (!entran && !susto && q < ANDAR && q > ANDAR * 0.45) { a.meta.manos[0].set(-0.27, 1.38, 0.1); a.meta.cae[0] = Math.sin(t * 9) * 0.5; a.meta.cuello = [-0.02, 0, 0.08]; a.meta.boca = 0.4; tiene.elTermo = "mano"; }
     }
     // Hasta que las manos no están armadas no se sabe dónde quedan las cosas.
-    const salta = quieto || antes === 0;
+    const salta = antes === 0;
     a.armar(salta ? 3 : dt, sentada, pasos[0], anda); b.armar(salta ? 3 : dt, sentada, pasos[1], anda);
 
     const kc = salta ? 1 : 1 - Math.exp(-dt * 13);
@@ -362,7 +361,7 @@ export function crearChicas(u: Uniformes, nuevoId: () => number, vapor: (p: THRE
       chorro.position.copy(pico); chorro.scale.set(1, alto, 1);
       if ((vapores -= dt) < 0) { vapores = 0.09; vapor(posMate.clone().add(V(0, 0.06, 0))); }
     }
-    return !quieto || q !== antes;
+    return true;
   };
   return {
     grupo, piezas: [...a.piezas, ...b.piezas, ...cosas], actualizar,

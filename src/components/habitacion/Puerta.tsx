@@ -71,6 +71,25 @@ function Puertita({ cruza, onApoyar, onEntrar }: { cruza: boolean; onApoyar: () 
   );
 }
 
+/** El botón del teléfono que bloquea la rotación: el candadito del iPhone o el celu con flechas de Android. */
+function Boton() {
+  const iphone = /iPhone|iPod/.test(navigator.userAgent);
+  return iphone ? (
+    <svg className="landing__boton" viewBox="0 0 48 48" role="img" aria-label="un candado con una flecha que le da la vuelta">
+      <circle cx="24" cy="24" r="23" />
+      <path d="M17.5 13.2A13 13 0 1 0 30.5 13.2M17.5 13.2l-5.2-.6M17.5 13.2l-1.8 4.9" />
+      <path d="M20.5 23.5V20.3a3.5 3.5 0 0 1 7 0V23.5" />
+      <rect x="18.5" y="23.5" width="11" height="8.5" rx="1.8" />
+    </svg>
+  ) : (
+    <svg className="landing__boton" viewBox="0 0 48 48" role="img" aria-label="un celular con flechas que lo giran">
+      <circle cx="24" cy="24" r="23" />
+      <path transform="rotate(-45 24 24)" d="M20 13.5h8a2 2 0 0 1 2 2v17a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-17a2 2 0 0 1 2-2z" />
+      <path d="M28 7.5A17 17 0 0 1 40.5 20M28 7.5l5-1.2M28 7.5l2.7 4.3M20 40.5A17 17 0 0 1 7.5 28M20 40.5l-5 1.2M20 40.5l-2.7-4.3" />
+    </svg>
+  );
+}
+
 /** La web en versión quieta: las fechas, las redes y la puertita para entrar al cuarto. */
 export function Landing({ lista, girada, forzable, onApoyar, onAgrandar, onEntrar }: { lista: boolean; girada: boolean; forzable: boolean; onApoyar: () => void; onAgrandar: () => void; onEntrar: () => void }) {
   const [ayuda, setAyuda] = useState(false), [cruza, setCruza] = useState(false), todo = useRef<HTMLElement>(null), papel = useRef<HTMLParagraphElement>(null), hoy = useHoy();
@@ -121,8 +140,8 @@ export function Landing({ lista, girada, forzable, onApoyar, onAgrandar, onEntra
         {trabada && (
           <p className="landing__nota" ref={papel} role="status">
             Para entrar, bloqueá la rotación del celu.
-            {!ayuda && <svg viewBox="0 0 60 70" aria-hidden="true"><path d="M6 4Q4 38 46 56M46 56L30 57M46 56L38 42" /></svg>}
-            {ayuda && <span> {/iPhone|iPod/.test(navigator.userAgent) ? "Deslizá desde la esquina de arriba a la derecha y tocá el candadito." : "Con el celu parado, bajá los ajustes rápidos y apagá “Girar automáticamente”."}</span>}
+            {!ayuda && <svg className="landing__flecha" viewBox="0 0 60 70" aria-hidden="true"><path d="M6 4Q4 38 46 56M46 56L30 57M46 56L38 42" /></svg>}
+            {ayuda && <span>El botoncito es parecido a este: <Boton /></span>}
           </p>
         )}
       </div>

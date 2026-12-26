@@ -25,7 +25,6 @@ export function Humo({ quieto }: { quieto: boolean }) {
         g.drawImage(mota, x - r, ALTO - a * ALTO * 0.98 - r, r * 2, r * 2);
       }
     };
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return dibujar(2);
     let id = 0, antes = 0;
     const paso = (ms: number) => {
       id = requestAnimationFrame(paso);

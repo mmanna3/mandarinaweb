@@ -21,7 +21,7 @@ export function Guillotina({ cortados, onCorte, onCancion, onCerrar }: Props) {
     import("./vivo/guillotina")
       .then(({ crearGuillotina }) => {
         if (cancelado) return;
-        escena.current = crearGuillotina({ lienzo: lienzo.current!, cortados, quieto: matchMedia("(prefers-reduced-motion: reduce)").matches, onCorte: (x) => corte.current(x), onListo: () => { setN((x) => x + 1); setCortando(false); } });
+        escena.current = crearGuillotina({ lienzo: lienzo.current!, cortados, onCorte: (x) => corte.current(x), onListo: () => { setN((x) => x + 1); setCortando(false); } });
         setListo(true);
       })
       .catch((e) => { console.error("No se pudo abrir la guillotina:", e); if (!cancelado) onCerrar(); });

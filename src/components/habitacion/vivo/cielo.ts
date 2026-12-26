@@ -67,7 +67,7 @@ const donde = (t: number) => {
 /** Con el astro ahí, para dónde sale el rayo que entra: cuánto se corre y cuánto baja por cada metro. */
 const rumbo = ([x, y]: number[]) => [Math.max(-1.6, Math.min(1.5, (1.2 * (400 - x)) / 116.9)), 1.05 * Math.max(0.42, Math.min(1.1, (335 - y) / 159.7))];
 
-export function crearCielo(mascara: THREE.Texture, ciudad: THREE.Texture, quieto: boolean) {
+export function crearCielo(mascara: THREE.Texture, ciudad: THREE.Texture, calmo: boolean) {
   const c3 = () => ({ value: new THREE.Vector3() });
   const u = {
     tCielo: { value: mascara }, tCiudad: { value: ciudad },
@@ -108,13 +108,13 @@ export function crearCielo(mascara: THREE.Texture, ciudad: THREE.Texture, quieto
       for (const n of NUMEROS) estado[n] = p[n] + (q[n] - p[n]) * k;
       const e = estado;
       u.cA.value.fromArray(e.a); u.cM.value.fromArray(e.m); u.cB.value.fromArray(e.b); u.cLejos.value.fromArray(e.lejos); u.cCerca.value.fromArray(e.cerca); u.cNube.value.fromArray(e.nube); u.cPanza.value.fromArray(e.panza);
-      u.clima.value.set(e.cubre, quieto ? 0 : e.lluvia, e.gotas, e.estrellas);
+      u.clima.value.set(e.cubre, e.lluvia, e.gotas, e.estrellas);
       u.luces.value = e.luces;
       // Dan la vuelta con el ciclo, de noche y sin nubes ni gotas: ahí el salto no se ve.
       u.viento.value = t * 2.4;
       // La lluvia cae a su velocidad, no a la del día; vuelve a cero cuando no hay ni una gota.
       llovido = e.lluvia > 0 || e.gotas > 0 ? llovido + dt : 0;
-      if (!quieto) u.llueve.value = llovido;
+      u.llueve.value = llovido;
       const { luna, sol } = donde(t);
       u.luna.value.set(luna[0], luna[1], 1 - 0.72 * e.claro);
       u.sol.value.set(sol[0], sol[1], suave(425, 330, sol[1]));
@@ -124,7 +124,7 @@ export function crearCielo(mascara: THREE.Texture, ciudad: THREE.Texture, quieto
       if (fs > fl) { u.rayo.value.set(rx, ry, fs * 0.95, fs * 1.05); u.cRayo.value.set(1, 0.8 - 0.2 * bajo, 0.42 - 0.2 * bajo); } else { u.rayo.value.set(rx, ry, fl, fl); u.cRayo.value.set(0.76, 0.87, 1); }
       // Relámpagos: un destello doble y suave, lejos; el trueno llega después.
       let suena = false;
-      if (e.lluvia > 0.5 && !quieto) { proximo -= dt; if (proximo < 0) { proximo = 25 + Math.random() * 30; brilla = 0; trueno = 1.1 + Math.random() * 1.6; u.relampago.value.y = 270 + Math.random() * 290; } }
+      if (e.lluvia > 0.5 && !calmo) { proximo -= dt; if (proximo < 0) { proximo = 25 + Math.random() * 30; brilla = 0; trueno = 1.1 + Math.random() * 1.6; u.relampago.value.y = 270 + Math.random() * 290; } }
       brilla += dt;
       if (trueno > 0 && (trueno -= dt) <= 0) suena = true;
       u.relampago.value.x = brilla < 1.3 ? 0.55 * suave(0, 0.08, brilla) * suave(0.32, 0.12, brilla) + suave(0.3, 0.42, brilla) * suave(1.3, 0.45, brilla) : 0;

@@ -235,7 +235,7 @@ En el celular primero está la landing, blanca y casi vacía: lo mismo que dice 
 - **Estilo:** ilustración a tinta, cálida, lo-fi. Lo nuevo tiene que parecer dibujado con el resto; por eso todo pasa por `sombreado.ts` o `tinta.ts`.
 - **Código y textos en español**, con voseo en lo que se lee en pantalla.
 - **Sin carteles que expliquen:** la gracia es descubrir. Los únicos textos de acción son los que llevan al contenido de la banda: "Escuchar", "Letras" y "Ver en YouTube".
-- **Movimiento reducido:** si la persona lo pidió en su sistema (`prefers-reduced-motion`), las animaciones se calman, pero todo tiene que seguir funcionando.
+- **Movimiento reducido:** si la persona lo pidió en su sistema (`prefers-reduced-motion`), se calma lo que sacude toda la vista: la entrada, el acercamiento de la cámara, el viaje, los relámpagos y los rayos del gajo. Lo demás (el vinilo, el humo, la tele, Pochi) se mueve siempre.
 - **Sonido:** los del cuarto se generan en el momento; las canciones son archivos ([Música](#música)). Nada puede sonar antes del primer clic (lo exige el navegador).
 - **Pochi** tiene un teléfono en la chapita en las fotos reales: no copiarlo en ningún lado.
 - **Al terminar:** `npm run tipos`, `npm test`, `npm run test:navegador` y mirar el cuarto con la lámpara prendida, apagada de noche y apagada de día.

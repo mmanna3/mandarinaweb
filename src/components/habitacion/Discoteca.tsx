@@ -26,7 +26,6 @@ const LUGARES = [
 /** Cuánto tarda en irse esta pantalla cuando el disco sale para el tocadiscos. */
 const SE_VA = 420;
 
-const quieto = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function Discoteca({ inicial, puesto, onCerrar, onLetra, onEscuchar }: Props) {
   const [elegido, setElegido] = useState<Disco | null>(() => DISCOS.find((d) => d.id === inicial) ?? null), [seVa, setSeVa] = useState(false);
@@ -39,7 +38,7 @@ export function Discoteca({ inicial, puesto, onCerrar, onLetra, onEscuchar }: Pr
   }, [elegido, onCerrar]);
   const cerrar = useRef(onCerrar);
   cerrar.current = onCerrar;
-  useEffect(() => { if (!seVa) return; const t = setTimeout(() => cerrar.current(), quieto() ? 0 : SE_VA); return () => clearTimeout(t); }, [seVa]);
+  useEffect(() => { if (!seVa) return; const t = setTimeout(() => cerrar.current(), SE_VA); return () => clearTimeout(t); }, [seVa]);
 
   return (
     <div className={`discoteca${seVa ? " discoteca--se-va" : ""}`} inert={seVa} role="dialog" aria-modal="true" aria-label="Discos de Mandarina Extrema">
@@ -81,7 +80,6 @@ function Estuche({ disco, puesto, origen, onCerrar, onLetra, onEscuchar }: Estuc
   const largo = disco.temas.length > 1, [unico] = disco.temas;
 
   useLayoutEffect(() => {
-    if (quieto()) return;
     const o = origen(), a = o && caja(o), b = caja(sobre.current!), E = "cubic-bezier(.3,.8,.3,1)";
     const desde = a ? `translate(${a.x + a.ancho / 2 - b.x - b.ancho / 2}px, ${a.y + a.alto / 2 - b.y - b.alto / 2}px) scale(${o.offsetWidth / sobre.current!.offsetWidth})` : "translateY(30%) scale(.6)";
     const animaciones = [

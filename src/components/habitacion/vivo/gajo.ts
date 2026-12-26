@@ -50,7 +50,6 @@ interface Opciones {
   lienzo: HTMLCanvasElement;
   /** Cuántos había antes de este, y cuántos son en total. */
   habia: number; total: number;
-  quieto: boolean;
   /** El gajo nuevo se encajó con los demás. */
   onEncaja?: () => void;
   /** Se completó la mandarina. */
@@ -62,10 +61,10 @@ interface Opciones {
 }
 
 /** "Gajo conseguido": el gajo aparece, se junta con los anteriores y, si era el último, se arma la mandarina. No se toca: solo se mira. */
-export function crearGajo({ lienzo, habia, total, quieto, onEncaja, onCompleta, onFin, mirar = false }: Opciones) {
+export function crearGajo({ lienzo, habia, total, onEncaja, onCompleta, onFin, mirar = false }: Opciones) {
   const completa = habia + 1 >= total;
   /** Cuándo pasa cada cosa, en segundos. */
-  const T = quieto || mirar ? { sale: 0, junta: 0, encaja: 0.4, cascara: 0.5, cierra: 0.6, fin: 1.6 } : { sale: 0.55, junta: 3.3, encaja: 4.55, cascara: 5.9, cierra: 7.7, fin: completa ? 9.6 : 6 };
+  const T = mirar ? { sale: 0, junta: 0, encaja: 0.4, cascara: 0.5, cierra: 0.6, fin: 1.6 } : { sale: 0.55, junta: 3.3, encaja: 4.55, cascara: 5.9, cierra: 7.7, fin: completa ? 9.6 : 6 };
   const r = new THREE.WebGLRenderer({ canvas: lienzo, alpha: true, premultipliedAlpha: true, antialias: false });
   r.setClearColor(0, 0);
   r.shadowMap.enabled = true;
@@ -121,7 +120,7 @@ export function crearGajo({ lienzo, habia, total, quieto, onEncaja, onCompleta, 
   gotas.frustumCulled = false; escena.add(gotas);
   const datos = Array.from({ length: GOTAS }, () => ({ p: V(), v: V(), tam: 0, edad: 9 }));
   let turno = 0;
-  const salpicar = (p: THREE.Vector3, n: number, fuerza: number) => { if (quieto) return; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, f = fuerza * (0.45 + 0.55 * Math.random()); Object.assign(datos[(turno = (turno + 1) % GOTAS)], { p: p.clone(), v: V(Math.cos(a) * f, Math.sin(a) * f + 1.1, (Math.random() - 0.3) * f * 0.9), tam: 0.45 + Math.random(), edad: 0 }); } };
+  const salpicar = (p: THREE.Vector3, n: number, fuerza: number) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, f = fuerza * (0.45 + 0.55 * Math.random()); Object.assign(datos[(turno = (turno + 1) % GOTAS)], { p: p.clone(), v: V(Math.cos(a) * f, Math.sin(a) * f + 1.1, (Math.random() - 0.3) * f * 0.9), tam: 0.45 + Math.random(), edad: 0 }); } };
 
   const tinta = crearTinta(r, escena);
   // Con pocos gajos, el grupito se corre para que quede en el medio.
@@ -132,10 +131,10 @@ export function crearGajo({ lienzo, habia, total, quieto, onEncaja, onCompleta, 
   const una = new Set<string>(), alPasar = (n: string, cuando: number, f: () => void) => { if (t >= cuando && !una.has(n)) { una.add(n); f(); } };
 
   const poses = (dt: number) => {
-    const s = quieto || mirar ? 60 : t, baja = entre(s, T.junta, T.junta + 0.9), golpe = temblor(s, T.encaja), cierra = completa ? entre(s, T.cierra - 0.75, T.cierra) : 0;
+    const s = mirar ? 60 : t, baja = entre(s, T.junta, T.junta + 0.9), golpe = temblor(s, T.encaja), cierra = completa ? entre(s, T.cierra - 0.75, T.cierra) : 0;
     // El grupito que ya había sube desde abajo; todo gira despacio.
-    const giro = 0.5 + (quieto ? 0 : hora * 0.32) + (completa ? entre(s, T.cascara, T.cierra + 1.1) * Math.PI * 2 : 0), salto = completa ? Math.abs(Math.sin(limitar((s - T.cierra) / 1.1) * Math.PI * 2)) * 0.3 * (1 - limitar((s - T.cierra) / 1.1)) : 0;
-    fruta.position.set(0, mezcla(habia ? -4 : 0, completa ? -0.1 : 0, habia ? resorte(s, T.junta, 1.1) : 1) + salto + (quieto ? 0 : Math.sin(hora * 1.5) * 0.035), 0);
+    const giro = 0.5 + hora * 0.32 + (completa ? entre(s, T.cascara, T.cierra + 1.1) * Math.PI * 2 : 0), salto = completa ? Math.abs(Math.sin(limitar((s - T.cierra) / 1.1) * Math.PI * 2)) * 0.3 * (1 - limitar((s - T.cierra) / 1.1)) : 0;
+    fruta.position.set(0, mezcla(habia ? -4 : 0, completa ? -0.1 : 0, habia ? resorte(s, T.junta, 1.1) : 1) + salto + Math.sin(hora * 1.5) * 0.035, 0);
     fruta.rotation.set(mezcla(INCLINA, 0.24, completa ? entre(s, T.cascara, T.cierra) : 0), giro, 0, "XYZ");
     const aplasta = 1 + golpe * 0.1 + (completa ? temblor(s, T.cierra, 15) * 0.13 : 0);
     fruta.scale.set(aplasta, 2 - aplasta, aplasta);

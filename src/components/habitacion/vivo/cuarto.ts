@@ -103,14 +103,15 @@ export interface Opciones {
 }
 
 export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, onCuerdas, onTecla, onFrasco, onEstante, onBollo, onLogro, onOrdenar }: Opciones) {
-  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Si pidió "Reducir movimiento", se calma lo que sacude toda la vista (la cámara, el viaje, los relámpagos). Las cosas del cuarto se mueven igual.
+  const calmo = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const r = new THREE.WebGLRenderer({ canvas: lienzo, alpha: true, premultipliedAlpha: true, antialias: false });
   r.setClearColor(0, 0);
   r.autoClear = true;
   const [u, lomos, texMate, pelMandarina, logo, mascaraCielo, ciudad] = await Promise.all([crearUniformes(), dibujarLomos(), texturaMate(), peluche("/habitacion/mandarina.webp", 0.17, 0.03), new THREE.TextureLoader().loadAsync("/habitacion/mandarina.webp"), ...["mascara-cielo", "ciudad"].map((n) => new THREE.TextureLoader().loadAsync(`/habitacion/${n}.webp`))]);
   mascaraCielo.generateMipmaps = ciudad.generateMipmaps = ciudad.flipY = false;
   mascaraCielo.minFilter = ciudad.minFilter = THREE.LinearFilter;
-  const cielo = crearCielo(mascaraCielo, ciudad, quieto);
+  const cielo = crearCielo(mascaraCielo, ciudad, calmo);
 
   const cam = new THREE.PerspectiveCamera(CAM.fov, 16 / 9, CAM.cerca, CAM.lejos);
   cam.position.fromArray(CAM.pos);
@@ -268,7 +269,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   const tocadiscos = crearTocadiscos(u, () => ++id, escena, ([x, y, d]) => {
     const lejos = (2 * TOCADISCOS.radio * TOCADISCOS.escala * Hc * vw) / (vista.w * 2 * d * Math.tan((CAM.fov * Math.PI) / 360));
     return { p: cam.position.clone().addScaledVector(dirDe((vista.x + (x / vw) * vista.w) / Wc, (vista.y + (y / vw) * vista.w) / Hc), lejos), q: cam.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(V(1), Math.PI / 2)) };
-  }, quieto);
+  });
   tocadiscos.alDespertar(despertar);
 
   // Los vinilos, con su lugar en el mueble.
@@ -368,7 +369,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   for (const x of pedacitos) escena.add(x.malla);
   const esparcir = (que: (typeof pedacitos)[number], n: number, p: THREE.Vector3, tam: number, v: THREE.Vector3, abre: number) => { for (let i = 0; i < n; i++) que.soltar(p.clone().add(V(azar(tam), azar(tam), azar(tam * 0.4))), v.clone().add(V(azar(abre), azar(abre), azar(abre)))); };
 
-  const regadera = crearRegadera(u, () => ++id, part, quieto, (nivel) => {
+  const regadera = crearRegadera(u, () => ++id, part, (nivel) => {
     if (nivel === REBALSA && fuego.apagar(V(MONSTERA.x, 0.05, MONSTERA.z + 0.2))) conMate = true;
     guardarEstado();
   });
@@ -551,7 +552,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   const lograr = (id: Logro) => { if (logrados.has(id)) return; logrados.add(id); onLogro(id); };
   /** Se enojó en serio: el gajo se da cuando termina el zarpazo. */
   let enojada = false, caricias = 0;
-  const pegarAlAire = () => { bufido(); pochi.enojar(1); if (quieto) zarpazo(); else pochi.rasgunar(zarpazo); };
+  const pegarAlAire = () => { bufido(); pochi.enojar(1); pochi.rasgunar(zarpazo); };
   const acariciar = () => {
     if (pochi.ocupada() || !pochi.enCasa() || fuego.hay()) return;
     caricias++;
@@ -565,7 +566,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     if (azarosa === 0 && cual) {
       const hacer = () => { despertar(); cual.hacer(); guardarEstado(); avisar(); };
       maullido(); pochi.enojar(1);
-      if (quieto) hacer(); else pochi.romper(cual.por, cual.mira, hacer);
+      pochi.romper(cual.por, cual.mira, hacer);
     } else if (azarosa === 1 || (azarosa === 0 && Math.random() < 0.5)) pegarAlAire();
     else { mimos = 4.5; pochi.enojar(0); }
   };
@@ -574,7 +575,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     mimos = 0;
     bufido(); pochi.enojar(1);
     const pega = como === "mordisco" ? mordisco : zarpazo;
-    if (quieto) pega(); else if (como === "mordisco") pochi.morder(pega); else pochi.rasgunar(pega, -2.4);
+    if (como === "mordisco") pochi.morder(pega); else pochi.rasgunar(pega, -2.4);
     setTimeout(() => { pochi.enojar(caricias > 2 ? 1 : 0); if (vivo) despertar(); }, 3200);
   };
   const guardarEstado = () => {
@@ -635,7 +636,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     }, undefined, () => { m.conTapa = false; });
   }
 
-  const viajar = (m: Movil, dura = 0.45) => { m.viaje = { p: m.malla.position.clone(), q: m.malla.quaternion.clone(), t: 0, dura: quieto ? 0.01 : dura }; };
+  const viajar = (m: Movil, dura = 0.45) => { m.viaje = { p: m.malla.position.clone(), q: m.malla.quaternion.clone(), t: 0, dura }; };
   const devolver = (m: Movil) => {
     viajar(m, 0.6);
     m.mat.propios.cerca.value = 0;
@@ -911,7 +912,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
         pose.p.copy(cam.position).addScaledVector(dir, d);
         pose.p.y += Math.sin(t * 1.3) * 0.004;
         pose.q.copy(cam.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler((paneoY - 0.5) * 0.35, 0.22 + Math.sin(t * 0.7) * 0.06, 0))).multiply(FRENTE);
-        mueve = !quieto;
+        mueve = true;
       } else { pose.p.copy(m.cuerpo.translation() as THREE.Vector3); pose.q.copy(m.cuerpo.rotation() as THREE.Quaternion); if (!m.cuerpo.isSleeping()) mueve = true; }
       if (m.viaje) {
         m.viaje.t += dt / m.viaje.dura;
@@ -985,11 +986,11 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   const correrCortinas = (dt: number) => {
     let mueve = false;
     // El viento que entra por el vidrio roto.
-    if (rafaga > 0 && !quieto) { rafaga = Math.max(0, rafaga - dt); mueve = true; for (const c of cortinas) for (let i = 6; i <= NB; i++) c.v[i] += Math.sin(performance.now() / 130 + i * 0.35 + c.lado) * dt * 5 * Math.min(1, rafaga) * (i / NB); }
+    if (rafaga > 0) { rafaga = Math.max(0, rafaga - dt); mueve = true; for (const c of cortinas) for (let i = 6; i <= NB; i++) c.v[i] += Math.sin(performance.now() / 130 + i * 0.35 + c.lado) * dt * 5 * Math.min(1, rafaga) * (i / NB); }
     for (const c of cortinas) {
       let quieta = true;
       for (let s = 0; s < 2; s++) for (let i = 0; i <= NB; i++) {
-        const d = Math.abs(i - c.fila), k = quieto ? 900 : 300 / (1 + d * 0.32), a = (c.meta - c.x[i]) * k - c.v[i] * 2 * Math.sqrt(k) * (quieto ? 1 : 0.62);
+        const d = Math.abs(i - c.fila), k = 300 / (1 + d * 0.32), a = (c.meta - c.x[i]) * k - c.v[i] * 2 * Math.sqrt(k) * 0.62;
         c.v[i] += (a * dt) / 2;
         c.x[i] = Math.min(1.02, c.x[i] + (c.v[i] * dt) / 2);
         if (Math.abs(c.meta - c.x[i]) > 0.0008 || Math.abs(c.v[i]) > 0.004) quieta = false;
@@ -1013,10 +1014,8 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
       const x0 = Math.min(...abiertos.map((v) => v.x0)), x1 = Math.max(...abiertos.map((v) => v.x1));
       if (c.z < 0.02) c.set((x0 + x1) / 2, (x1 - x0) / 2 + 0.3, c.z); else { c.x += ((x0 + x1) / 2 - c.x) * Math.min(1, dt); c.y += ((x1 - x0) / 2 + 0.3 - c.y) * Math.min(1, dt); }
       c.z = Math.min(1, c.z + dt * llueve * 0.05);
-      if (!quieto) {
-        rafaga = Math.max(rafaga, 0.3 * llueve);
-        for (const v of abiertos) for (let i = 0; i < 2; i++) if (Math.random() < dt * 22 * llueve && u.tapada.value < 0.9) part.emitir("gota", V(v.x0 + Math.random() * (v.x1 - v.x0), v.y0 + Math.random() * (v.y1 - v.y0), 0.05), 0.013 + Math.random() * 0.008, 0.75, V(azar(0.4) + 0.2, -0.6, 0.9 + Math.random() * 1.5));
-      }
+      rafaga = Math.max(rafaga, 0.3 * llueve);
+      for (const v of abiertos) for (let i = 0; i < 2; i++) if (Math.random() < dt * 22 * llueve && u.tapada.value < 0.9) part.emitir("gota", V(v.x0 + Math.random() * (v.x1 - v.x0), v.y0 + Math.random() * (v.y1 - v.y0), 0.05), 0.013 + Math.random() * 0.008, 0.75, V(azar(0.4) + 0.2, -0.6, 0.9 + Math.random() * 1.5));
     } else c.z = Math.max(0, c.z - dt / 70);
   };
 
@@ -1062,10 +1061,10 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     antes = ahora;
     let mueve = !!agarre;
     const metaK = acercado ? 1 : 0;
-    if (vista.k !== metaK) { vista.k = quieto ? metaK : limitar(vista.k + (Math.sign(metaK - vista.k) * dt) / 0.75, 0, 1); mueve = true; }
+    if (vista.k !== metaK) { vista.k = calmo ? metaK : limitar(vista.k + (Math.sign(metaK - vista.k) * dt) / 0.75, 0, 1); mueve = true; }
     if (acercado && Math.abs(paneoY - paneo) > 0.001) { paneo += (paneoY - paneo) * Math.min(1, dt * 5); mueve = true; }
     { // Si ya se estaba mirando algo de cerca, la vista se corre hasta lo otro.
-      const { w, x, y: [a, b] } = FOCOS[foco], c = quieto || vista.k < 0.02 ? 1 : Math.min(1, dt * 5);
+      const { w, x, y: [a, b] } = FOCOS[foco], c = calmo || vista.k < 0.02 ? 1 : Math.min(1, dt * 5);
       if (Math.abs(mira.w - w) + Math.abs(mira.x - x) + Math.abs(mira.a - a) < 0.0004 || c === 1) Object.assign(mira, { w, x, a, b });
       else { mira.w += (w - mira.w) * c; mira.x += (x - mira.x) * c; mira.a += (a - mira.a) * c; mira.b += (b - mira.b) * c; mueve = true; }
     }
@@ -1096,14 +1095,14 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     if (fuego.paso(dt)) mueve = true;
     if (part.paso(dt)) mueve = true;
     mimos = Math.max(0, mimos - dt);
-    const miraA = cursor && !quieto ? cam.position.clone().addScaledVector(dirDe(cursor[0], cursor[1]).normalize(), 4.2) : null;
+    const miraA = cursor ? cam.position.clone().addScaledVector(dirDe(cursor[0], cursor[1]).normalize(), 4.2) : null;
     // Las chicas esperan a que se esté mirando la habitación: así siempre se las ve entrar.
-    if (!inactivo() && chicas.actualizar(dt, { quieto, susto: fuego.hay(), pochi: pochi.enCasa() && !pochi.ocupada() ? pochi.grupo.position : null })) mueve = true;
+    if (!inactivo() && chicas.actualizar(dt, { susto: fuego.hay(), pochi: pochi.enCasa() && !pochi.ocupada() ? pochi.grupo.position : null })) mueve = true;
     const ataque = chicas.ataque();
     if (ataque) defenderse(ataque);
     if (chicas.mimando()) mimos = Math.max(mimos, 0.25);
-    if (pochi.actualizar(quieto ? 0.0001 : dt, { mirada: miraA, mimos: mimos > 0 && pochi.enCasa(), susto: fuego.hay() || u.bruma.value > 0.25 })) mueve = true;
-    // Con todo quieto la física no avanza sola, y sin un paso no se entera de que Pochi volvió: no se la podría tocar.
+    if (pochi.actualizar(dt, { mirada: miraA, mimos: mimos > 0 && pochi.enCasa(), susto: fuego.hay() || u.bruma.value > 0.25 })) mueve = true;
+    // Sin nada suelto la física no avanza sola, y sin un paso no se entera de que Pochi volvió: no se la podría tocar.
     if (fis.gata.isEnabled() !== pochi.enCasa()) { fis.gata.setEnabled(pochi.enCasa()); mundo.step(); }
     if (enojada && !pochi.ocupada()) { enojada = false; lograr("pochi"); }
     if (volcado > 0.4 && !agarre) { volcado = 0; lograr("mate"); }
@@ -1117,7 +1116,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     else if (!mueve) {
       if (seMovia) guardarEstado();
       // Solo se mueve Pochi: alcanza con menos cuadros por segundo.
-      if (!quieto && vivo && !inactivo()) espera = window.setTimeout(() => { espera = 0; if (!pedido && vivo) pedido = requestAnimationFrame(cuadroA); }, 30);
+      if (vivo && !inactivo()) espera = window.setTimeout(() => { espera = 0; if (!pedido && vivo) pedido = requestAnimationFrame(cuadroA); }, 30);
     }
     seMovia = mueve;
   }
@@ -1151,13 +1150,13 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   window.addEventListener("keydown", tecla);
   cancelAnimationFrame(pedido);
   cuadroA(performance.now());
-  // Con las letras o los discos abiertos (o sin animaciones) el cuarto casi no se redibuja, pero afuera el día sigue.
+  // Con las letras o los discos abiertos el cuarto casi no se redibuja, pero afuera el día sigue.
   const reloj = setInterval(() => {
     if (cielo.dias() > 0) lograr("dia");
     if (fuego.cortinas() >= CORTINAS) lograr("cortinas");
     cielo.guardar();
     if (regadera.secar()) { guardarEstado(); despertar(); }
-    if (!document.hidden && !pedido && (quieto || inactivo())) pedido = requestAnimationFrame(cuadroA);
+    if (!document.hidden && !pedido && inactivo()) pedido = requestAnimationFrame(cuadroA);
   }, 1000);
   const callarse = () => { if (document.hidden) sonarLluvia(0); };
   document.addEventListener("visibilitychange", callarse);
@@ -1175,7 +1174,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     /** El bollo se vuelve a arrugar. */
     arrugar: () => arrugado(0.35),
     /** Diez segundos con la habitación derretida. */
-    viajar: () => { terminarViaje(); acercado = false; vista.k = 0; encuadrar(); viaje = crearViaje(u, marco, quieto); marco.classList.add("viajando"); despertar(); avisar(); },
+    viajar: () => { terminarViaje(); acercado = false; vista.k = 0; encuadrar(); viaje = crearViaje(u, marco, calmo); marco.classList.add("viajando"); despertar(); avisar(); },
     /** Cuántos muñecos quedaron sin cabeza. */
     cortar: (n: number) => { cortados = limitar(n, 0, 3); munecos.dejar(cortados); if (cortados === 3) lograr("serpiente"); guardarEstado(); despertar(); avisar(); },
     cortados: () => cortados,

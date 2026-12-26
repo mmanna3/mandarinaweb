@@ -28,7 +28,7 @@ export function Gajo({ logro, habia, total, onEncaja, onFin }: Props) {
     import("./vivo/gajo")
       .then(({ crearGajo }) => {
         if (cancelado) return;
-        const g = crearGajo({ lienzo: lienzo.current!, habia, total, quieto: matchMedia("(prefers-reduced-motion: reduce)").matches, onEncaja: () => avisos.current.onEncaja(), onCompleta: () => setCompleta(true), onFin: terminar });
+        const g = crearGajo({ lienzo: lienzo.current!, habia, total, onEncaja: () => avisos.current.onEncaja(), onCompleta: () => setCompleta(true), onFin: terminar });
         escena = g;
         if (__PRUEBAS__) Object.assign(window, { gajo: g });
       })

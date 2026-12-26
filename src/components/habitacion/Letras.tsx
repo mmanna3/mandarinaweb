@@ -19,7 +19,6 @@ const LUGARES = [
 ] as const;
 
 const SUAVE = "cubic-bezier(.2,.8,.2,1)";
-const sinMovimiento = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function Letras({ musica, inicial, onCerrar }: Props) {
   const [indice, setIndice] = useState<number | null>(() => {
@@ -121,7 +120,6 @@ function Cuaderno({ letra, origen, musica, onIr, onCerrar }: CuadernoProps) {
   }, [origen]);
 
   useLayoutEffect(() => {
-    if (sinMovimiento()) return;
     const a = ref.current!.animate([desdeLaHoja(), { opacity: 1, transform: "none" }], { duration: 620, easing: SUAVE });
     return () => a.cancel();
     // Solo al abrir o cambiar de letra.
@@ -130,7 +128,6 @@ function Cuaderno({ letra, origen, musica, onIr, onCerrar }: CuadernoProps) {
 
   const guardar = useCallback(() => {
     if (cerrando.current) return;
-    if (sinMovimiento()) return onCerrar();
     cerrando.current = true;
     const a = ref.current!.animate([{ opacity: 1, transform: "none" }, desdeLaHoja()], {
       duration: 340,

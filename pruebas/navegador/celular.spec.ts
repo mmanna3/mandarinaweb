@@ -52,9 +52,10 @@ test("primero está la landing; si la pantalla gira se vuelve a ella, y al traba
   await expect(landing.getByText("Mr Jones 20/11")).toBeVisible();
   await expect(landing.getByText("La Barra 4/12 (Haedo)")).toBeVisible();
   for (const red of ["Sesión en vivo", "spotify", "youtube music", "youtube", "instagram"]) await expect(landing.getByRole("link", { name: red, exact: true })).toBeVisible();
-  // Sin trabar la rotación la puerta no abre: explica cómo.
+  // Sin trabar la rotación la puerta no abre: muestra el botón que la traba.
   await landing.getByRole("button", { name: "Entrar a la habitación" }).tap();
-  await expect(landing.getByText("Girar automáticamente")).toBeVisible();
+  await expect(landing.getByText("El botoncito es parecido a este:")).toBeVisible();
+  await expect(landing.getByRole("img", { name: /celular con flechas/ })).toBeVisible();
   expect(await musica(page)).toMatch(/ (pua|suena)$/);
 
   await page.setViewportSize({ width: 390, height: 700 });
@@ -80,7 +81,7 @@ test("si la pantalla gira mientras se cruza la puerta, la landing queda entera y
   await puertita(page).tap();
   await page.setViewportSize({ width: 800, height: 340 });
   await puertita(page).tap();
-  await expect(page.getByText("Girar automáticamente")).toBeVisible();
+  await expect(page.getByText("El botoncito es parecido a este:")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 700 });
   await expect(page.locator(".landing")).toHaveCount(0);
   await expect(page.locator("main")).not.toHaveAttribute("inert");

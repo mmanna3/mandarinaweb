@@ -28,7 +28,7 @@ const charquito = (r: number, semilla: number, fondo: string) => {
 };
 
 /** La regadera que aparece al tocar la planta, y el agua que va quedando: arriba de la tierra, por la maceta y en el piso. */
-export function crearRegadera(u: Uniformes, nuevoId: () => number, part: Particulas, quieto: boolean, alRegar: (nivel: number) => void) {
+export function crearRegadera(u: Uniformes, nuevoId: () => number, part: Particulas, alRegar: (nivel: number) => void) {
   const grupo = new THREE.Group(), piezas: { malla: THREE.Mesh; mat: ReturnType<typeof crearMaterial> }[] = [];
   const pieza = (g: THREE.BufferGeometry, padre: THREE.Object3D = grupo, mat = crearMaterial(u, nuevoId(), {})) => { const malla = new THREE.Mesh(g, mat.solido); padre.add(malla); piezas.push({ malla, mat }); return malla; };
   const base = V(MONSTERA.x, 0, MONSTERA.z);
@@ -72,7 +72,7 @@ export function crearRegadera(u: Uniformes, nuevoId: () => number, part: Particu
     /** Cuántas regadas tiene encima la tierra, de 0 a REBALSA. */
     nivel: () => nivel,
     regando: () => k > 0 || faltan > 0,
-    regar() { if (quieto) sumar(); else if (faltan < REBALSA) faltan++; },
+    regar() { if (faltan < REBALSA) faltan++; },
     paso(dt: number) {
       const m = meta(), antes = k;
       let mueve = faltan > 0;
@@ -104,13 +104,13 @@ export function crearRegadera(u: Uniformes, nuevoId: () => number, part: Particu
       }
       // Ya no entra más: cae por el borde.
       if (chorrea > 0) {
-        chorrea = quieto ? 0 : chorrea - dt; mueve = true;
+        chorrea -= dt; mueve = true;
         for (let n = dt * 60 * Math.min(1, chorrea / 2.5); n > Math.random(); n--) { const a = 0.15 + Math.random() * 2.85; part.emitir("gota", base.clone().add(V(Math.cos(a) * 0.176, BORDE - 0.01, Math.sin(a) * 0.176)), 0.01 + Math.random() * 0.007, 0.28, V(Math.cos(a) * 0.05, -0.1, Math.sin(a) * 0.05)); }
         if (Math.random() < dt * 7) gotitas();
       }
       for (const x of ["tierra", "hilos", "piso"] as const) if (va[x] !== m[x]) {
         const v = m[x] < va[x] ? 0.3 : x === "piso" ? 0.4 : 1.3;
-        va[x] = quieto ? m[x] : va[x] + limitar(m[x] - va[x], -dt * v, dt * v); mueve = true;
+        va[x] = va[x] + limitar(m[x] - va[x], -dt * v, dt * v); mueve = true;
       }
       if (mueve) poner();
       return mueve;

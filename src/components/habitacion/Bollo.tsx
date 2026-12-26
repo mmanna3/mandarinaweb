@@ -23,7 +23,6 @@ function contorno(r: number, k: number, w: number, h: number) {
     return `${(x + (bx - x) * r).toFixed(2)}% ${(y + (by - y) * r).toFixed(2)}%`;
   }).join()})`;
 }
-const quieto = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** El bollo de papel, desarrugado. */
 export function Bollo({ papel, desde: [x0, y0], onArrugar, onCerrar }: Props) {
@@ -55,14 +54,13 @@ export function Bollo({ papel, desde: [x0, y0], onArrugar, onCerrar }: Props) {
   useLayoutEffect(() => {
     const { offsetWidth: w, offsetHeight: h } = mover.current!;
     hoja.current!.style.clipPath = contorno(0, 0, w, h);
-    if (!quieto()) animar(true);
+    animar(true);
   }, [animar]);
 
   const cerrar = useCallback(() => {
     if (cerrando.current) return;
     cerrando.current = true;
     onArrugar();
-    if (quieto()) return onCerrar();
     animar(false).onfinish = onCerrar;
   }, [animar, onArrugar, onCerrar]);
 
