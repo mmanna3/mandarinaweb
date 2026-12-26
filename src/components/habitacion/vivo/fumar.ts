@@ -222,7 +222,7 @@ export async function crearFumada({ lienzo, cepa, onPaso, onFin }: { lienzo: HTM
 
   const cuadroA = (ahora: number) => {
     pedido = requestAnimationFrame(cuadroA);
-    const dt = limitar((ahora - antes) / 1000, 0.001, 0.05); antes = ahora; hora += dt;
+    const dt = limitar((ahora - antes) / 1000, 0.001, 0.4); antes = ahora; hora += dt;
     if (t >= 0) t += dt;
     giro += vGiro * dt; if (!agarrado) { vGiro *= 1 - Math.min(1, dt * 3); giro += (0 - giro) * Math.min(1, dt * (t >= 0 ? 3 : 0.5)); }
     poses(dt);

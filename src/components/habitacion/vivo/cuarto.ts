@@ -798,14 +798,15 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     marco.classList.toggle("sobre-movil", !!(h.m || h.c || h.biblio || h.teclado || h.pochi || h.porta || h.guitarra || h.estante || h.planta));
   };
   let previo: number[] | null = null;
-  const rasguear = (p: number[]) => {
+  /** `cuando` es el momento del gesto y no el de atenderlo: si el cuarto va lento, los avisos llegan tarde y todos juntos, y el ritmo sería otro. */
+  const rasguear = (p: number[], cuando: number) => {
     if (previo && acercado && foco === "guitarra") {
       const son: number[] = [];
       cuerdas.forEach(([a, b], i) => {
         const lado = (q: number[]) => (b[0] - a[0]) * (q[1] * 100 - a[1]) - (b[1] - a[1]) * (q[0] * 100 - a[0]), y = ((p[1] + previo![1]) / 2) * 100;
         if (lado(p) * lado(previo!) < 0 && y > a[1] && y < b[1]) son.push(i);
       });
-      if (son.length) { if (p[0] < previo[0]) son.reverse(); if (pulsar(son)) setTimeout(() => { if (vivo) lograr("sensei"); }, 1600); onCuerdas(son); }
+      if (son.length) { if (p[0] < previo[0]) son.reverse(); if (pulsar(son, cuando)) setTimeout(() => { if (vivo) lograr("sensei"); }, 1600); onCuerdas(son); }
     }
     previo = p;
   };
@@ -833,7 +834,9 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     if (e.pointerType !== "touch" || toque) paneoY = limitar((enPagina(e)[1] / vh - 0.15) / 0.7, 0, 1);
     if (acercado) despertar();
     cursor = punto;
-    rasguear(punto);
+    // Entre cuadro y cuadro el navegador junta los movimientos: se miran todos, para no perder una ida y vuelta rápida.
+    const juntos = e.getCoalescedEvents?.() ?? [];
+    for (const x of juntos.length ? juntos : [e]) rasguear(lugar(x), x.timeStamp);
     if (tocando) { tocar(punto); return; }
     if (toque && !toque.movio && Math.hypot(e.clientX - toque.x, e.clientY - toque.y) > 6) {
       toque.movio = true;
@@ -1052,14 +1055,32 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     viaje?.dibujar(r);
   };
 
+  /** Lo más que avanza el cuarto de una vez, y lo más que recupera en un cuadro. En segundos. */
+  const TRANCO = 0.05, ATRASO = 0.4;
   function cuadroA(ahora: number) {
     pedido = 0;
-    const dt = limitar((ahora - antes) / 1000, 0.001, 0.05);
+    // Con pocos cuadros por segundo se avanza en varios trancos antes de dibujar: si no, el cuarto iría en cámara lenta.
+    const paso = limitar((ahora - antes) / 1000, 0.001, ATRASO), trancos = Math.ceil(paso / TRANCO), dt = paso / trancos;
     if (seMovia && !viaje && ahora - antes < 200) {
       lentos = Math.max(0, lentos + (ahora - antes > 24 ? 1 : -1));
       if (lentos > 25 && calidad > 0.6) { calidad -= 0.2; lentos = 0; medir(); }
     }
     antes = ahora;
+    let mueve = false, movio = seMovia;
+    for (let i = trancos - 1; i >= 0; i--) { mueve = avanzar(ahora - i * dt * 1000, dt); movio ||= mueve; }
+    ponerHumo();
+    pintar();
+    avisar();
+    if (mueve && !pedido && vivo) pedido = requestAnimationFrame(cuadroA);
+    else if (!mueve) {
+      if (movio) guardarEstado();
+      // Solo se mueve Pochi: alcanza con menos cuadros por segundo.
+      if (!quieto && vivo && !inactivo()) espera = window.setTimeout(() => { espera = 0; if (!pedido && vivo) pedido = requestAnimationFrame(cuadroA); }, 30);
+    }
+    seMovia = mueve;
+  }
+  /** Avanza todo lo del cuarto, sin dibujarlo. Devuelve si algo quedó moviéndose. */
+  function avanzar(ahora: number, dt: number) {
     let mueve = !!agarre;
     const metaK = acercado ? 1 : 0;
     if (vista.k !== metaK) { vista.k = quieto ? metaK : limitar(vista.k + (Math.sign(metaK - vista.k) * dt) / 0.75, 0, 1); mueve = true; }
@@ -1109,17 +1130,8 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     if (volcado > 0.4 && !agarre) { volcado = 0; lograr("mate"); }
     if (conMate && !fuego.hay()) { conMate = false; lograr("fuego"); }
     ronroneo(mimos > 0 && pochi.enCasa() ? 0.32 : 0);
-    ponerHumo();
     if (viaje) { if (!viaje.paso(dt)) terminarViaje(); mueve = true; }
-    pintar();
-    avisar();
-    if (mueve && !pedido && vivo) pedido = requestAnimationFrame(cuadroA);
-    else if (!mueve) {
-      if (seMovia) guardarEstado();
-      // Solo se mueve Pochi: alcanza con menos cuadros por segundo.
-      if (!quieto && vivo && !inactivo()) espera = window.setTimeout(() => { espera = 0; if (!pedido && vivo) pedido = requestAnimationFrame(cuadroA); }, 30);
-    }
-    seMovia = mueve;
+    return mueve;
   }
   /** El humo del porro se dibuja en la página (Humo.tsx): acá se le dice de dónde sale. */
   function ponerHumo() {

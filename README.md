@@ -116,7 +116,7 @@ cuarto.viajar()    // el viaje de 10 segundos
 ## Tests
 
 - **`pruebas/unidad/`** (Vitest): que discos, letras, libros y fotos estén completos y tengan sus imágenes, y las cuentas de gajos, acordes, cielo y música. Avisan, por ejemplo, si una letra no corresponde a ningún tema o falta una tapa.
-- **`pruebas/navegador/`** (Playwright): usan la web compilada como un visitante. Las canciones se reemplazan por silencios (`ayuda.ts`), y una prueba falla si la página tira cualquier error. En la compu usan el Chrome instalado; en GitHub no hay placa de video y todo va a unos 3 cuadros por segundo, por eso los tiempos de espera largos.
+- **`pruebas/navegador/`** (Playwright): usan la web compilada como un visitante. Las canciones se reemplazan por silencios (`ayuda.ts`), y una prueba falla si la página tira cualquier error. En la compu usan el Chrome instalado; en GitHub no hay placa de video y todo va a unos 3 cuadros por segundo, por eso los tiempos de espera largos. Para verlo así en la compu: `CI=1 NAVEGADOR=chrome npm run test:navegador`.
 
 La web compilada con `PRUEBAS=1` deja a mano `cuarto`, `gajos` y lo demás de la sección anterior. La que se publica, no.
 
@@ -234,6 +234,7 @@ await nav.close();
 - **Sin carteles que expliquen:** la gracia es descubrir. Los únicos textos de acción son los que llevan al contenido de la banda: "Escuchar", "Letras" y "Ver en YouTube".
 - **Celular:** por ahora no está optimizado, a propósito.
 - **Movimiento reducido:** si la persona lo pidió en su sistema (`prefers-reduced-motion`), las animaciones se calman, pero todo tiene que seguir funcionando.
+- **Teléfonos lentos:** el cuarto avanza al ritmo del reloj aunque se dibuje pocas veces (`TRANCO` y `ATRASO`, en `cuarto.ts`; las animaciones sueltas recuperan hasta 0,4 segundos por cuadro), y lo que dependa del ritmo de un gesto se mide con el `timeStamp` del evento, no con el momento en que se lo atiende.
 - **Sonido:** los del cuarto se generan en el momento; las canciones son archivos ([Música](#música)). Nada puede sonar antes del primer clic (lo exige el navegador).
 - **Pochi** tiene un teléfono en la chapita en las fotos reales: no copiarlo en ningún lado.
 - **Al terminar:** `npm run tipos`, `npm test`, `npm run test:navegador` y mirar el cuarto con la lámpara prendida, apagada de noche y apagada de día.

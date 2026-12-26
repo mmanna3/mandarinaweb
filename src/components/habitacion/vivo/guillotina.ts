@@ -88,7 +88,7 @@ export function crearGuillotina({ lienzo, cortados, quieto, onCorte, onListo }: 
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = V(), E = new THREE.Euler();
   const cuadroA = (ahora: number) => {
     pedido = requestAnimationFrame(cuadroA);
-    const dt = limitar((ahora - antes) / 1000, 0.001, 0.05); antes = ahora; hora += dt; if (t >= 0) t += dt;
+    const dt = limitar((ahora - antes) / 1000, 0.001, 0.4); antes = ahora; hora += dt; if (t >= 0) t += dt;
     if (quieto && t >= 0) t = Math.max(t, cae() + 1);
     poses();
     copos.forEach((c, i) => { if (c.tam) { c.v.y -= 2.6 * dt; c.v.multiplyScalar(1 - dt * 1.6); c.p.addScaledVector(c.v, dt); if (c.p.y < 0.008 && Math.abs(c.p.x) < ESTANTE.largo / 2 && c.p.z > 0 && c.p.z < ESTANTE.fondo) { c.p.y = 0.008; c.v.set(0, 0, 0); } else c.giro += dt * 3; } pelusas.setMatrixAt(i, M.compose(S.copy(c.p).setZ(c.p.z - ESTANTE.fondo / 2), Q.setFromEuler(E.set(c.giro, c.giro * 0.7, 0)), V(c.tam, c.tam * 0.8, c.tam))); });

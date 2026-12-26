@@ -41,6 +41,18 @@ export const enChiquito = async (page: Page, hacer: () => Promise<void>) => {
   await hacer();
   if (process.env.CI) await page.setViewportSize(antes);
 };
+/**
+ * Un rasguido como el de una mano: ida y vuelta por las cuerdas en un cuarto de segundo. No espera a que la página atienda cada
+ * movimiento, porque una persona tampoco: esperando, sin placa de video un rasguido tardaría varios segundos.
+ */
+export const rasguear = async (page: Page) => {
+  const { width: w, height: h } = page.viewportSize()!, PASOS = 12, movidas = [page.mouse.move(w * 0.4, h * 0.55)];
+  for (let i = 1; i <= PASOS; i++) {
+    await new Promise((f) => setTimeout(f, 20));
+    movidas.push(page.mouse.move(w * (0.4 + (0.5 * i) / PASOS), h * 0.55));
+  }
+  return movidas;
+};
 /** Espera la pantalla del gajo, mira cuál es y sigue. */
 export const seguir = (page: Page, nombre: string) => enChiquito(page, async () => {
   await expect(page.locator(".gajo__logro")).toHaveText(nombre);

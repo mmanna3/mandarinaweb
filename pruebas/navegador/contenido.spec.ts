@@ -152,9 +152,13 @@ test("reproductor: pausa, sigue, adelanta, vuelve atrás, cambia el volumen y si
   await expect.poll(() => tocadiscos(page)).toMatchObject({ gira: false, apoyada: false });
   await r.getByRole("slider", { name: "Por dónde va" }).fill("60");
   expect(Math.round((await page.evaluate(() => window.musica.tiempo())).va)).toBe(60); // se puede adelantar
+  // Ida y vuelta enseguida, con la otra todavía bajando: vuelve a la que estaba.
+  await r.evaluate((x) => { for (const n of ["siguiente", "anterior"]) x.querySelector<HTMLElement>(`[aria-label="Canción ${n}"]`)!.click(); });
+  await expect.poll(() => musica(page)).toBe("ella-bailaba suena");
   await r.getByRole("button", { name: "Canción siguiente" }).click();
   await expect.poll(() => musica(page)).not.toContain("ella-bailaba");
-  await r.getByRole("button", { name: "Canción anterior" }).click();
+  // Pasados 3 segundos volvería a empezar el mismo tema: se toca justo al principio, por más lento que vaya todo.
+  await r.getByRole("button", { name: "Canción anterior" }).evaluate((b: HTMLElement) => { window.musica.ir(0); b.click(); });
   await expect.poll(() => musica(page)).toBe("ella-bailaba suena");
   await expect(r.locator("h2")).toHaveText("ella bailaba");
   await r.getByRole("slider", { name: "Volumen" }).fill("0.5");
@@ -163,6 +167,19 @@ test("reproductor: pausa, sigue, adelanta, vuelve atrás, cambia el volumen y si
   await vivo(page);
   await expect(page.getByRole("button", { name: "Volver a escuchar" })).toBeVisible();
   expect(await page.evaluate(() => window.musica.estado())).toMatchObject({ mudo: true, volumen: 0.5 });
+});
+
+test("si se toca antes de que el cuarto termine de cargar, la música arranca igual", async ({ page }) => {
+  // El cuarto no termina de cargar hasta después del toque: todavía no hay ningún disco puesto.
+  let cargar = () => {};
+  const tocado = new Promise<void>((f) => { cargar = f; });
+  await page.route("**/*.wasm", async (r) => { await tocado; await r.continue(); });
+  await page.goto("/");
+  await expect.poll(() => page.evaluate(() => window.musica?.estado().fase), { intervals: [20] }).toBe("nada");
+  await tocarPared(page);
+  cargar();
+  await vivo(page);
+  await expect.poll(() => musica(page)).toBe("ella-bailaba suena");
 });
 
 test("si la canción tarda en bajar, el disco gira y suena cuando llega", async ({ page }) => {

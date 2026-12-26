@@ -1,4 +1,5 @@
-import { contador, enChiquito, entrar, expect, mirar, seguir, test, vivo } from "./ayuda";
+import type { Page } from "@playwright/test";
+import { contador, enChiquito, entrar, expect, mirar, rasguear, seguir, test, vivo } from "./ayuda";
 
 test("Pochi: a la cuarta caricia, gajo; se guarda y se borra al empezar de nuevo", async ({ page }) => {
   await entrar(page);
@@ -43,18 +44,36 @@ test("guillotina: se corta de a uno, se puede seguir otro día y al tercero hay 
   await seguir(page, "Cortar las cabezas de la serpiente");
 });
 
-test("guitarra: hay que acercarse, y los cuatro acordes dan gajo", async ({ page }) => {
-  await entrar(page);
+/** Se para frente a la guitarra. */
+const acercarse = async (page: Page) => {
   const { width: w, height: h } = page.viewportSize()!;
   await page.mouse.click(w * 0.925, h * 0.36);
   await expect.poll(async () => (await mirar(page)).acercado).toBe(true);
   await expect.poll(async () => (await mirar(page)).zoom).toBe(1);
-  await page.waitForTimeout(process.env.CI ? 1500 : 300);
+};
+/** Cuatro rasguidos, a un ritmo tranquilo. */
+const cuatroAcordes = async (page: Page) => {
+  const movidas: Promise<void>[] = [];
   for (let i = 0; i < 4; i++) {
-    await page.mouse.move(w * 0.4, h * 0.55);
-    await page.mouse.move(w * 0.9, h * 0.55, { steps: process.env.CI ? 1 : 12 }); // muy despacio, cada cuerda contaría como otro acorde
+    movidas.push(...await rasguear(page));
     await page.waitForTimeout(700);
   }
+  await Promise.all(movidas);
+};
+
+test("guitarra: hay que acercarse, y los cuatro acordes dan gajo", async ({ page }) => {
+  await entrar(page);
+  await acercarse(page);
+  await cuatroAcordes(page);
+  await seguir(page, "Tocar El Sensei");
+});
+
+test("guitarra: si el cuarto se traba, cuenta el ritmo de la mano", async ({ page }) => {
+  await entrar(page);
+  await acercarse(page);
+  // Se traba 1,5 segundos en medio de los rasguidos: los avisos llegan tarde y todos juntos.
+  const traba = page.evaluate(() => { setTimeout(() => { const t = performance.now(); while (performance.now() - t < 1500); }, 400); });
+  await Promise.all([traba, cuatroAcordes(page)]);
   await seguir(page, "Tocar El Sensei");
 });
 

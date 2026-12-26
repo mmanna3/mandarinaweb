@@ -29,8 +29,10 @@ test("la tercera regada rebalsa, apaga el fuego y da gajo", async ({ page }) => 
   await page.mouse.move(x, y);
   await page.mouse.down();
   const { width: w, height: h } = page.viewportSize()!;
-  await page.mouse.move(x + w * 0.07, y - h * 0.083, { steps: 10 }); // adentro de la alfombra
-  await page.waitForTimeout(process.env.CI ? 2500 : 300);
+  const hasta = [x + w * 0.07, y - h * 0.083]; // adentro de la alfombra
+  await page.mouse.move(hasta[0], hasta[1], { steps: 10 });
+  // El porro sigue al mouse de atrás: se lo suelta recién cuando llegó.
+  await expect.poll(async () => { const { xy } = (await mirar(page)).moviles.find((m) => m.id === "porro")!; return Math.hypot(xy[0] - hasta[0], xy[1] - hasta[1]); }).toBeLessThan(w * 0.03);
   await page.mouse.up();
   await enChiquito(page, () => expect.poll(async () => (await mirar(page)).fuego, PRENDIDO).toBeGreaterThan(0));
   const regar = page.getByRole("button", { name: "Regar la planta" });

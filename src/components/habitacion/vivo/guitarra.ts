@@ -43,10 +43,10 @@ function nota(midi: number) {
   return b;
 }
 
-/** Toca esas cuerdas. Devuelve si con eso se completaron los cuatro acordes seguidos. */
-export function pulsar(cuerdas: number[]) {
+/** Toca esas cuerdas. `cuando` es el momento del gesto, en milésimas. Devuelve si con eso se completaron los cuatro acordes seguidos. */
+export function pulsar(cuerdas: number[], cuando: number) {
   if (!ctx || ctx.state !== "running") return false;
-  const { notas: acorde, completo } = rasguido(cuerdas, performance.now());
+  const { notas: acorde, completo } = rasguido(cuerdas, cuando);
   cuerdas.forEach((c, i) => {
     const s = ctx!.createBufferSource(), v = ctx!.createGain();
     s.buffer = nota(acorde[c]);
