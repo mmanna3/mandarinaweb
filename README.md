@@ -167,6 +167,7 @@ src/
     Habitacion.tsx             la pantalla: qué está abierto, carteles, botones
     habitacion.css
     Discoteca, Reproductor, Letras, Foto, Frasco, Gajo, Guillotina, ListaGajos, Pizarron (.tsx)
+    Puerta.tsx, usePuerta.ts   lo que se ve antes del cuarto en el celular, y la landing
     pantalla.ts              dónde está el dedo y cada cosa, también con la página girada en el celular
     vivo/
       cuarto.ts                el motor: mouse, física, estado, dibujo de cada cuadro
@@ -229,10 +230,11 @@ await nav.close();
 
 **Celular.** Con el teléfono parado, la página entera se dibuja girada un cuarto de vuelta, para verla acostada como en el monitor ("Celular", al final de `habitacion.css`). Por eso: en el CSS va `calc(50 * var(--vh))` en lugar de `50vh` (y `--vw`), y para saber dónde está el dedo o un elemento se usa `pantalla.ts`, no `clientX` ni `getBoundingClientRect`.
 
+En el celular primero está la landing, blanca y casi vacía: lo mismo que dice el pizarrón (`data/pizarron.ts`), las redes y la puertita para entrar al cuarto (`Puerta.tsx`; las reglas, en `usePuerta.ts`). La puerta tiene el contorno de la mandarina, con sus hojas, y adentro está negro. El único color es el reflejo que la cruza y la mandarina, que sale cada 15 segundos (los tiempos, en `puerta.css`). Al tocarla, la vista se mete por la puerta y el cuarto gira hasta quedar de costado (`cruzar`). En Android entra a pantalla completa y queda acostada a la fuerza. En iPhone eso no existe: si al acostarlo la pantalla gira, la rotación no está bloqueada y se vuelve a la landing, que explica cómo bloquearla. En la compu, la landing se ve en `/#pizarron`.
+
 - **Estilo:** ilustración a tinta, cálida, lo-fi. Lo nuevo tiene que parecer dibujado con el resto; por eso todo pasa por `sombreado.ts` o `tinta.ts`.
 - **Código y textos en español**, con voseo en lo que se lee en pantalla.
 - **Sin carteles que expliquen:** la gracia es descubrir. Los únicos textos de acción son los que llevan al contenido de la banda: "Escuchar", "Letras" y "Ver en YouTube".
-- **Celular:** por ahora no está optimizado, a propósito.
 - **Movimiento reducido:** si la persona lo pidió en su sistema (`prefers-reduced-motion`), las animaciones se calman, pero todo tiene que seguir funcionando.
 - **Sonido:** los del cuarto se generan en el momento; las canciones son archivos ([Música](#música)). Nada puede sonar antes del primer clic (lo exige el navegador).
 - **Pochi** tiene un teléfono en la chapita en las fotos reales: no copiarlo en ningún lado.

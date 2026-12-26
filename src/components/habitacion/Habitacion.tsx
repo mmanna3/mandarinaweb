@@ -13,6 +13,8 @@ import { DISCOS, tapa, type Disco, type Tema } from "./datos";
 import { sacarPapel, type Papel } from "./papeles";
 import { Dibujo, Reproductor } from "./Reproductor";
 import { useMusica } from "./useMusica";
+import { Landing } from "./Puerta";
+import { usePuerta } from "./usePuerta";
 import type { Cuarto, Estado } from "./vivo/cuarto";
 import type { Desde } from "./vivo/tocadiscos";
 import type { Logro } from "../../data/logros";
@@ -46,6 +48,7 @@ export default function Habitacion() {
   const [bollo, setBollo] = useState<{ papel: Papel; desde: [number, number] } | null>(null);
   const gajos = useGajos(), musica = useMusica((t) => { if (t.cancion === "cancion-para-desayunar") gajos.gano("desayuno"); });
   const botones = { discoteca: useRef<HTMLButtonElement>(null), letras: useRef<HTMLButtonElement>(null) };
+  const puerta = usePuerta();
   const vengoDe = useRef<Lugar>("cuarto");
   const abrirFrasco = (c: string) => { setCepa(c); setLugar("frasco"); };
 
@@ -107,10 +110,10 @@ export default function Habitacion() {
   useEffect(() => { const f = () => setMirando(!document.hidden); f(); document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f); }, []);
   const { pendiente, vistos } = gajos;
   useEffect(() => {
-    if (premio || !pendiente || !mirando || lugar === "frasco" || lugar === "guillotina" || lugar === "gajos" || lugar === "bollo" || lugar === "escritos" || estado.viajando || estado.agarrando) return;
+    if (premio || !pendiente || !mirando || puerta.tapa || lugar === "frasco" || lugar === "guillotina" || lugar === "gajos" || lugar === "bollo" || lugar === "escritos" || estado.viajando || estado.agarrando) return;
     const t = setTimeout(() => setPremio({ logro: pendiente, habia: vistos }), 900);
     return () => clearTimeout(t);
-  }, [premio, pendiente, vistos, mirando, lugar, estado.viajando, estado.agarrando]);
+  }, [premio, pendiente, vistos, mirando, puerta.tapa, lugar, estado.viajando, estado.agarrando]);
 
   const volver = useCallback(() => setLugar("cuarto"), []);
   const [album, setAlbum] = useState<string>();
@@ -143,8 +146,12 @@ export default function Habitacion() {
     setLugar("letras");
   };
 
-  return (
-    <main className={`habitacion en-${lugar}${sonando ? " suena" : ""}${premio ? " con-gajo" : ""}`}>
+  const silencio = <button type="button" className="silencio" onClick={() => motor?.guardarVolumen({ mudo: !musica.mudo })} aria-label={musica.mudo ? "Volver a escuchar" : "Silenciar todo"} aria-pressed={musica.mudo}><Dibujo de={musica.mudo ? "mudo" : "volumen"} /></button>;
+
+  return (<>
+    {puerta.landing && <Landing lista={puerta.tapa} girada={puerta.girada} forzable={puerta.forzable} onApoyar={() => motor?.ambientar()} onAgrandar={puerta.agrandar} onEntrar={puerta.entrar} />}
+    {puerta.tapa && silencio}
+    <main inert={puerta.tapa} className={`habitacion en-${lugar}${sonando ? " suena" : ""}${premio ? " con-gajo" : ""}`}>
       <h1 className="solo-lectores">Mandarina Extrema</h1>
 
       <div ref={marco} className={`cuarto${listo ? " esta-vivo" : ""}`} inert={lugar !== "cuarto" || !!premio}>
@@ -262,7 +269,7 @@ export default function Habitacion() {
 
       {premio && <Gajo key={premio.logro} {...premio} total={gajos.total} onEncaja={gajos.visto} onFin={() => setPremio(null)} />}
 
-      <button type="button" className="silencio" onClick={() => motor?.guardarVolumen({ mudo: !musica.mudo })} aria-label={musica.mudo ? "Volver a escuchar" : "Silenciar todo"} aria-pressed={musica.mudo}><Dibujo de={musica.mudo ? "mudo" : "volumen"} /></button>
+      {silencio}
     </main>
-  );
+  </>);
 }

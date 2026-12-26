@@ -68,7 +68,7 @@ describe("pizarrón", () => {
     expect(yaPaso(undefined, new Date())).toBe(false);
   });
   test("entran hasta tres renglones, con fechas y links válidos", () => {
-    expect(PIZARRON.length).toBeLessThanOrEqual(3);
+    expect(PIZARRON.filter((r) => !r.soloLanding).length).toBeLessThanOrEqual(3);
     for (const r of PIZARRON) { if (r.fecha) expect(r.fecha).toMatch(/^\d{4}-\d{2}-\d{2}$/); if (r.link) expect(() => new URL(r.link!)).not.toThrow(); }
   });
 });

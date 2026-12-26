@@ -4,13 +4,18 @@ import { PIZARRON, yaPaso } from "../../data/pizarron";
 /** El día en que se compiló la página: el primer dibujo tiene que ser igual en el servidor y en el navegador. */
 const COMPILADO = new Date(__COMPILADO__);
 
-/** Lo escrito con tiza, encima del pizarrón dibujado. */
-export function Pizarron() {
+export function useHoy() {
   const [hoy, setHoy] = useState(COMPILADO);
   useEffect(() => setHoy(new Date()), []);
+  return hoy;
+}
+
+/** Lo escrito con tiza, encima del pizarrón dibujado. */
+export function Pizarron() {
+  const hoy = useHoy();
   return (
     <ul className="pizarron" aria-label="Fechas y novedades">
-      {PIZARRON.map(({ texto, detalle, link, fecha }) => {
+      {PIZARRON.filter((r) => !r.soloLanding).map(({ texto, detalle, link, fecha }) => {
         const tachado = yaPaso(fecha, hoy);
         const contenido = (
           <>
