@@ -117,7 +117,7 @@ cuarto.viajar()    // el viaje de 10 segundos
 ## Tests
 
 - **`pruebas/unidad/`** (Vitest): que discos, letras, libros y fotos estén completos y tengan sus imágenes, y las cuentas de gajos, acordes, cielo y música. Avisan, por ejemplo, si una letra no corresponde a ningún tema o falta una tapa.
-- **`pruebas/navegador/`** (Playwright): usan la web compilada como un visitante. Las canciones se reemplazan por silencios (`ayuda.ts`), y una prueba falla si la página tira cualquier error. En la compu usan el Chrome instalado; en GitHub no hay placa de video y todo va a unos 3 cuadros por segundo, por eso los tiempos de espera largos.
+- **`pruebas/navegador/`** (Playwright): usan la web compilada como un visitante. Las canciones se reemplazan por silencios (`ayuda.ts`), y una prueba falla si la página tira cualquier error. En la compu usan el Chrome instalado; en GitHub no hay placa de video y todo va a unos 3 cuadros por segundo, por eso los tiempos de espera largos. Para verlo así en la compu: `CI=1 NAVEGADOR=chrome npm run test:navegador`.
 
 La web compilada con `PRUEBAS=1` deja a mano `cuarto`, `gajos` y lo demás de la sección anterior. La que se publica, no.
 
@@ -169,6 +169,8 @@ src/
     habitacion.css
     Discoteca, Reproductor, Letras, Foto, Frasco, Gajo, Guillotina, ListaGajos, Pizarron (.tsx)
     Puerta.tsx, usePuerta.ts   lo que se ve antes del cuarto en el celular, y la landing
+    Celular.tsx              el celular del cuarto en primer plano, con la landing adentro: ahí están las redes
+    contornos.ts             el dibujo de la puertita y de la pantalla rajada
     pantalla.ts              dónde está el dedo y cada cosa, y si el celular está parado
     vivo/
       cuarto.ts                el motor: mouse, física, estado, dibujo de cada cuadro
@@ -194,7 +196,7 @@ React no sabe de 3D ni el motor sabe de React: `crearCuarto()` recibe avisos (`o
 Reglas del cuarto que conviene no romper:
 
 - **La planta** se riega tocándola, y solo Pochi le arranca hojas. A la segunda regada se ve agua sobre la tierra; a la tercera rebalsa y apaga el fuego. Cada casi dos minutos sin regar chupa una regada.
-- **Lo que hace falta para seguir jugando** (`CLAVES`, en `cuarto.ts`: mate, porro, los bollos, lámpara, mouse y el libro de escritos) no se puede perder: pasa por encima del sillón y, si termina donde ningún clic llega, vuelve a su lugar. Si se suma un objeto así, va en esa lista.
+- **Lo que hace falta para seguir jugando** (`CLAVES`, en `cuarto.ts`: mate, porro, los bollos, lámpara, celular y el libro de escritos) no se puede perder: pasa por encima del sillón y, si termina donde ningún clic llega, vuelve a su lugar. Si se suma un objeto así, va en esa lista.
 - **Pochi con las chicas**: la primera caricia le gusta, la segunda termina en mordisco o rasguñón, y después es al azar. No cuenta para el gajo.
 
 Al compilar, el motor de física sale en un `.wasm` aparte (`fisicaAparte`, en `astro.config.mjs`): son 0,4 MB menos de descarga. Si una versión nueva de Rapier cambia de forma, la compilación avisa.
@@ -237,7 +239,7 @@ await nav.close();
 - **Con todo quieto se rehace solo un pedazo** (`zonasVivas`, en `vivo/cuarto.ts`): el disco que gira, Pochi y, más de vez en cuando, el cielo. En el celular, 12 veces por segundo; en la compu, 20 (`REPOSO`). Si en la pantalla no hay nada de eso, no se dibuja. Las sombras se rehacen solo si se movió un objeto.
 - **Ninguna animación de CSS sin fin anda por su cuenta.** Una sola, aunque sea una mota de polvo, obliga a rearmar toda la pantalla 60 veces por segundo. El humo, el vapor, la lámpara y la tele avanzan junto con el dibujo (`latido.ts`: `alCompas` las toma solas si están adentro del cuarto al cargar), y la puertita de la landing queda en pausa mientras espera (`aRatos`).
 - **Nada de `backdrop-filter`** ni desenfoques sobre algo que se mueve. Con las letras o un texto abiertos, el cuarto no se dibuja; con la landing adelante, tampoco (`tapar`).
-- `pruebas/navegador/consumo.spec.ts` pone un tope a todo eso. `npm run consumo` (en una Mac) mide cuánto trabajan de verdad la placa de video y el procesador en cada lugar: sirve para comparar antes y después de un cambio.
+- `pruebas/navegador/consumo.spec.ts` pone un tope a todo eso, y corre en cada push en un trabajo aparte de GitHub, "Consumo de batería" (acá, `npm run test:consumo`). `npm run consumo` (en una Mac) mide cuánto trabajan de verdad la placa de video y el procesador en cada lugar: sirve para comparar antes y después de un cambio.
 
 En el celular primero está la landing, blanca y casi vacía: lo mismo que dice el pizarrón (`data/pizarron.ts`), las redes y la puertita para entrar al cuarto (`Puerta.tsx`; las reglas, en `usePuerta.ts`). La puerta tiene el contorno de la mandarina, con sus hojas, y adentro está negro. El único color es el reflejo que la cruza y la mandarina, que sale cada 15 segundos (los tiempos, en `puerta.css`). Al tocarla, la vista se mete por la puerta (`cruzar`), aparece frente a la música. En la compu, la landing se ve en `/#pizarron`.
 
@@ -246,6 +248,7 @@ En el celular primero está la landing, blanca y casi vacía: lo mismo que dice 
 - **Sin carteles que expliquen:** la gracia es descubrir. Los únicos textos de acción son los que llevan al contenido de la banda: "Escuchar", "Letras" y "Ver en YouTube".
 - **Nitidez:** si el equipo no da abasto (menos de unos 22 cuadros por segundo), el cuarto se dibuja con menos puntos mientras algo se mueve, y vuelve a verse nítido al quedar quieto. Nunca con menos de un punto por punto de la página.
 - **Movimiento reducido:** si la persona lo pidió en su sistema (`prefers-reduced-motion`), se calma lo que sacude toda la vista: la entrada, el acercamiento de la cámara, el viaje, los relámpagos y los rayos del gajo. Lo demás (el vinilo, el humo, la tele, Pochi) se mueve siempre.
+- **Teléfonos lentos:** el cuarto avanza al ritmo del reloj aunque se dibuje pocas veces (`TRANCO` y `ATRASO`, en `cuarto.ts`; las animaciones sueltas recuperan hasta 0,4 segundos por cuadro), y lo que dependa del ritmo de un gesto se mide con el `timeStamp` del evento, no con el momento en que se lo atiende.
 - **Sonido:** los del cuarto se generan en el momento; las canciones son archivos ([Música](#música)). Nada puede sonar antes del primer clic (lo exige el navegador).
 - **Pochi** tiene un teléfono en la chapita en las fotos reales: no copiarlo en ningún lado.
 - **Al terminar:** `npm run tipos`, `npm test`, `npm run test:navegador` y mirar el cuarto con la lámpara prendida, apagada de noche y apagada de día.

@@ -1,7 +1,9 @@
 import * as THREE from "three";
+import { PIZARRON, yaPaso } from "../../../data/pizarron";
+import { HOJA, HOJAS, RAJADURAS } from "../contornos";
 import { hojaMonstera } from "./formas.js";
-import { HOJAS, LAMPARA, MONSTERA, VERDES } from "./medidas.js";
-import { juntar, pintar, torno, tubo } from "./piezas";
+import { CELULAR, HOJAS as HOJAS_PLANTA, LAMPARA, MONSTERA, VERDES } from "./medidas.js";
+import { juntar, pintar, torno } from "./piezas";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -17,30 +19,49 @@ export function geometriaLampara(rota = false) {
   return juntar([base, pintar(g.translate(0, alto, 0), "#d9c8a0"), pintar(new THREE.CylinderGeometry(0.017, 0.02, 0.05, 16).translate(0, 0.07, 0), "#b98a3c"), pintar(torno([[0.012, 0.095], [0.02, 0.112], [0.012, 0.128], [0.018, 0.124]], 16), "#a89c80")]).translate(0, -BAJO, 0);
 }
 
-/** Un mouse de los de bolita, con el origen en el medio. Roto, queda la base con la plaqueta y la tapa partida a un costado. */
-export function geometriaMouse(roto = false) {
-  const CREMA = "#dccda6", OSCURO = "#5a4a38", A = 0.038, L = 0.061;
-  // La tapa: medio huevo, más alto atrás (donde va la palma); la ranura separa los dos botones.
-  const tapa = new THREE.SphereGeometry(1, 120, 60, 0, Math.PI * 2, 0, Math.PI / 2), p = tapa.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), c = (v: number) => Math.sign(v) * Math.abs(v) ** 0.72; p.setXYZ(i, c(x) * A, y ** 0.8 * (0.034 + 0.007 * z) - 0.008, c(z) * L); }
-  tapa.computeVertexNormals();
-  const cuerpo = pintar(tapa, (q) => (q.z < -0.012 && Math.abs(q.x) < 0.0026) || Math.abs(q.z + 0.012) < 0.0024 ? OSCURO : q.z < -0.012 ? "#b3a077" : CREMA), base = pintar(new THREE.CylinderGeometry(1, 0.96, 0.009, 40).scale(A, 1, L).translate(0, -0.0125, 0), "#a8946c");
-  const cable = (ps: [number, number, number][]) => pintar(tubo(ps, 0.0032, 40), "#4a3c2c");
-  // Sano, el cable cuelga por el borde del mueble; roto, queda enroscado en el piso.
-  if (!roto) return juntar([base, cuerpo, cable([[0, -0.004, -L + 0.004], [0.002, 0.004, -0.085], [0.006, -0.004, -0.112], [0.01, -0.05, -0.122], [0.004, -0.11, -0.12], [0.016, -0.15, -0.122]])]).scale(1.3, 1.3, 1.3);
-  return juntar([
-    base, cable([[0, -0.006, -L + 0.004], [0.004, -0.011, -0.085], [0.028, -0.012, -0.115], [0.055, -0.012, -0.1], [0.06, -0.012, -0.06]]),
-    pintar(new THREE.BoxGeometry(0.046, 0.003, 0.085).translate(0, -0.0065, 0), "#4f7040"),
-    pintar(new THREE.BoxGeometry(0.014, 0.007, 0.012).translate(-0.011, -0.002, -0.02), "#2a211a"),
-    pintar(new THREE.BoxGeometry(0.01, 0.006, 0.02).translate(0.012, -0.002, 0.008), "#c98a2e"),
-    cuerpo.clone().scale(0.98, 0.98, 0.98).rotateZ(-2.2).rotateY(0.5).translate(0.072, 0.012, 0.012),
-    pintar(new THREE.SphereGeometry(0.0115, 20, 14).translate(-0.056, -0.004, 0.05), "#4a4038"), // la bolita
-  ]).scale(1.3, 1.3, 1.3);
+/** El celular, parado y mirando al frente, con el origen en el medio. Tipo 7: la pantalla, que alumbra. Roto, muestra la otra mitad de la textura. */
+export function geometriaCelular(roto = false) {
+  const { ancho, alto, grosor } = CELULAR, redondo = (w: number, h: number, r: number) => { const s = new THREE.Shape(), [x, y] = [w / 2, h / 2]; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r); s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y); s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y); return s; };
+  const cuerpo = pintar(new THREE.ExtrudeGeometry(redondo(ancho, alto, 0.014), { depth: grosor, bevelEnabled: false, curveSegments: 6 }).translate(0, 0, -grosor / 2), "#2b221d");
+  const [w, h] = [ancho - 0.011, alto - 0.026], pantalla = new THREE.PlaneGeometry(w, h).translate(0, 0, grosor / 2 + 0.0009), uv = pantalla.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) + (roto ? 1 : 0)) / 2);
+  return juntar([cuerpo, pintar(pantalla, "#fff", 7)]);
+}
+/** Lo que muestra la pantalla: la landing, en chiquito. A la izquierda sana y a la derecha rajada. */
+export async function texturaCelular() {
+  const W = 256, H = 520, c = document.createElement("canvas"), g = c.getContext("2d")!, letra = getComputedStyle(document.documentElement).getPropertyValue("--font-birome") || "cursive";
+  c.width = W * 2; c.height = H;
+  await document.fonts.load(`34px ${letra}`).catch(() => {});
+  const hoy = new Date();
+  for (const roto of [false, true]) {
+    g.save();
+    g.translate(roto ? W : 0, 0);
+    g.beginPath(); g.rect(0, 0, W, H); g.clip();
+    g.fillStyle = "#fbf6ea"; g.fillRect(0, 0, W, H);
+    g.font = `34px ${letra}`; g.lineWidth = 3; g.strokeStyle = "#8a8a8a";
+    let y = 80;
+    for (const { texto, fecha } of PIZARRON) {
+      const paso = yaPaso(fecha, hoy);
+      g.fillStyle = paso ? "#8a8a8a" : "#1a1512"; g.fillText(texto, 22, y);
+      if (paso) { g.beginPath(); g.moveTo(18, y - 8); g.lineTo(30 + g.measureText(texto).width, y - 13); g.stroke(); }
+      y += 44;
+    }
+    g.fillStyle = "#6a6058"; g.font = `29px ${letra}`; y += 14;
+    for (const t of ["spotify", "youtube", "instagram"]) { g.fillText(t, 22, y); y += 36; }
+    // La puertita.
+    g.save(); g.translate(150, 396); g.rotate(0.19); g.scale(0.5, 0.5); g.lineWidth = 7; g.strokeStyle = "#1a1512";
+    g.save(); g.translate(84, 18); g.scale(0.27, 0.27); g.translate(-440, -188); g.lineWidth = 24; g.fillStyle = "#5f7d33"; const hojas = new Path2D(HOJAS); g.fill(hojas); g.stroke(hojas); g.restore();
+    const hoja = new Path2D(HOJA); g.fillStyle = "#e58a1f"; g.fill(hoja); g.stroke(hoja); g.restore();
+    if (roto) { g.scale(W / 100, H / 208); const r = new Path2D(RAJADURAS); g.lineWidth = 1.7; g.strokeStyle = "#241a14"; g.stroke(r); }
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
 }
 
 /** Cada hoja de la monstera, con su origen en el medio para que gire bien al caer. */
 export function hojasMonstera() {
-  return HOJAS.map(([a, abre, alto, l, rx, rz, v]) => {
+  return HOJAS_PLANTA.map(([a, abre, alto, l, rx, rz, v]) => {
     const f = hojaMonstera(l), pos: number[] = [], idx: number[] = [], [nu, nv] = [12, 60];
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) pos.push(...f(i / nu, j / nv));
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const q = j * (nu + 1) + i, c = q + nu + 1; idx.push(q, c + 1, q + 1, q, c, c + 1); }

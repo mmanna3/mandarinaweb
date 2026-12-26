@@ -1,7 +1,7 @@
 import { expect, test as base, type Page } from "@playwright/test";
 
 /** Lo que devuelve `cuarto.mirar()` y se usa acá. */
-interface Mirada { acercado: boolean; /** Cuántos cuadros se dibujaron. */ dibujos: number; /** Cuántas pantallas enteras suman. */ pintado: number; /** Cuántas veces se rehicieron las sombras. */ sombreadas: number; centro: number; aumento: number; zoom: number; entrando: number | null; exhibido: string | null; ocupada: boolean; pochi: boolean; caricias: number; cortados: number; viaje: boolean; xyPochi: [number, number]; xyEstante: [number, number]; xyEscritos: [number, number]; frascos: [number, number][]; moviles: { id: string; album?: string; lomo?: [number, number]; estado: string; viaja: boolean; xy: [number, number]; p: [number, number, number] }[]; agua: number; fuego: number; xyPlanta: [number, number]; chicas: { sentadas: boolean; caricias: number; contesta: string | null }; tocadiscos: { tapa: string; vacio: boolean; gira: boolean; apoyada: boolean; angulo: number; volando: boolean } }
+interface Mirada { acercado: boolean; celuRoto: boolean; /** Cuántos cuadros se dibujaron. */ dibujos: number; /** Cuántas pantallas enteras suman. */ pintado: number; /** Cuántas veces se rehicieron las sombras. */ sombreadas: number; centro: number; aumento: number; zoom: number; entrando: number | null; exhibido: string | null; ocupada: boolean; pochi: boolean; caricias: number; cortados: number; viaje: boolean; xyPochi: [number, number]; xyEstante: [number, number]; xyEscritos: [number, number]; frascos: [number, number][]; moviles: { id: string; album?: string; lomo?: [number, number]; estado: string; viaja: boolean; xy: [number, number]; p: [number, number, number] }[]; agua: number; fuego: number; xyPlanta: [number, number]; chicas: { sentadas: boolean; caricias: number; contesta: string | null }; tocadiscos: { tapa: string; vacio: boolean; gira: boolean; apoyada: boolean; angulo: number; volando: boolean } }
 declare global { interface Window { cuarto: { mirar(): Mirada; cielo: { saltar(s: number): void }; ordenar(): void; chicas: { venir(si: boolean): void; saltarA(parte: number, ronda: number): void } }; gajos: { ganar(id: string): void; fumar(): void }; fumada: { ir(s: number): void }; musica: { estado(): { fase: string; mudo: boolean; actual: { cancion: string; titulo: string; id: string } | null; disco: { id: string } | null }; siguiente(): void; tiempo(): { va: number; dura: number }; ir(s: number): void } } }
 
 /** Un silencio de esos segundos, en WAV. */
@@ -40,6 +40,18 @@ export const enChiquito = async (page: Page, hacer: () => Promise<void>) => {
   if (process.env.CI) await page.setViewportSize({ width: 320, height: 180 });
   await hacer();
   if (process.env.CI) await page.setViewportSize(antes);
+};
+/**
+ * Un rasguido como el de una mano: ida y vuelta por las cuerdas en un cuarto de segundo. No espera a que la página atienda cada
+ * movimiento, porque una persona tampoco: esperando, sin placa de video un rasguido tardaría varios segundos.
+ */
+export const rasguear = async (page: Page) => {
+  const { width: w, height: h } = page.viewportSize()!, PASOS = 12, movidas = [page.mouse.move(w * 0.4, h * 0.55)];
+  for (let i = 1; i <= PASOS; i++) {
+    await new Promise((f) => setTimeout(f, 20));
+    movidas.push(page.mouse.move(w * (0.4 + (0.5 * i) / PASOS), h * 0.55));
+  }
+  return movidas;
 };
 /** Espera la pantalla del gajo, mira cuál es y sigue. */
 export const seguir = (page: Page, nombre: string) => enChiquito(page, async () => {

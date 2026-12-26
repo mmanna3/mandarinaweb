@@ -173,7 +173,7 @@ export function crearGajo({ lienzo, habia, total, onEncaja, onCompleta, onFin, m
   const cuadroA = (ahora: number) => {
     pedido = requestAnimationFrame(cuadroA);
     if (listo && ahora - antes < 60) return; // ya está: espera el toque girando despacio
-    const dt = limitar((ahora - antes) / 1000, 0.001, 0.05); antes = ahora; t += dt; hora += dt;
+    const dt = limitar((ahora - antes) / 1000, 0.001, 0.4); antes = ahora; t += dt; hora += dt;
     if (!mirar) {
     alPasar("sale", T.sale, () => { salpicar(V(0, 0.05, 0.2), 34, 3); sonido.gajoSale(); });
     if (completa) { alPasar("cascara", T.cascara, sonido.papel); alPasar("cierra", T.cierra - 0.5, sonido.papel); }

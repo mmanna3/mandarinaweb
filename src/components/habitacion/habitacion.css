@@ -222,6 +222,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .objeto { position: absolute; z-index: 4; border: 0; background: none; border-radius: 14px; }
 .objeto--discoteca { left: 47.9%; top: 45.6%; width: 14.3%; height: 9.4%; }
 .objeto--foto { width: 1.9%; height: 4%; border-radius: 3px; }
+.objeto--celular { left: 62%; top: 44.8%; width: 3%; height: 8%; }
 .objeto--foto:hover { box-shadow: 0 0 0 0.12cqw #ffe9b0, 0 0 1.2cqw rgba(255, 225, 150, 0.7); }
 .objeto--letras { left: 34%; top: 83.5%; width: 37.5%; height: 14.5%; }
 .objeto--tele { left: 8.8%; top: 69%; width: 12.6%; height: 27%; }
@@ -257,11 +258,6 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 }
 .objeto:hover .cartelito, .objeto:focus-visible .cartelito { opacity: 1; transform: translate(-50%, -60%) rotate(-2deg); }
 
-.redes { position: absolute; top: 18px; right: 156px; display: flex; gap: 6px; transition: opacity 0.4s; }
-.habitacion:not(.en-cuarto) .redes { opacity: 0; pointer-events: none; }
-.redes a { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: #3a1f10; opacity: 0.9; transition: opacity 0.2s, background 0.2s; }
-.redes a:hover, .redes a:focus-visible { opacity: 1; background: rgba(255, 226, 160, 0.35); }
-.redes svg { width: 23px; height: 23px; }
 
 /* Libros y orden. */
 /* ───────────── Una foto de la pared, ampliada ───────────── */
@@ -274,6 +270,10 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .foto__paso--antes { left: calc(3 * var(--vw)); }
 .foto__paso--despues { right: calc(3 * var(--vw)); }
 @keyframes revelar-foto { from { transform: scale(0.12) translate(-6%, -60%) rotate(9deg); opacity: 0.3; } }
+
+/* El nombre de la canción con la que se entra, debajo del estuche (`enPrimerPlano`, en vivo/cuarto.ts). */
+.va-a-sonar { position: absolute; z-index: 5; left: 50%; top: calc(70 * var(--vh)); width: max-content; max-width: calc(88 * var(--vw)); padding: 6px 30px 12px; background: #efdfb6; color: #3a1f10; font: 400 clamp(38px, 7vmin, 66px)/1 var(--font-birome), cursive; text-align: center; box-shadow: 0 12px 30px rgba(20, 8, 0, 0.55); pointer-events: none; opacity: 0; visibility: hidden; transform: translate(-50%, 24px) rotate(1.5deg) scale(0.9); transition: opacity 0.5s 0.7s, transform 0.5s 0.7s, visibility 0s 1.2s; }
+.va-a-sonar.se-ve { opacity: 1; visibility: visible; transform: translate(-50%, 0) rotate(-1.6deg); transition: opacity 0.4s 0.6s, transform 0.6s 0.6s cubic-bezier(0.3, 1.5, 0.5, 1); }
 
 .libro-cartel, .papelito {
   position: absolute;
@@ -654,9 +654,6 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 @media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px) {
   .silencio { left: 10px; bottom: 10px; width: 30px; height: 30px; }
   .silencio svg { width: 19px; height: 19px; }
-  .redes { top: 8px; right: 104px; }
-  .redes a { width: 30px; height: 30px; background: rgba(239, 223, 182, 0.8); }
-  .redes svg { width: 18px; height: 18px; }
   .gajos { top: 8px; right: 10px; scale: 0.72; transform-origin: 100% 0; }
   .cartelito { font-size: 22px; }
   .papelito--volver { left: auto; right: 14px; bottom: 12px; }
@@ -674,11 +671,9 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 @media (orientation: portrait) and (max-width: 600px) {
   .silencio { width: 40px; height: 40px; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); }
   .silencio svg { width: 24px; height: 24px; }
-  .redes { top: 10px; right: 112px; gap: 8px; }
-  .redes a { width: 36px; height: 36px; }
-  .redes svg { width: 21px; height: 21px; }
   .gajos { top: 11px; right: 12px; scale: 0.9; }
   .papelito { font-size: 23px; }
+  .va-a-sonar { top: calc(36 * var(--vh) + 30 * var(--vw)); font-size: 44px; }
   .papelito--volver, .papelito--ordenar { left: auto; right: 14px; bottom: 16px; }
 
   .libro-mano { left: 50%; top: auto; bottom: 76px; translate: -50% 0; width: min(330px, calc(84 * var(--vw))); padding: 18px 20px; font-size: 22px; }

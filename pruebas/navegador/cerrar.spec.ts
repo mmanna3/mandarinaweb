@@ -13,6 +13,7 @@ const X: { que: string; abrir: (page: Page) => Promise<unknown>; cierra: string;
   { que: "un disco", abrir: async (page) => { await enter("Escuchar")(page); await boton(page, "Escuchar otra").click(); await boton(page, "Ver Alien, 2021").click(); }, cierra: "Ver los otros discos", cerrada: ".estuche" },
   { que: "foto", abrir: (page) => page.locator(".objeto--foto").first().press("Enter"), cierra: "Volver a la habitación", cerrada: ".foto" },
   { que: "bollo", abrir: enter("Desarrugar un bollo de papel"), cierra: "Volver a hacerlo un bollo", cerrada: ".bollo" },
+  { que: "celular", abrir: enter("Mirar el celular"), cierra: "Volver a la habitación", cerrada: ".celular" },
   { que: "escritos", abrir: enter("Abrir el libro de escritos"), cierra: "Volver a la habitación", cerrada: ".escritos" },
 ];
 for (const { que, abrir, cierra, cerrada } of X) test(`la X cierra: ${que}`, async ({ page }) => {
@@ -26,5 +27,5 @@ for (const { que, abrir, cierra, cerrada } of X) test(`la X cierra: ${que}`, asy
 test("con algo abierto, lo que queda atrás no se puede tocar", async ({ page }) => {
   await entrar(page);
   await enter("Letras")(page);
-  for (const s of [".gajos", ".redes"]) await expect(page.locator(s)).toHaveCSS("pointer-events", "none");
+  await expect(page.locator(".gajos")).toHaveCSS("pointer-events", "none");
 });

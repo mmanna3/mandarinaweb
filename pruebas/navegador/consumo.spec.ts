@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { entrar as abrir, expect, mirar, musica, test } from "./ayuda";
 
 // Lo que gasta batería tiene un tope (ver "Batería" en el README). Cuánto trabaja la placa de video de verdad lo mide `npm run consumo`.
+// En GitHub van aparte, en su propio trabajo (@consumo).
 test.use({ viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true });
 
 const entrar = async (page: Page) => {
@@ -27,7 +28,7 @@ const deslizar = async (page: Page, de: number, a: number) => {
   await page.waitForTimeout(2500);
 };
 
-test("con el cuarto quieto se rehace solo un pedacito, pocas veces por segundo", async ({ page }) => {
+test("@consumo con el cuarto quieto se rehace solo un pedacito, pocas veces por segundo", async ({ page }) => {
   await entrar(page);
   // Frente a la música gira el disco, y nada más.
   const quieto = await gasto(page);
@@ -53,7 +54,7 @@ test("con el cuarto quieto se rehace solo un pedacito, pocas veces por segundo",
   expect(ventana.sombras).toBeLessThanOrEqual(1);
 });
 
-test("con las letras abiertas no se dibuja nada; con el reproductor, solo el disco", async ({ page }) => {
+test("@consumo con las letras abiertas no se dibuja nada; con el reproductor, solo el disco", async ({ page }) => {
   await entrar(page);
   await page.locator(".objeto--letras").tap();
   await expect(page.locator(".letras")).toBeVisible();
@@ -74,7 +75,7 @@ test("con las letras abiertas no se dibuja nada; con el reproductor, solo el dis
   expect(await sueltas(page)).toEqual([]);
 });
 
-test("en la landing, mientras la puertita espera, no se mueve nada", async ({ page }) => {
+test("@consumo en la landing, mientras la puertita espera, no se mueve nada", async ({ page }) => {
   await abrir(page);
   // El reflejo dura un segundo y medio, y la puerta se abre recién a los seis: en el medio no hay nada andando.
   await expect.poll(() => sueltas(page), { timeout: 15_000, intervals: [100] }).toEqual([]);

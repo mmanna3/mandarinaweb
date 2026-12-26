@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 export type Punto = [number, number, number];
-/** Tipos de superficie que entiende el sombreado: 0 textura o color del material, 4 brasa, 5 color propio. */
+/** Tipos de superficie que entiende el sombreado: 0 textura o color del material, 4 brasa, 5 color propio, 6 la lámpara, 7 una pantalla prendida. */
 export const pintar = (g: THREE.BufferGeometry, color: string | ((p: THREE.Vector3) => string), tipo = 5) => {
   const p = g.attributes.position, n = p.count, t = new Float32Array(n * 3), k = new Float32Array(n).fill(tipo), v = new THREE.Vector3(), c = new THREE.Color();
   for (let i = 0; i < n; i++) c.set(typeof color === "string" ? color : color(v.fromBufferAttribute(p, i))).toArray(t, i * 3);

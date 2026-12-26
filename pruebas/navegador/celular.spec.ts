@@ -63,15 +63,15 @@ test("el cuarto ocupa la pantalla parada, se desliza y se pellizca", async ({ pa
 
 test("arrastrar mueve la vista; con el dedo apoyado, se lleva la cosa", async ({ page }) => {
   await llegar(page);
-  const d = await dedos(page), antes = await cosa(page, "bollo");
+  const d = await dedos(page), antes = await cosa(page, "celu");
   await d.arrastrar(antes.xy, [antes.xy[0] - 190, antes.xy[1] - 50]);
   await parada(page).toBeCloseTo(BIBLIOTECA, 3);
   await d.arrastrar([100, 150], [330, 150]);
   await parada(page).toBeCloseTo(MUSICA, 3);
-  const quieto = await cosa(page, "bollo");
+  const quieto = await cosa(page, "celu");
   expect(quieto.p).toEqual(antes.p);
   await d.arrastrar(quieto.xy, [quieto.xy[0] - 70, quieto.xy[1] - 50], 600);
-  await expect.poll(async () => (await cosa(page, "bollo")).p[0]).toBeLessThan(antes.p[0] - 0.1);
+  await expect.poll(async () => (await cosa(page, "celu")).p[0]).toBeLessThan(antes.p[0] - 0.1);
 });
 
 test("tocar anda igual que siempre: Pochi, la biblioteca, y tocar cerca de algo chico", async ({ page }) => {
@@ -94,6 +94,26 @@ test("tocar anda igual que siempre: Pochi, la biblioteca, y tocar cerca de algo 
   const { caricias, xyPochi } = await mirar(page);
   await page.touchscreen.tap(xyPochi[0], xyPochi[1]);
   await expect.poll(async () => (await mirar(page)).caricias).toBe(caricias + 1);
+});
+
+test("lo de la alfombra y el celular se ven enteros y separados, para tocarlos con el dedo", async ({ page }) => {
+  await llegar(page);
+  const [bollo, suelto, porro, celu] = await Promise.all(["bollo", "bollo4", "porro", "celu"].map((c) => cosa(page, c))), { width: w } = page.viewportSize()!;
+  for (const { xy } of [bollo, suelto, porro, celu]) { expect(xy[0]).toBeGreaterThan(40); expect(xy[0]).toBeLessThan(w - 40); }
+  expect(porro.xy[0] - suelto.xy[0]).toBeGreaterThan(70);
+});
+
+test("el celular del cuarto: se toca, muestra la landing y por la puertita se vuelve", async ({ page }) => {
+  await llegar(page);
+  await page.touchscreen.tap(...(await cosa(page, "celu")).xy);
+  const celu = page.getByRole("dialog", { name: "El celular" });
+  await expect(celu).toBeVisible();
+  for (const [red, href] of [["spotify", /open\.spotify\.com/], ["youtube music", /music\.youtube/], ["youtube", /www\.youtube/], ["instagram", /instagram\.com/]] as const) await expect(celu.getByRole("link", { name: red, exact: true })).toHaveAttribute("href", href);
+  await expect(celu.locator(".celular__rajaduras")).toHaveCount(0);
+  // Entra entero, aunque el teléfono sea angosto.
+  for (const que of [".celular__aparato", ".puertita", "nav"]) { const c = (await celu.locator(que).boundingBox())!; expect(c.x).toBeGreaterThanOrEqual(0); expect(c.x + c.width).toBeLessThanOrEqual(page.viewportSize()!.width); }
+  await celu.getByRole("button", { name: "Entrar a la habitación" }).tap();
+  await expect(celu).toHaveCount(0);
 });
 
 test("en un teléfono lento, un toque corto no se confunde con un dedo apoyado", async ({ page }) => {

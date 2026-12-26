@@ -1,0 +1,26 @@
+/* El celular del cuarto en primer plano. */
+.celular { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(24, 12, 5, 0.6); animation: aparecer 0.3s; }
+.en-celular .cuarto { filter: blur(3px); }
+.celular__aparato { --alto: min(calc(86 * var(--vh)), calc(162 * var(--vw)), 760px); position: relative; height: var(--alto); aspect-ratio: 100 / 204; padding: calc(var(--alto) * 0.05) calc(var(--alto) * 0.0155); border: 2.5px solid #120b07; border-radius: calc(var(--alto) * 0.056) calc(var(--alto) * 0.062) calc(var(--alto) * 0.054) calc(var(--alto) * 0.06); background: #2b221d; box-shadow: inset 0 0 0 2px #4d3f36, 0 30px 70px rgba(10, 4, 0, 0.7); }
+/* El parlantito y los botones del costado. */
+.celular__aparato::before { content: ""; position: absolute; left: 50%; top: calc(var(--alto) * 0.023); width: 17%; height: 4px; translate: -50% 0; border-radius: 4px; background: #0f0906; }
+.celular__aparato::after { content: ""; position: absolute; right: -6px; top: 21%; width: 5px; height: 11%; border: 2px solid #120b07; border-left: 0; border-radius: 0 4px 4px 0; background: #2b221d; }
+.celular__pantalla { position: relative; width: 100%; height: 100%; container-type: size; overflow: hidden; border-radius: calc(var(--alto) * 0.012); background: #14100e; }
+.celular__rajaduras { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke-linejoin: bevel; }
+.celular__rajaduras path { vector-effect: non-scaling-stroke; stroke: rgba(20, 14, 10, 0.75); stroke-width: 1.3px; }
+.celular__rajaduras path + path { stroke: rgba(255, 255, 255, 0.85); stroke-width: 1px; translate: 0.7px 0.5px; }
+
+/* La landing adentro de esa pantalla: las medidas son las suyas, no las de la ventana. */
+.landing.landing--celu { position: absolute; z-index: 0; --t: 8.4cqw; }
+.landing--celu .landing__texto { left: 9cqw; top: 15cqh; }
+.landing--celu .puertita { left: 60cqw; top: 73cqh; }
+
+/* Con el teléfono acostado, el del cuarto también. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .celular__aparato { height: calc(84 * var(--vh)); --alto: calc(168 * var(--vh)); aspect-ratio: 204 / 100; padding: calc(var(--alto) * 0.0155) calc(var(--alto) * 0.05); }
+  .celular__aparato::before { left: calc(var(--alto) * 0.023); top: 50%; width: 4px; height: 17%; translate: 0 -50%; }
+  .celular__aparato::after { display: none; }
+  .landing.landing--celu { --t: 7.6cqh; }
+  .landing--celu .landing__texto { left: 8cqw; top: 6cqh; }
+  .landing--celu .puertita { left: 77cqw; top: 53cqh; }
+}

@@ -10,6 +10,7 @@
     "tipos": "astro sync && tsc --noEmit",
     "test": "vitest run",
     "test:navegador": "playwright test",
+    "test:consumo": "playwright test --grep @consumo",
     "consumo": "node pruebas/consumo.mjs"
   },
   "dependencies": {

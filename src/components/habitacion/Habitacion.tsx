@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Bollo } from "./Bollo";
+import { Celular } from "./Celular";
 import { Discoteca } from "./Discoteca";
 import { Escritos } from "./Escritos";
 import { FOTOS, Foto } from "./Foto";
 import { Frasco } from "./Frasco";
 import { Humo } from "./Humo";
 import { Letras } from "./Letras";
+import { Tinta } from "./Tinta";
 import { TituloCuaderno } from "./TituloCuaderno";
 import { Pizarron } from "./Pizarron";
 import { Guillotina } from "./Guillotina";
@@ -24,19 +26,13 @@ import { useGajos } from "./useGajos";
 import { ESTRELLAS, FRASCOS, TOCADISCOS } from "./vivo/medidas.js";
 import "./habitacion.css";
 
-type Lugar = "cuarto" | "discoteca" | "reproductor" | "letras" | "frasco" | "foto" | "guillotina" | "gajos" | "bollo" | "escritos";
-
-const REDES = [
-  ["Instagram", "https://instagram.com/mandarina.extrema", "M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zm5 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm5-1.6v.1"],
-  ["Spotify", "https://open.spotify.com/artist/7lo1iNrrVW77oauQUED0tF", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM7.4 9.4c3.2-.9 6.5-.6 9.3 1M7.9 12.5c2.7-.7 5.3-.4 7.7.9M8.4 15.3c2.1-.5 4.1-.3 5.9.7"],
-  ["YouTube", "https://www.youtube.com/@mandarina.extrema", "M6 5.5h12a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-3.5 3.5H6A3.5 3.5 0 0 1 2.5 15V9A3.5 3.5 0 0 1 6 5.5zM10.2 9.3v5.4l4.6-2.7z"],
-] as const;
+type Lugar = "cuarto" | "discoteca" | "reproductor" | "letras" | "frasco" | "foto" | "guillotina" | "gajos" | "bollo" | "escritos" | "celular";
 
 /** Las cuerdas de la guitarra en la imagen, en %. Salen de arte/salida/puntos.json. */
 const CUERDAS: [number[], number[]][] = [[[92.3, 17.741], [91.188, 40.268]], [[92.379, 17.735], [91.263, 40.3]], [[92.458, 17.728], [91.338, 40.332]], [[92.538, 17.722], [91.414, 40.364]], [[92.618, 17.716], [91.49, 40.396]], [[92.698, 17.71], [91.566, 40.428]]];
 /** Una parte de la imagen, dada en fracciones: x, y, ancho y alto. */
 const parte = ([x, y, w, h]: number[]) => ({ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` });
-const INICIAL: Estado = { sobre: null, mano: null, acercado: false, instrumento: false, desordenado: false, noche: false, viajando: false, agarrando: false, fuego: false, sinLampara: false };
+const INICIAL: Estado = { sobre: null, mano: null, acercado: false, instrumento: false, desordenado: false, noche: false, viajando: false, agarrando: false, fuego: false, sinLampara: false, celuRoto: false, presenta: false };
 const FRESAS = DISCOS.flatMap((d) => d.temas).find((t) => t.cancion === "frases-y-fresas")!;
 
 export default function Habitacion() {
@@ -47,6 +43,7 @@ export default function Habitacion() {
   const [cepa, setCepa] = useState("limon");
   const [cortados, setCortados] = useState(0);
   const [bollo, setBollo] = useState<{ papel: Papel; desde: [number, number] } | null>(null);
+  const [celu, setCelu] = useState<[number, number]>([0, 0]);
   const gajos = useGajos(), musica = useMusica((t) => { if (t.cancion === "cancion-para-desayunar") gajos.gano("desayuno"); });
   const botones = { discoteca: useRef<HTMLButtonElement>(null), letras: useRef<HTMLButtonElement>(null) };
   const puerta = usePuerta(), [cruza, setCruza] = useState(false);
@@ -65,7 +62,7 @@ export default function Habitacion() {
     import("./vivo/cuarto")
       .then(({ crearCuarto }) =>
         cancelado ? null : crearCuarto({
-          marco: marco.current!, camara: camara.current!, lienzo: lienzo.current!, cuerdas: CUERDAS, onEstado: setEstado, onFrasco: abrirFrasco, onEstante: (n) => { setCortados(n); setLugar("guillotina"); }, onBollo: (x, y) => { setBollo({ papel: sacarPapel(), desde: [x, y] }); setLugar("bollo"); }, onLogro: gajos.gano, onOrdenar: gajos.borrar,
+          marco: marco.current!, camara: camara.current!, lienzo: lienzo.current!, cuerdas: CUERDAS, onEstado: setEstado, onFrasco: abrirFrasco, onEstante: (n) => { setCortados(n); setLugar("guillotina"); }, onBollo: (x, y) => { setBollo({ papel: sacarPapel(), desde: [x, y] }); setLugar("bollo"); }, onCelular: (x, y) => { setCelu([x, y]); setLugar("celular"); }, onLogro: gajos.gano, onOrdenar: gajos.borrar,
           onTecla: (e) => {
             const p = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
             p.setAttribute("points", e.map((x) => x.join()).join(" "));
@@ -98,6 +95,7 @@ export default function Habitacion() {
 
   // Al entrar suena la banda: queda todo listo cuando ya cargó el cuarto (o si queda quieto, a los pocos segundos), y arranca con el primer toque.
   const { motor, actual, disco, fase, puesto, sonando } = musica;
+  const titulo = actual && (LETRAS.find((l) => l.cancion === actual.cancion)?.titulo ?? actual.titulo);
   // Con la landing adelante no se baja la canción ni se dibuja el cuarto: recién al apoyar el dedo en la puertita.
   const tapada = puerta.tapa && !cruza;
   useEffect(() => { if (!motor || tapada) return; const t = setTimeout(motor.ambientar, listo ? 0 : 6000); return () => clearTimeout(t); }, [listo, motor, tapada]);
@@ -122,7 +120,7 @@ export default function Habitacion() {
   useEffect(() => { const f = () => setMirando(!document.hidden); f(); document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f); }, []);
   const { pendiente, vistos } = gajos;
   useEffect(() => {
-    if (premio || !pendiente || !mirando || puerta.tapa || lugar === "frasco" || lugar === "guillotina" || lugar === "gajos" || lugar === "bollo" || lugar === "escritos" || estado.viajando || estado.agarrando) return;
+    if (premio || !pendiente || !mirando || puerta.tapa || lugar === "frasco" || lugar === "guillotina" || lugar === "gajos" || lugar === "bollo" || lugar === "escritos" || lugar === "celular" || estado.viajando || estado.agarrando) return;
     const t = setTimeout(() => setPremio({ logro: pendiente, habia: vistos }), 900);
     return () => clearTimeout(t);
   }, [premio, pendiente, vistos, mirando, puerta.tapa, lugar, estado.viajando, estado.agarrando]);
@@ -168,7 +166,7 @@ export default function Habitacion() {
 
       <div ref={marco} className={`cuarto${listo ? " esta-vivo" : ""}`} inert={lugar !== "cuarto" || !!premio}>
         <div ref={camara} className="cuarto__camara">
-        <img className="cuarto__img" src="/habitacion/habitacion.webp" alt="Un living de noche, con luz cálida: un ventanal con cortinas, un sillón verde, un tocadiscos con vinilos, una biblioteca llena, una tele vieja, plantas, un teclado Casio, Pochi, una gata blanca y negra, echada en el sillón, un pizarrón, tres fotitos de la banda, un cuadro con la mandarina de la banda y una guitarra criolla en la pared, y hojas de cuaderno, una birome, un mate, mandarinas y un cenicero con un porro prendido en el piso." width={2560} height={1440} />
+        <img className="cuarto__img" src="/habitacion/habitacion.webp" alt="Un living de noche, con luz cálida: un ventanal con cortinas, un sillón verde, un tocadiscos con vinilos, una biblioteca llena, una tele vieja, plantas, un teclado Casio, Pochi, una gata blanca y negra, echada en el sillón, un pizarrón, tres fotitos de la banda, un cuadro de Los Beatles y una guitarra criolla en la pared, un celular apoyado al lado del tocadiscos, y hojas de cuaderno, una birome, un mate, mandarinas y un cenicero con un porro prendido en el piso." width={2560} height={1440} />
         {listo && <>
           <img className="cuarto__fondo" src="/habitacion/dia.webp" alt="" />
           <img className="cuarto__fondo cuarto__detalle" src="/habitacion/detalle-dia.webp" alt="" />
@@ -195,7 +193,7 @@ export default function Habitacion() {
             </g>
           ))}
         </svg>}
-        {actual && <TituloCuaderno titulo={LETRAS.find((l) => l.cancion === actual.cancion)?.titulo ?? actual.titulo} />}
+        {titulo && <TituloCuaderno titulo={titulo} />}
         <canvas ref={lienzo} className="cuarto__vivo" aria-hidden="true" />
         <svg ref={cuerdas} className="cuerdas" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {CUERDAS.map(([a, b], i) => <line key={i} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />)}
@@ -225,6 +223,8 @@ export default function Habitacion() {
           <span className="cartelito">Ver en YouTube</span>
         </a>
         <div className="resalte resalte--tele" />
+        {/* Si el cuarto queda quieto, el celular está en la foto y se toca igual. */}
+        {quieta && <button type="button" className="objeto objeto--celular" onClick={(e) => { const c = e.currentTarget.getBoundingClientRect(); setCelu([c.x + c.width / 2, c.y + c.height / 2]); setLugar("celular"); }}><span className="solo-lectores">Mirar el celular</span></button>}
         {FOTOS.map((f, i) => (
           <button key={f.id} type="button" className="objeto objeto--foto" style={{ left: `${f.lugar[0]}%`, top: `${f.lugar[1]}%` }} onClick={() => { setFoto(i); setLugar("foto"); }}>
             <span className="solo-lectores">{f.titulo}</span>
@@ -232,6 +232,9 @@ export default function Habitacion() {
         ))}
         </div>
       </div>
+
+      {/* El nombre de la canción con la que se entra, mientras el disco sale de su estuche. */}
+      {listo && titulo && <p className={`va-a-sonar${estado.presenta ? " se-ve" : ""}`} aria-hidden={!estado.presenta}><Tinta texto={titulo} n={1} /></p>}
 
       {listo && lugar === "cuarto" && !premio && (
         <>
@@ -256,18 +259,12 @@ export default function Habitacion() {
           <button type="button" className="solo-lectores" onClick={() => abrirFrasco("violeta")}>Ver el frasco de Purple Kush</button>
           <button type="button" className="solo-lectores" onClick={() => vivo.current?.regar()}>Regar la planta</button>
           <button type="button" className="solo-lectores" onClick={() => vivo.current?.desarrugar()}>Desarrugar un bollo de papel</button>
+          <button type="button" className="solo-lectores" onClick={() => vivo.current?.mirarCelu()}>Mirar el celular</button>
           <button type="button" className="solo-lectores" onClick={() => setLugar("escritos")}>Abrir el libro de escritos</button>
         </>
       )}
 
       <button type="button" className="gajos" aria-label={`Gajos: ${gajos.vistos} de ${gajos.total}`} disabled={!gajos.vistos || lugar !== "cuarto" || !!premio} onClick={() => setLugar("gajos")}>gajos <b key={gajos.vistos}>{gajos.vistos}/{gajos.total}</b></button>
-      <nav className="redes" aria-label="Redes" inert={lugar !== "cuarto" || !!premio}>
-        {REDES.map(([nombre, href, d]) => (
-          <a key={nombre} href={href} target="_blank" rel="noopener noreferrer" aria-label={nombre} title={nombre}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
-          </a>
-        ))}
-      </nav>
 
       {lugar === "discoteca" && <Discoteca inicial={album} puesto={actual?.id} onCerrar={alejarse} onLetra={abrirLetras} onEscuchar={escuchar} />}
       {lugar === "reproductor" && <Reproductor musica={musica} onCerrar={alejarse} onOtra={() => abrirDiscoteca()} onTema={(d, i) => motor?.reproducir(d.temas, i)} />}
@@ -275,6 +272,7 @@ export default function Habitacion() {
       {lugar === "frasco" && <Frasco cepa={cepa} onCerrar={volver} onFumado={() => { volver(); setHumareda((n) => n + 1); vivo.current?.viajar(); gajos.fumo(); }} />}
       {lugar === "guillotina" && <Guillotina cortados={cortados} onCorte={(n) => vivo.current?.cortar(n)} onCancion={() => { if (actual?.id !== FRESAS.id || !sonando) motor?.reproducir([FRESAS]); }} onCerrar={volver} />}
       {lugar === "bollo" && bollo && <Bollo {...bollo} onArrugar={() => vivo.current?.arrugar()} onCerrar={volver} />}
+      {lugar === "celular" && <Celular desde={celu} roto={estado.celuRoto} onCerrar={volver} />}
       {lugar === "escritos" && <Escritos onCerrar={volver} />}
       {lugar === "gajos" && <ListaGajos ganados={gajos.ganados.slice(0, gajos.vistos)} total={gajos.total} onCerrar={volver} />}
       {humareda > 0 && <div key={humareda} className="humareda" aria-hidden="true" />}

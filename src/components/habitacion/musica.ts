@@ -54,6 +54,8 @@ export function crearMusica() {
   /** Si la canción ya bajó y está puesta en el reproductor; `lista` se cumple en ese momento. `vez` cuenta las puestas, para ignorar lo que llega tarde. */
   let bajada = false, lista: Promise<void> = Promise.resolve(), vez = 0;
   const bajadas = crearBajadas();
+  /** La canción que tiene el reproductor: hasta que llega la nueva, es la anterior, y no se la puede olvidar. */
+  let enReproductor: Tema | null = null;
   /** Se llama cuando un tema se escuchó de punta a punta, sin adelantarlo. */
   let alTerminar: (t: Tema) => void = () => {};
 
@@ -78,7 +80,7 @@ export function crearMusica() {
   const traer = (t: Tema) => {
     const v = ++vez;
     bajada = false;
-    lista = bajadas.pedir(t).then((url) => { if (v === vez) { bajada = true; el.src = url; } }, () => { if (v === vez) fallar(); });
+    lista = bajadas.pedir(t, enReproductor).then((url) => { if (v === vez) { bajada = true; enReproductor = t; el.src = url; } }, () => { if (v === vez) fallar(); });
   };
   const fallar = () => {
     bajadas.olvidar(archivo(estado.actual!));
@@ -195,14 +197,18 @@ export function crearMusica() {
   document.addEventListener("visibilitychange", () => { if (!document.hidden && porVideo) seguir(); }, s);
   if ("mediaSession" in navigator) for (const [n, f] of [["play", () => seguir()], ["pause", () => pausar()], ["nexttrack", () => siguiente()], ["previoustrack", () => anterior()]] as const) try { navigator.mediaSession.setActionHandler(n, f); } catch { /* no la conoce */ }
 
-  const anterior = () => { if (i === 0 || el.currentTime > 3) { reiniciar(); if (estado.fase === "pausa") seguir(); } else poner(temas, i - 1); };
+  const anterior = () => { if (i === 0 || (bajada && el.currentTime > 3)) { reiniciar(); if (estado.fase === "pausa") seguir(); } else poner(temas, i - 1); };
 
   return {
     estado: () => estado,
     oir: (f: () => void) => { oyentes.add(f); return () => { oyentes.delete(f); }; },
     alTerminar: (f: (t: Tema) => void) => { alTerminar = f; },
     /** La música con la que se entra: queda lista, y con el primer toque pasa a `entra`: el cuarto trae el disco y avisa con `llego`. */
-    ambientar: () => { if (estado.fase === "nada") cargar(programa(recordado()), 0, "espera"); },
+    ambientar: () => {
+      if (estado.fase !== "nada") return;
+      cargar(programa(recordado()), 0, "espera");
+      if (destrabado) cambiar({ fase: "entra" }); // ya tocaron algo mientras cargaba el cuarto: ese fue el primer toque
+    },
     /** Pone un tema, o pausa / sigue si es el que ya está. */
     reproducir: (lista: Tema[], n = 0) => {
       destrabar();
