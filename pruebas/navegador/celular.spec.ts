@@ -11,18 +11,20 @@ const entrar = async (page: Page) => { await abrir(page); await puertita(page).t
 const llegar = async (page: Page) => { await entrar(page); await expect.poll(async () => (await mirar(page)).entrando, { timeout: 30_000 }).toBeNull(); };
 /** Los centros de las cuatro paradas en esta pantalla, de izquierda a derecha. */
 const MEDIA = 390 / ((700 * 16) / 9) / 2, [RINCON, VENTANA, MUSICA, BIBLIOTECA] = [MEDIA, 0.31, 0.607, 1 - MEDIA];
-const parada = (page: Page) => expect.poll(async () => (await mirar(page)).centro, { timeout: 15_000 });
+const parada = (page: Page) => expect.poll(async () => (await mirar(page)).centro, { timeout: process.env.CI ? 90_000 : 15_000 });
 
 const dedos = async (page: Page) => {
   const cdp = await page.context().newCDPSession(page);
   const manda = (type: "touchStart" | "touchMove" | "touchEnd", ps: P[]) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: ps.map(([x, y], id) => ({ x, y, id })) });
   return {
     async arrastrar(a: P, b: P, apoyado = 0) {
-      await manda("touchStart", [a]);
-      if (apoyado) await page.waitForTimeout(apoyado);
-      for (let i = 1; i <= 10; i++) await manda("touchMove", [[a[0] + ((b[0] - a[0]) * i) / 10, a[1] + ((b[1] - a[1]) * i) / 10]]);
-      await page.waitForTimeout(150); // sin envión
-      await manda("touchEnd", []);
+      // A ritmo de mano, sin esperar a que la página atienda cada movimiento: en un equipo lento, esperando, sería otro gesto.
+      const apoya = manda("touchStart", [a]), rato = (ms: number) => new Promise((f) => setTimeout(f, ms));
+      if (apoyado) { await apoya; await rato(apoyado); }
+      const movidas = [apoya];
+      for (let i = 1; i <= 10; i++) { movidas.push(manda("touchMove", [[a[0] + ((b[0] - a[0]) * i) / 10, a[1] + ((b[1] - a[1]) * i) / 10]])); await rato(16); }
+      await rato(apoyado && process.env.CI ? 2500 : 150); // sin envión; lo que se lleva sigue al dedo de atrás
+      await Promise.all([...movidas, manda("touchEnd", [])]);
     },
     async pellizcar([x, y]: P, de: number, hasta: number) {
       const par = (d: number): P[] => [[x - d / 2, y], [x + d / 2, y]];

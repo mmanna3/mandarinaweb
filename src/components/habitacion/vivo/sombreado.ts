@@ -158,7 +158,7 @@ export function crearMaterial(u: Uniformes, id: number, { color = "#ffffff", map
         e = mix(e, max(e, vec3(.95, .82, .62) * (.55 + .45 * max(n.z, 0.))), cerca);
         vec3 luzPropia = vec3(3.2, .75, .12) * qm.y * smoothstep(.15, .5, qm.x) * (1. - smoothstep(.75, 1., qm.x) * .7) * (.7 + .3 * sin(hora * 9. + vL.x * 60. + vL.y * 40.));
         if (vT > 3.5 && vT < 4.5) luzPropia += vec3(3.6, .8, .12) * ascua;
-        if (vT > 6.5) luzPropia += c * .6;
+        if (vT > 6.5) luzPropia += c * .1;
         else if (vT > 5.5) luzPropia += vec3(7., 4.6, 1.9) * ascua;
         gl_FragColor = vec4(c * e * (1. + resalta * .55) + luzPropia, 1.);
       }`,

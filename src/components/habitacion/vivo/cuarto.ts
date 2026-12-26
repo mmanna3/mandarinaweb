@@ -323,8 +323,8 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   const globo = mundo.createCollider(RAPIER.ColliderDesc.ball(LAMPARA.r).setTranslation(0, LAMPARA.alto - BAJO, 0).setDensity(0.12).setFriction(0.6).setRestitution(0.2), lampara.cuerpo);
   lampara.cuerpo.collider(0).setTranslationWrtParent({ x: 0, y: 0.0225 - BAJO, z: 0 });
   const formaLampara = [lampara.malla.geometry, geometriaLampara(true)];
-  const formaCelu = [geometriaCelular(), geometriaCelular(true)], { ancho: cw, alto: ch, grosor: cg, inclina: ci } = CELULAR;
-  const celu = agregar("celu", formaCelu[0], crearMaterial(u, ++id, { mapa: await texturaCelular() }), RAPIER.ColliderDesc.cuboid(cw / 2, ch / 2, cg / 2), { p: V(CELULAR.x, CELULAR.y + (Math.cos(ci) * ch + Math.sin(ci) * cg) / 2 + 0.001, CELULAR.z - (Math.sin(ci) * ch) / 2), q: new THREE.Quaternion().setFromAxisAngle(V(1), -ci) }, 1.2);
+  const formaCelu = [geometriaCelular(), geometriaCelular(true)], { ancho: cw, alto: ch, grosor: cg } = CELULAR;
+  const celu = agregar("celu", formaCelu[0], crearMaterial(u, ++id, { mapa: await texturaCelular() }), RAPIER.ColliderDesc.cuboid(cw / 2, ch / 2, cg / 2), { p: V(CELULAR.x, CELULAR.y + cg / 2 + 0.001, CELULAR.z), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, CELULAR.giro, 0, "YXZ")) }, 1.2);
   let lamparaRota = false, prendida = true, celuRoto = false;
   // Lo que aparece después: la mandarinita del cuadro.
   const deTrapo = (n: string, p: Awaited<ReturnType<typeof peluche>>, donde: THREE.Vector3) => agregar(n, p.geo, crearMaterial(u, ++id, { mapa: p.mapa }), RAPIER.ColliderDesc.roundCuboid(p.medio[0] * 0.62, p.medio[1] * 0.62, p.medio[2] * 0.6, 0.012), { p: donde, q: new THREE.Quaternion() }, 0.4, undefined, 0.08, 14, "oculto");
@@ -571,7 +571,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   /** Todo lo que sabe romper, en el orden en que se le ocurre. */
   const travesuras: { puede: () => boolean; por: THREE.Vector3[]; mira: THREE.Vector3; hacer: () => void }[] = [
     { puede: () => hojas().length > 0, por: [brazo], mira: V(MONSTERA.x, 0.8, MONSTERA.z), hacer: () => { arrancar(); setTimeout(arrancar, 90); for (const m of hojas().sort(() => Math.random() - 0.5).slice(0, 3)) tirar(m, V(0.5 + azar(1.6), 1.2 + azar(0.6), 1 + azar(0.8))); } },
-    { puede: () => !celuRoto && enSuLugar((m) => m === celu).length > 0, por: [brazo, arribaMueble(0.44)], mira: V(CELULAR.x, 1.05, CELULAR.z + 0.1), hacer: () => tirar(celu, V(0.3, 1.3, 2.2)) },
+    { puede: () => !celuRoto && enSuLugar((m) => m === celu).length > 0, por: [brazo, arribaMueble(0.44)], mira: V(CELULAR.x, 0.97, CELULAR.z + 0.03), hacer: () => tirar(celu, V(0.3, 1.3, 2.2)) },
     { puede: () => !lamparaRota && enCasa(), por: [brazo, arribaMueble(0.95)], mira: V(LAMPARA.x, 1, LAMPARA.z + 0.1), hacer: () => tirar(lampara, V(0.35, 1.1, 2.3)) },
     { puede: () => fruta().length > 0, por: [brazo, arribaMueble(0.66)], mira: V(1.02, 1, 0.3), hacer: () => { madera(); for (const m of fruta()) tirar(m, V(0.5 + azar(1.4), 1.3 + azar(0.6), 1.9 + azar(0.8))); } },
     { puede: () => vinilosBajos().length > 0, por: [V(-0.1, 0.02, 1.35), V(0.76, 0.02, 1.02)], mira: V(0.6, 0.4, 0.3), hacer: () => { madera(); for (const m of algunos(vinilosBajos(), 7)) tirar(m, V(azar(1.6), 1 + azar(0.8), 1.5 + azar(0.8)), MUEBLE.z + MUEBLE.fondo + 0.19); } },
@@ -984,15 +984,19 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     if (!llevando && toque?.libre && !toque.movio && !toque.firme && Math.hypot(e.clientX - toque.x, e.clientY - toque.y) > 8) {
       clearTimeout(apoyo);
       toque.movio = true;
-      llevando = { x, y, rastro: [] };
+      // Desde donde se apoyó: si el teléfono viene lento, el primer aviso llega con el dedo ya lejos, y ese tramo se perdería.
+      const [x0, y0] = enPagina({ clientX: toque.x, clientY: toque.y }), k = 8 / Math.max(8, Math.hypot(x - x0, y - y0));
+      llevando = { x: x0 + (x - x0) * k, y: y0 + (y - y0) * k, rastro: [] };
       asomo = 0; // la entrada ya no lo acerca: ahora la vista la lleva el dedo
     }
     if (!llevando) return !!toque?.libre && !toque.movio && !toque.firme;
     if (acercado) paneoY = limitar(paneoY - (y - llevando.y) / (vh * 0.7), 0, 1);
     else paseo.correr(x - llevando.x, y - llevando.y);
     [llevando.x, llevando.y] = [x, y];
-    llevando.rastro.push([performance.now(), x, y]);
-    if (llevando.rastro.length > 8) llevando.rastro.shift();
+    // Con la hora de cada movimiento y no la de cuando se lo atiende: si no, en un teléfono lento el envión saldría mal.
+    const juntos = e.getCoalescedEvents?.() ?? [];
+    for (const m of juntos.length ? juntos : [e]) llevando.rastro.push([m.timeStamp, ...enPagina(m)]);
+    llevando.rastro.splice(0, llevando.rastro.length - 24);
     despertar();
     return true;
   };
@@ -1001,7 +1005,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     clearTimeout(apoyo);
     if (!dedos.delete(e.pointerId)) return false;
     ultimo = null;
-    const ya = performance.now(), r = llevando?.rastro.filter((p) => ya - p[0] < 90) ?? [], [a, b] = [r[0], r[r.length - 1]], s = r.length > 1 ? Math.max(0.012, (b[0] - a[0]) / 1000) : 0;
+    const ya = e.timeStamp, r = llevando?.rastro.filter((p) => ya - p[0] < 90) ?? [], [a, b] = [r[0], r[r.length - 1]], s = r.length > 1 ? Math.max(0.012, (b[0] - a[0]) / 1000) : 0;
     if (!dedos.size && !acercado && !agarre) { paseo.soltar(s && (b[1] - a[1]) / s, s && (b[2] - a[2]) / s); despertar(); }
     if (pellizco) { if (!dedos.size) pellizco = 0; comerClic = performance.now(); return true; }
     if (!llevando) return false;

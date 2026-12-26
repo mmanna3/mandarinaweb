@@ -44,8 +44,8 @@ export const LUGARES_ESTANTE = {
 /** El tocadiscos: dónde está su origen y su escala; lo demás, en sus propias medidas (sin escalar). El disco y el brazo se mueven en la web
  * (tocadiscos.ts). `vista` es su parte de la imagen, que además se dibuja `aumento` veces más grande para cuando se lo mira de cerca. */
 export const TOCADISCOS = { x: MUEBLE.x - 0.51, y: MUEBLE.alto + 0.02, z: MUEBLE.z + 0.235, escala: 1.34, disco: [-0.06, 0.111, 0], radio: 0.151, eje: [0.185, 0.15, -0.115], brazo: 0.242, vista: [0.44, 0.4, 0.2, 0.2], aumento: 4 };
-/** El celular, apoyado contra la pared entre la tapa del disco y las mandarinas. `z` es la de su borde de abajo. */
-export const CELULAR = { x: 0.835, y: 0.95, z: 0.09, inclina: 0.3, ancho: 0.115, alto: 0.235, grosor: 0.014 };
+/** El celular, acostado arriba del mueble entre el tocadiscos y las mandarinas, con la pantalla para arriba. */
+export const CELULAR = { x: 0.72, y: 0.95, z: 0.36, giro: 0.8, ancho: 0.115, alto: 0.235, grosor: 0.014 };
 /** El portarretrato de la mandarina, en la biblioteca. */
 export const PORTA = { x: 2.02 + 0.315, y: 0.087 + 3 * 0.404 + 0.107, z: 0.03 + 0.22, giro: [-0.1, -0.12, 0] };
 /** Los vidrios: ancho total, altura de abajo, del travesaño y de arriba. */

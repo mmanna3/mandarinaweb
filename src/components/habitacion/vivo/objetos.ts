@@ -37,7 +37,7 @@ export async function texturaCelular() {
     g.save();
     g.translate(roto ? W : 0, 0);
     g.beginPath(); g.rect(0, 0, W, H); g.clip();
-    g.fillStyle = "#fbf6ea"; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#9f947a"; g.fillRect(0, 0, W, H);
     g.font = `34px ${letra}`; g.lineWidth = 3; g.strokeStyle = "#8a8a8a";
     let y = 80;
     for (const { texto, fecha } of PIZARRON) {
