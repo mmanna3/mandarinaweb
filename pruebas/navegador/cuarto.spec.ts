@@ -84,3 +84,23 @@ test("con Reducir movimiento, el cuarto se mueve igual: el vinilo, el humo y la 
   await page.mouse.click(...(await mirar(page)).xyPochi); // la música arranca con el primer toque
   await expect.poll(async () => (await mirar(page)).tocadiscos.gira).toBe(true);
 });
+
+test("acariciar a Pochi no pixela el cuarto, aunque el teléfono vaya a 30 cuadros por segundo", async ({ page }) => {
+  await page.addInitScript(() => { // un cuadro sí y uno no, como un iPhone ahorrando batería
+    const pedir = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (f) => pedir(() => pedir(f));
+  });
+  await entrar(page);
+  const { width: w, height: h } = page.viewportSize()!, { xyPochi } = await mirar(page);
+  const puntos = () => page.locator("canvas").evaluateAll((todos) => Math.max(...todos.map((c) => (c as HTMLCanvasElement).width)));
+  const nitido = await puntos();
+  expect(nitido).toBeGreaterThanOrEqual(w);
+  for (let i = 0; i < 2; i++) { await page.mouse.click(...xyPochi); await page.waitForTimeout(1500); }
+  // Y moviendo algo un buen rato.
+  const [x, y] = (await mirar(page)).moviles.find((m) => m.id === "bollo")!.xy;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 0; i < 40; i++) { await page.mouse.move(x + Math.sin(i / 3) * w * 0.05, y - h * 0.1); await page.waitForTimeout(50); }
+  await page.mouse.up();
+  expect(await puntos()).toBe(nitido);
+});

@@ -19,6 +19,7 @@ import { crearCielo } from "./cielo";
 import { punto as enPagina } from "../pantalla";
 import { crearVidrios } from "./ventana";
 import { crearViaje, type Viaje } from "./viaje";
+import { crearNitidez } from "./nitidez";
 import { crearTocadiscos, type Desde, type Puesto } from "./tocadiscos";
 import { dibujarTapas, geometriaVinilo, VINILOS } from "./vinilos";
 import { crearRegadera, REBALSA } from "./regadera";
@@ -131,15 +132,14 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   const tTrazos = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   tTrazos.depthTexture = new THREE.DepthTexture(4, 4);
   /** Si la placa no da abasto, lo que se mueve se dibuja con menos resolución: es mejor eso que verlo a los saltos. */
-  let calidad = 1, lentos = 0;
+  const nitidez = crearNitidez(), puntos = () => Math.min(devicePixelRatio || 1, 2);
   const medir = () => {
     const { offsetWidth: w, offsetHeight: h } = marco.parentElement!;
     if (w < 1 || h < 1) return; // escondida o a medio acomodar: no hay dónde dibujar
     [vw, vh] = [w, h];
     [Wc, Hc] = [marco.offsetWidth, marco.offsetHeight];
     Object.assign(base, { x: (Wc - vw) / 2, y: Hc - vh, w: vw });
-    const dpr = Math.min(devicePixelRatio || 1, 2) * calidad;
-    r.setPixelRatio(dpr);
+    r.setPixelRatio(puntos() * nitidez.nivel());
     r.setSize(vw, vh, false);
     r.getDrawingBufferSize(u.res.value);
     tColor.setSize(u.res.value.x, u.res.value.y);
@@ -1054,10 +1054,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   function cuadroA(ahora: number) {
     pedido = 0;
     const dt = limitar((ahora - antes) / 1000, 0.001, 0.05);
-    if (seMovia && !viaje && ahora - antes < 200) {
-      lentos = Math.max(0, lentos + (ahora - antes > 24 ? 1 : -1));
-      if (lentos > 25 && calidad > 0.6) { calidad -= 0.2; lentos = 0; medir(); }
-    }
+    if (!viaje && nitidez.cuadro(ahora - antes, seMovia, puntos())) medir();
     antes = ahora;
     let mueve = !!agarre;
     const metaK = acercado ? 1 : 0;
@@ -1188,7 +1185,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     cielo,
     /** Para las pruebas automáticas. */
     teclas: () => [0.3, TECLADO.blancas - 0.7, 14.5].map((i) => enPantalla(V(-TECLADO.largo / 2 + 0.02 + i * anchoTecla, TECLADO.alto + 0.005, TECLADO.zTeclas + 0.05).applyQuaternion(qTec).add(oTec))),
-    mirar: () => ({ moviles: moviles.map((m) => ({ id: m.id, album: m.album, estado: m.estado, p: m.malla.position.toArray().map((n) => +n.toFixed(3)), xy: enPantalla(m.malla.position).map(Math.round), lomo: m.album && enPantalla(m.malla.position.clone().add(V(0, 0, VINILOS.find((v) => v.id === m.id)!.ancho / 2))), viaja: !!m.viaje, duerme: m.cuerpo.isSleeping() })), cortinas: cortinas.map((c) => +c.x[15].toFixed(2)), quieto: !pedido, calidad, acercado, zoom: +vista.k.toFixed(2), lamparaRota, mouseRoto, alumbra: alumbra(), vidrios: vidrios.piezas.map((v) => v.estado), porta: porta.golpes, xyPorta: enPantalla(porta.malla.position), cortados, xyEscritos: (({ malla, libro }) => enPantalla(malla.position.clone().add(V(0.012, 0, libro!.ancho / 2))))(moviles.find((m) => m.id === ESCRITOS)!), xyEstante: enPantalla(munecos.grupo.position.clone().add(V(0.2, 0.12, 0))), cortinasQuemadas: +fuego.cortinas().toFixed(2), logrados: [...logrados], arden: moviles.filter((m) => m.mat.propios.ascua.value > 0 && m.dura).map((m) => m.id), quemados: moviles.filter((m) => m.mat.propios.carbon.value > 0.3).length, viaje: !!viaje, frascos: frascos.map((f) => enPantalla(V(f.x, f.y + f.alto * 0.4, f.z + f.r))), fuego: Math.round(fuego.total()), yerba: yerba.malla.count, carga: +carga.toFixed(2), encendido, chicas: chicas.mirar(), tocadiscos: tocadiscos.mirar(), agua: regadera.nivel(), regando: regadera.regando(), xyPlanta: enPantalla(V(MONSTERA.x, 0.15, MONSTERA.z + 0.13)), pochi: pochi.enCasa(), caricias, ocupada: pochi.ocupada(), xyPochi: enPantalla(pochi.grupo.position.clone().add(V(0, 0.1, 0))) }),
+    mirar: () => ({ moviles: moviles.map((m) => ({ id: m.id, album: m.album, estado: m.estado, p: m.malla.position.toArray().map((n) => +n.toFixed(3)), xy: enPantalla(m.malla.position).map(Math.round), lomo: m.album && enPantalla(m.malla.position.clone().add(V(0, 0, VINILOS.find((v) => v.id === m.id)!.ancho / 2))), viaja: !!m.viaje, duerme: m.cuerpo.isSleeping() })), cortinas: cortinas.map((c) => +c.x[15].toFixed(2)), quieto: !pedido, calidad: nitidez.nivel(), acercado, zoom: +vista.k.toFixed(2), lamparaRota, mouseRoto, alumbra: alumbra(), vidrios: vidrios.piezas.map((v) => v.estado), porta: porta.golpes, xyPorta: enPantalla(porta.malla.position), cortados, xyEscritos: (({ malla, libro }) => enPantalla(malla.position.clone().add(V(0.012, 0, libro!.ancho / 2))))(moviles.find((m) => m.id === ESCRITOS)!), xyEstante: enPantalla(munecos.grupo.position.clone().add(V(0.2, 0.12, 0))), cortinasQuemadas: +fuego.cortinas().toFixed(2), logrados: [...logrados], arden: moviles.filter((m) => m.mat.propios.ascua.value > 0 && m.dura).map((m) => m.id), quemados: moviles.filter((m) => m.mat.propios.carbon.value > 0.3).length, viaje: !!viaje, frascos: frascos.map((f) => enPantalla(V(f.x, f.y + f.alto * 0.4, f.z + f.r))), fuego: Math.round(fuego.total()), yerba: yerba.malla.count, carga: +carga.toFixed(2), encendido, chicas: chicas.mirar(), tocadiscos: tocadiscos.mirar(), agua: regadera.nivel(), regando: regadera.regando(), xyPlanta: enPantalla(V(MONSTERA.x, 0.15, MONSTERA.z + 0.13)), pochi: pochi.enCasa(), caricias, ocupada: pochi.ocupada(), xyPochi: enPantalla(pochi.grupo.position.clone().add(V(0, 0.1, 0))) }),
     destruir: () => {
       vivo = false;
       cancelAnimationFrame(pedido);
