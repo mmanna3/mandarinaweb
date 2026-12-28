@@ -200,6 +200,38 @@ test("con la landing adelante no se baja la canción ni se dibuja el cuarto", as
   expect(await dibujos()).toBeGreaterThan(antes);
 });
 
+/** Toca apenas se ve la puertita, con la página todavía sin cargar, y recién después la deja cargar. */
+const tocarAntes = async (page: Page, donde: string) => {
+  let cargar = () => {};
+  const permiso = new Promise<void>((f) => { cargar = f; });
+  await page.route("**/_astro/*.js", async (r) => { await permiso; await r.continue(); });
+  await page.goto("/", { waitUntil: "commit" });
+  await expect(puertita(page)).toBeVisible();
+  await page.locator(donde).click();
+  await expect(page.locator("astro-island[ssr]")).toHaveCount(1); // de verdad todavía no respondía
+  cargar();
+  await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
+};
+
+test("si tocan la puertita antes de que cargue la página, ese toque vale", async ({ page }) => {
+  await tocarAntes(page, ".puertita");
+  await expect(page.locator(".landing")).toHaveCount(0);
+  await expect.poll(() => musica(page), { timeout: 30_000 }).toMatch(/ suena$/);
+  // Vale una sola vez: si se vuelve a abrir la landing, espera otro toque.
+  await page.evaluate(() => { location.hash = "#pizarron"; });
+  await expect(page.locator(".landing")).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(page.locator(".landing")).toBeVisible();
+  await puertita(page).click();
+  await expect(page.locator(".landing")).toHaveCount(0);
+});
+
+test("si antes de que cargue tocan en otro lado, la landing no se va sola", async ({ page }) => {
+  await tocarAntes(page, ".landing__texto li >> nth=0");
+  await page.waitForTimeout(1500);
+  await expect(page.locator(".landing")).toBeVisible();
+});
+
 test("primero está la landing, y adentro el celular se puede girar", async ({ page }) => {
   await abrir(page);
   const landing = page.locator(".landing");
@@ -218,6 +250,11 @@ test("primero está la landing, y adentro el celular se puede girar", async ({ p
 test.describe("en la compu", () => {
   test.use({ viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false });
   test.use({ puerta: true });
+  test("si la tocan antes de que cargue la página, ese clic vale", async ({ page }) => {
+    await tocarAntes(page, ".puertita");
+    await expect(page.locator(".landing")).toHaveCount(0);
+    await expect.poll(() => musica(page), { timeout: 30_000 }).toMatch(/ suena$/);
+  });
   test("también se entra por la puertita, y con ese clic arranca la música", async ({ page }) => {
     await abrir(page);
     await expect(page.locator("main")).toHaveAttribute("inert");

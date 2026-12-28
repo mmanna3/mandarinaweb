@@ -4,5 +4,9 @@ import Habitacion from "../components/habitacion/Habitacion";
 ---
 
 <BaseLayout>
+  {/* La puertita se ve antes de que la página pueda responder. Si la tocan en ese rato, queda anotado y la landing entra sola apenas puede (Puerta.tsx). */}
+  <script is:inline>
+    addEventListener("click", (e) => { if (window.tocoPuertita !== false && e.target.closest(".puertita")) window.tocoPuertita = true; }, true);
+  </script>
   <Habitacion client:load />
 </BaseLayout>

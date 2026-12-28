@@ -209,6 +209,8 @@ export function crearMusica() {
       cargar(programa(recordado()), 0, "espera");
       if (destrabado) cambiar({ fase: "entra" }); // ya tocaron algo mientras cargaba el cuarto: ese fue el primer toque
     },
+    /** Tocaron la puertita antes de que esto cargara: ese fue el primer toque. Si al navegador no le alcanza (el iPhone), arranca con el siguiente. */
+    tocaronAntes: destrabar,
     /** Pone un tema, o pausa / sigue si es el que ya está. */
     reproducir: (lista: Tema[], n = 0) => {
       destrabar();

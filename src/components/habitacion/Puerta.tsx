@@ -74,14 +74,24 @@ export function Landing({ enCelu = false, onApoyar, onEntrar }: { enCelu?: boole
     const dejar = todo.current!.getAnimations({ subtree: true }).flatMap((a) => { const t = tramos[(a as CSSAnimation).animationName]; return t ? [aRatos(a, t)] : []; });
     return () => dejar.forEach((f) => f());
   }, []);
+  const yendo = useRef(false);
   const tocar = async () => {
-    if (cruza) return;
+    if (yendo.current) return;
+    yendo.current = true;
     onApoyar?.(); // con el teclado no hubo dedo que se apoyara
     setCruza(true);
     await cruzar(todo.current!);
     onEntrar();
     setCruza(false);
+    yendo.current = false;
   };
+  // La tocaron mientras cargaba: ese toque vale.
+  useEffect(() => {
+    if (enCelu) return;
+    const toco = window.tocoPuertita;
+    window.tocoPuertita = false;
+    if (toco) void tocar();
+  }, []);
   return (
     <section ref={todo} className={`landing${cruza ? " landing--cruza" : ""}${enCelu ? " landing--celu" : ""}`} aria-label="Mandarina Extrema">
       <div className="landing__texto">

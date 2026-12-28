@@ -102,7 +102,8 @@ export default function Habitacion() {
   const { motor, actual, disco, fase, puesto, sonando } = musica;
   const titulo = actual && (LETRAS.find((l) => l.cancion === actual.cancion)?.titulo ?? actual.titulo);
   // Con la landing adelante no se baja la canción ni se dibuja el cuarto: recién al apoyar el dedo en la puertita.
-  const tapada = puerta.tapa && !cruza;
+  const tapada = puerta.tapa && !cruza, temprano = useRef(false);
+  useEffect(() => { if (motor && temprano.current) { temprano.current = false; motor.tocaronAntes(); } }, [motor]);
   useEffect(() => { if (!motor || tapada) return; const t = setTimeout(motor.ambientar, listo ? 0 : 6000); return () => clearTimeout(t); }, [listo, motor, tapada]);
   useEffect(() => vivo.current?.tapar(tapada), [listo, tapada]);
   // El disco y el brazo del tocadiscos siguen lo que suena.
@@ -169,7 +170,7 @@ export default function Habitacion() {
   const reflejo = (que: string) => senal?.que === que && <div className={`reflejo reflejo--${que}`} aria-hidden="true"><i /></div>;
 
   return (<>
-    {puerta.tapa && <Landing onApoyar={() => { setCruza(true); motor?.ambientar(); }} onEntrar={() => { puerta.entrar(); setCruza(false); }} />}
+    {puerta.tapa && <Landing onApoyar={() => { setCruza(true); if (motor) motor.ambientar(); else temprano.current = true; }} onEntrar={() => { puerta.entrar(); setCruza(false); }} />}
     {puerta.tapa && silencio}
     <main inert={puerta.tapa} className={`habitacion${tapada ? " tapada" : ""} en-${lugar}${sonando ? " suena" : ""}${premio ? " con-gajo" : ""}`}>
       <h1 className="solo-lectores">Mandarina Extrema</h1>
