@@ -17,9 +17,10 @@ const DIBUJOS = {
   play: "M7.3 4.2q-.2 7.8.1 15.7 6.8-3.6 12.1-7.9-5.3-4.4-12.2-7.8z",
   pausa: "M7.2 4.8q.2 7.2 0 14.4 1.8.2 3.3 0 .2-7.2 0-14.4-1.7-.2-3.3 0zM13.7 4.8q.2 7.2 0 14.4 1.8.2 3.3 0 .2-7.2 0-14.4-1.7-.2-3.3 0z",
   volumen: "M4 9.6q-.2 2.4 0 4.9h3.2l4.5 3.9V5.7L7.2 9.6zM15 9.3q1.9 2.7 0 5.5M17.6 6.9q3.6 5.1 0 10.3",
+  reinicio: "M18.9 15.3q-2.3 4.7-7.2 4.6-7.1-.6-7.5-7.7.4-7.2 7.4-7.9 4.3 0 6.8 3.7M19.2 3.6q.1 2.4-.5 4.6-2.3.2-4.6-.3",
   mudo: "M4 9.6q-.2 2.4 0 4.9h3.2l4.5 3.9V5.7L7.2 9.6zM15.4 9.6l5 5M20.4 9.6l-5 5",
 };
-export const Dibujo = ({ de }: { de: keyof typeof DIBUJOS }) => <svg viewBox="0 0 24 24" aria-hidden="true" fill={de === "volumen" || de === "mudo" ? "none" : "currentColor"} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={DIBUJOS[de]} /></svg>;
+export const Dibujo = ({ de }: { de: keyof typeof DIBUJOS }) => <svg viewBox="0 0 24 24" aria-hidden="true" fill={de === "volumen" || de === "mudo" || de === "reinicio" ? "none" : "currentColor"} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={DIBUJOS[de]} /></svg>;
 
 /** Lo que está puesto en el tocadiscos: se ve girar a la izquierda, y acá se lo maneja. */
 export function Reproductor({ musica, onCerrar, onOtra, onTema }: Props) {

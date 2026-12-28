@@ -4,6 +4,8 @@ La web de [Mandarina Extrema](https://mandarinaextrema.com.ar): un living ilustr
 
 Este archivo sirve tanto para una persona como para una IA que vaya a tocar el proyecto. Lo que suele hacer falta está primero; las reglas que no se deducen del código, en [Antes de cambiar algo](#antes-de-cambiar-algo).
 
+Lo que leímos para decidir cómo se le muestra a la gente qué puede hacer está en [docs/referencias.md](docs/referencias.md).
+
 ## Arrancar
 
 ```sh
@@ -48,9 +50,9 @@ Para sumar un tema: poner el original en `masters/`, agregarlo a `TEMAS` en `art
 
 Cómo se comporta:
 
-- **Al entrar** el plato está vacío, porque el navegador no deja sonar nada hasta el primer toque (en el celular, el de la puertita). Con ese toque el estuche sale del mueble, muestra la tapa, larga el disco, baja el brazo, el disco gira unos segundos con el ruido del surco vacío y arranca la canción. Los tiempos están en `PASOS` (`vivo/cuarto.ts`) y `VACIO` (`musica.ts`). Si el cuarto no carga o va muy lento, la música no lo espera.
+- **Al entrar** el plato está vacío, porque el navegador no deja sonar nada hasta el primer toque, que es el de la puertita. Con ese toque el estuche sale del mueble, muestra la tapa, larga el disco, baja el brazo, el disco gira unos segundos con el ruido del surco vacío y arranca la canción. Los tiempos están en `PASOS` (`vivo/cuarto.ts`) y `VACIO` (`musica.ts`). Si el cuarto no carga o va muy lento, la música no lo espera.
 - **El estuche del disco que suena** queda a la vista al lado del tocadiscos, tapando el que está pintado en el fondo, y cambia con cada disco.
-- **Carga:** el audio se pide recién cuando el cuarto ya está listo (en el celular, al apoyar el dedo en la puertita), y cada canción se baja entera antes de sonar: Cloudflare no entrega archivos por partes, y sin eso no se puede adelantar ni reproducir en iPhone. La canción que sigue se baja cuando faltan 25 segundos.
+- **Carga:** el audio se pide recién cuando el cuarto ya está listo, al tocar la puertita, y cada canción se baja entera antes de sonar: Cloudflare no entrega archivos por partes, y sin eso no se puede adelantar ni reproducir en iPhone. La canción que sigue se baja cuando faltan 25 segundos.
 - **Tocar el tocadiscos** abre el reproductor; "Escuchar otra" abre las tapas.
 - **Al elegir un disco** va hasta el tocadiscos de la habitación, y la vista vuelve sola a los 5 segundos.
 - **Con la guitarra, el teclado o el viaje**, la música queda bajita. Si alguien se va a ver un video, para, y al volver sigue.
@@ -139,7 +141,7 @@ Son los logros. Cada uno da un gajo, y con todos se arma la mandarina.
 
 - La web **no da pistas** de cómo se ganan. Con al menos un gajo, el contador se puede tocar: abre la lista de los ganados y la mandarina como va. Los que faltan no se nombran.
 - Un porro empezado no se puede saltear ni cerrar.
-- Se guardan en el navegador (`localStorage`, clave `mandarina:gajos:v1`). **"Empezar de nuevo" los vuelve a cero**, junto con los porros fumados y el día en curso.
+- Se guardan en el navegador (`localStorage`, clave `mandarina:gajos:v1`). **"Empezar de nuevo" (la flecha circular, que pregunta antes) los vuelve a cero**, junto con los porros fumados y el día en curso.
 - La pantalla de gajo conseguido no se cierra sola: espera un clic.
 - La animación espera a que la persona esté mirando la pestaña, y a que no esté fumando, en pleno viaje ni arrastrando algo. Si se cierra la página antes, sale en la próxima visita.
 - Todavía no hay premio por completar la mandarina: solo la animación final.
@@ -168,7 +170,7 @@ src/
     Habitacion.tsx             la pantalla: qué está abierto, carteles, botones
     habitacion.css
     Discoteca, Reproductor, Letras, Foto, Frasco, Gajo, Guillotina, ListaGajos, Pizarron (.tsx)
-    Puerta.tsx, usePuerta.ts   lo que se ve antes del cuarto en el celular, y la landing
+    Puerta.tsx, usePuerta.ts   la landing, que se ve antes del cuarto
     Celular.tsx              el celular del cuarto en primer plano, con la landing adentro: ahí están las redes
     contornos.ts             el dibujo de la puertita y de la pantalla rajada
     pantalla.ts              dónde está el dedo y cada cosa, y si el celular está parado
@@ -198,6 +200,7 @@ Reglas del cuarto que conviene no romper:
 - **La planta** se riega tocándola, y solo Pochi le arranca hojas. A la segunda regada se ve agua sobre la tierra; a la tercera rebalsa y apaga el fuego. Cada casi dos minutos sin regar chupa una regada.
 - **Lo que hace falta para seguir jugando** (`CLAVES`, en `cuarto.ts`: mate, porro, los bollos, lámpara, celular y el libro de escritos) no se puede perder: pasa por encima del sillón y, si termina donde ningún clic llega, vuelve a su lugar. Si se suma un objeto así, va en esa lista.
 - **Pochi con las chicas**: la primera caricia le gusta, la segunda termina en mordisco o rasguñón, y después es al azar. No cuenta para el gajo.
+- **La lluvia de frutillas**: con "Temporada de frutillas" cae en la ventana la frutilla de la tapa (`cielo.ts`; el recorte lo hace `arte/frutilla.mjs`). Mientras se ve, la ventana se redibuja más seguido; con otro tema no gasta nada.
 
 Al compilar, el motor de física sale en un `.wasm` aparte (`fisicaAparte`, en `astro.config.mjs`): son 0,4 MB menos de descarga. Si una versión nueva de Rapier cambia de forma, la compilación avisa.
 
@@ -232,7 +235,14 @@ await nav.close();
 
 ## Antes de cambiar algo
 
-**Celular.** Con el teléfono parado, el cuarto ocupa todo el alto y se ve una parte: se desliza con un dedo hacia los costados y al soltar queda siempre en una de cuatro paradas (el rincón de la tele, la ventana, la música y la biblioteca: `PARADAS`), se pellizca para acercar o alejar (hasta un límite, y si al soltar queda casi lleno se acomoda para que no asomen franjas), y dos toques en la pared acercan o vuelven. Se entra por la música. Mientras se desliza, el cuarto se inclina un poco, como si se girara la cabeza (`INCLINA`, en `vivo/cuarto.ts`; no con "Reducir movimiento"). Esa ventana es `vivo/paseo.ts`. Como arrastrar mueve la vista, para llevarse algo hay que dejar el dedo apoyado un instante (`APOYADO`, en `vivo/cuarto.ts`), y si se lo lleva hasta el borde la vista lo sigue. Tocar cerca de algo chico vale como tocarlo, y hasta que se tocan un par de cosas, cada tanto brilla una. Lo que se abre (discos, letras, libro, fichas) va de arriba a abajo: "Celular parado", al final de `habitacion.css`. En el CSS va `calc(50 * var(--vh))` en lugar de `50vh`, porque en el teléfono la barra del navegador cambia el alto. Acostado se ve como en el monitor.
+**Celular.** Con el teléfono parado, el cuarto ocupa todo el alto y se ve una parte: se desliza con un dedo hacia los costados y al soltar queda siempre en una de cuatro paradas (el rincón de la tele, la ventana, la música y la biblioteca: `PARADAS`), se pellizca para acercar o alejar (hasta un límite, y si al soltar queda casi lleno se acomoda para que no asomen franjas), y dos toques en la pared acercan o vuelven. Se entra por la música. Mientras se desliza, el cuarto se inclina un poco, como si se girara la cabeza (`INCLINA`, en `vivo/cuarto.ts`; no con "Reducir movimiento"). Esa ventana es `vivo/paseo.ts`. Como arrastrar mueve la vista, para llevarse algo hay que dejar el dedo apoyado un instante (`APOYADO`, en `vivo/cuarto.ts`) o arrastrarlo hacia arriba, y si se lo lleva hasta el borde la vista lo sigue. Tocar cerca de algo chico vale como tocarlo. Lo que se abre (discos, letras, libro, fichas) va de arriba a abajo: "Celular parado", al final de `habitacion.css`. En el CSS va `calc(50 * var(--vh))` en lugar de `50vh`, porque en el teléfono la barra del navegador cambia el alto. Acostado se ve como en el monitor.
+
+**Enseñar qué se puede hacer.** No hay tutorial: se ayuda solo a quien no lo descubre (de dónde sale la idea, en [docs/referencias.md](docs/referencias.md)).
+
+- **Si nadie toca nada por seis segundos**, brilla una cosa por vez, una cada cinco segundos y siempre: las letras, el tocadiscos, los bollos, el porro, los discos del mueble, la planta, la lámpara, las mandarinas del piso y las fotitos, lo que esté a la vista. Solo el brillo, sin carteles; la planta, las mandarinas y el porro además se mueven un poco. Lo que ya se usó no brilla más, ni otro día. El orden y los tiempos están en `vivo/guia.ts`.
+- **En el celular parado**, al entrar el cuarto se asoma un poco hacia el costado y vuelve (`asomar`, en `vivo/paseo.ts`). Si no se deslizó, después de los brillos aparecen unas flechitas.
+- **Lo que se mueve se levanta apenas** con el dedo encima. Si alguien quiere llevárselo y se le corre el cuarto, la cosa se sacude, y a la segunda lo explica un cartelito.
+- Lo aprendido se guarda en `mandarina:sabe:v1`. Para verlo todo de nuevo: `localStorage.removeItem("mandarina:sabe:v1")` en la consola.
 
 **Batería.** Lo que más gasta un teléfono es rehacer la pantalla entera muchas veces por segundo, así que se dibuja lo menos posible:
 
@@ -241,7 +251,7 @@ await nav.close();
 - **Nada de `backdrop-filter`** ni desenfoques sobre algo que se mueve. Con las letras o un texto abiertos, el cuarto no se dibuja; con la landing adelante, tampoco (`tapar`).
 - `pruebas/navegador/consumo.spec.ts` pone un tope a todo eso, y corre en cada push en un trabajo aparte de GitHub, "Consumo de batería" (acá, `npm run test:consumo`). `npm run consumo` (en una Mac) mide cuánto trabajan de verdad la placa de video y el procesador en cada lugar: sirve para comparar antes y después de un cambio.
 
-En el celular primero está la landing, blanca y casi vacía: lo mismo que dice el pizarrón (`data/pizarron.ts`), las redes y la puertita para entrar al cuarto (`Puerta.tsx`; las reglas, en `usePuerta.ts`). La puerta tiene el contorno de la mandarina, con sus hojas, y adentro está negro. El único color es el reflejo que la cruza y la mandarina, que sale cada 15 segundos (los tiempos, en `puerta.css`). Al tocarla, la vista se mete por la puerta (`cruzar`), aparece frente a la música. En la compu, la landing se ve en `/#pizarron`.
+Primero está la landing, en el celular y en la compu, blanca y casi vacía: lo mismo que dice el pizarrón (`data/pizarron.ts`), las redes y la puertita para entrar al cuarto (`Puerta.tsx`; las reglas, en `usePuerta.ts`). La puerta tiene el contorno de la mandarina, con sus hojas, y adentro está negro. El único color es el reflejo que la cruza y la mandarina, que sale cada 15 segundos (los tiempos, en `puerta.css`). Al tocarla, la vista se mete por la puerta (`cruzar`), y aparece el cuarto; en el celular, frente a la música. Ese toque es el que deja sonar la canción. Desde adentro se vuelve a abrir con `/#pizarron`.
 
 - **Estilo:** ilustración a tinta, cálida, lo-fi. Lo nuevo tiene que parecer dibujado con el resto; por eso todo pasa por `sombreado.ts` o `tinta.ts`.
 - **Código y textos en español**, con voseo en lo que se lee en pantalla.

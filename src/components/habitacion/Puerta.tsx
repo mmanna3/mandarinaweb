@@ -58,16 +58,16 @@ function Puertita({ cruza, onApoyar, onEntrar }: { cruza: boolean; onApoyar?: ()
 }
 
 /** La web en versión quieta: las fechas, las redes y la puertita para entrar al cuarto. `enCelu`: la que se ve en el celular del cuarto (Celular.tsx). */
-export function Landing({ lista, enCelu = false, onApoyar, onEntrar }: { lista: boolean; enCelu?: boolean; onApoyar?: () => void; onEntrar: () => void }) {
+export function Landing({ enCelu = false, onApoyar, onEntrar }: { enCelu?: boolean; onApoyar?: () => void; onEntrar: () => void }) {
   const [cruza, setCruza] = useState(false), todo = useRef<HTMLElement>(null), hoy = useHoy();
   // Lo que rodea a la página (la barra del iPhone, el costado de la cámara) también va en blanco.
   useEffect(() => {
-    if (!lista || enCelu) return;
+    if (enCelu) return;
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]'), antes = meta?.content, raiz = document.documentElement;
     raiz.style.background = "#fff";
     if (meta) meta.content = "#ffffff";
     return () => { raiz.style.background = ""; if (meta && antes) meta.content = antes; };
-  }, [lista, enCelu]);
+  }, [enCelu]);
   // La puertita se mueve un rato cada tanto: mientras espera no se redibuja nada.
   useEffect(() => {
     const tramos: Record<string, readonly [number, number]> = { reflejo: [0, 1450], entornar: [5950, 9750], salir: [5950, 9400] };
@@ -83,7 +83,7 @@ export function Landing({ lista, enCelu = false, onApoyar, onEntrar }: { lista: 
     setCruza(false);
   };
   return (
-    <section ref={todo} className={`landing${lista ? "" : " landing--sin-saber"}${cruza ? " landing--cruza" : ""}${enCelu ? " landing--celu" : ""}`} aria-label="Mandarina Extrema">
+    <section ref={todo} className={`landing${cruza ? " landing--cruza" : ""}${enCelu ? " landing--celu" : ""}`} aria-label="Mandarina Extrema">
       <div className="landing__texto">
         <ul aria-label="Fechas y novedades">
           {PIZARRON.map(({ texto, detalle, link, fecha }) => {

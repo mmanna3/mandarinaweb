@@ -21,6 +21,12 @@ test("Pochi: a la cuarta caricia, gajo; se guarda y se borra al empezar de nuevo
   await expect(page.locator(".lista-gajos")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Empezar de nuevo" }).click();
+  // Pregunta antes, y se puede seguir como estaba.
+  await expect(page.getByRole("dialog", { name: "¿Empezar de nuevo?" })).toBeVisible();
+  await page.getByRole("button", { name: "Seguir acá" }).click();
+  await expect(contador(page)).toHaveText("gajos 1/9");
+  await page.getByRole("button", { name: "Empezar de nuevo" }).click();
+  await page.getByRole("button", { name: "Sí", exact: true }).click();
   await expect(contador(page)).toHaveText("gajos 0/9");
   await expect(contador(page)).toBeDisabled();
 });

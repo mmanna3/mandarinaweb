@@ -1,7 +1,7 @@
 import { expect, test as base, type Page } from "@playwright/test";
 
 /** Lo que devuelve `cuarto.mirar()` y se usa acá. */
-interface Mirada { acercado: boolean; celuRoto: boolean; /** Cuántos cuadros se dibujaron. */ dibujos: number; /** Cuántas pantallas enteras suman. */ pintado: number; /** Cuántas veces se rehicieron las sombras. */ sombreadas: number; centro: number; aumento: number; zoom: number; entrando: number | null; exhibido: string | null; ocupada: boolean; pochi: boolean; caricias: number; cortados: number; viaje: boolean; xyPochi: [number, number]; xyEstante: [number, number]; xyEscritos: [number, number]; frascos: [number, number][]; moviles: { id: string; album?: string; lomo?: [number, number]; estado: string; viaja: boolean; xy: [number, number]; p: [number, number, number] }[]; agua: number; fuego: number; xyPlanta: [number, number]; chicas: { sentadas: boolean; caricias: number; contesta: string | null }; tocadiscos: { tapa: string; vacio: boolean; gira: boolean; apoyada: boolean; angulo: number; volando: boolean } }
+interface Mirada { /** Llueven frutillas en la ventana. */ frutillas: boolean; acercado: boolean; celuRoto: boolean; /** Cuántos cuadros se dibujaron. */ dibujos: number; /** Cuántas pantallas enteras suman. */ pintado: number; /** Cuántas veces se rehicieron las sombras. */ sombreadas: number; centro: number; aumento: number; zoom: number; entrando: number | null; /** Lo que se está señalando. */ senal: string | null; consejo: boolean; sabe: string[]; exhibido: string | null; ocupada: boolean; pochi: boolean; caricias: number; cortados: number; viaje: boolean; xyPochi: [number, number]; xyEstante: [number, number]; xyEscritos: [number, number]; frascos: [number, number][]; moviles: { id: string; album?: string; lomo?: [number, number]; estado: string; viaja: boolean; xy: [number, number]; p: [number, number, number] }[]; agua: number; fuego: number; xyPlanta: [number, number]; chicas: { sentadas: boolean; caricias: number; contesta: string | null }; tocadiscos: { tapa: string; vacio: boolean; gira: boolean; apoyada: boolean; angulo: number; volando: boolean } }
 declare global { interface Window { cuarto: { mirar(): Mirada; cielo: { saltar(s: number): void }; ordenar(): void; chicas: { venir(si: boolean): void; saltarA(parte: number, ronda: number): void } }; gajos: { ganar(id: string): void; fumar(): void }; fumada: { ir(s: number): void }; musica: { estado(): { fase: string; mudo: boolean; actual: { cancion: string; titulo: string; id: string } | null; disco: { id: string } | null }; siguiente(): void; tiempo(): { va: number; dura: number }; ir(s: number): void } } }
 
 /** Un silencio de esos segundos, en WAV. */
@@ -17,9 +17,18 @@ export const canciones = (page: Page, cuales: string, segundos: number) => {
   return page.route(`**/musica/${cuales}.m4a`, (r) => r.fulfill({ contentType: "audio/wav", body }));
 };
 
+/** Para las que abren su propia página: en la compu se entra sin pasar por la puertita, y no se enseña nada. */
+export const directo = (page: Page, { puerta = false, sabe = true } = {}) => page.addInitScript(([puerta, sabe]) => {
+  if (!puerta) Object.assign(window, { sinPuerta: true });
+  if (sabe) localStorage.setItem("mandarina:sabe:v1", JSON.stringify(["letras", "tocadiscos", "bollos", "porro", "discos", "planta", "luz", "mandarinas", "fotos", "costado", "mover"]));
+}, [puerta, sabe]);
+
 /** Cada prueba arranca con el cuarto ordenado, y falla si la página tira un error. */
-export const test = base.extend<{ page: Page }>({
-  page: async ({ page }, usar) => {
+export const test = base.extend<{ page: Page; /** Se entra por la puertita, como cualquiera. En el celular, siempre. */ puerta: boolean; /** Ya sabe qué se puede tocar: el cuarto no le señala nada. */ sabe: boolean }>({
+  puerta: [false, { option: true }],
+  sabe: [true, { option: true }],
+  page: async ({ page, puerta, sabe, hasTouch }, usar) => {
+    await directo(page, { puerta: puerta || !!hasTouch, sabe });
     const errores: string[] = [];
     page.on("pageerror", (e) => errores.push(e.message));
     page.on("console", (m) => { if (m.type() === "error") errores.push(m.text()); });

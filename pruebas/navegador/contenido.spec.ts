@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { canciones, entrar, expect, mirar, musica, seguir, test, contador, vivo } from "./ayuda";
+import { canciones, entrar, expect, mirar, musica, seguir, test, contador, directo, vivo } from "./ayuda";
 
 /** Abre las tapas desde el reproductor. */
 const elegirOtro = async (page: Page) => { await expect(page.locator(".discoteca")).toHaveCount(0); await page.getByRole("button", { name: "Escuchar", exact: true }).press("Enter"); await page.getByRole("button", { name: "Escuchar otra" }).click(); };
@@ -240,6 +240,7 @@ test("el celular se raja si se cae, pero anda", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(celu).toHaveCount(0);
   await page.getByRole("button", { name: "Empezar de nuevo" }).click();
+  await page.getByRole("button", { name: "Sí", exact: true }).click();
   await expect.poll(async () => (await mirar(page)).celuRoto).toBe(false);
 });
 
@@ -320,6 +321,18 @@ test("escuchar entera Canción para desayunar da su gajo", async ({ page }) => {
   await seguir(page, "Escuchar Canción para desayunar");
 });
 
+test("con Temporada de frutillas llueven frutillas en la ventana, y con otro tema dejan de caer", async ({ page }) => {
+  await entrar(page);
+  await elegirOtro(page);
+  await page.getByRole("button", { name: "Ver Temporada de frutillas" }).click();
+  await page.locator(".estuche").getByRole("button", { name: "Escuchar" }).click();
+  await expect.poll(() => musica(page)).toBe("temporada-de-frutillas suena");
+  await expect.poll(async () => (await mirar(page)).frutillas).toBe(true);
+  await page.evaluate(() => window.musica.siguiente());
+  await expect.poll(() => musica(page)).not.toContain("temporada");
+  await expect.poll(async () => (await mirar(page)).frutillas, { timeout: 25000 }).toBe(false);
+});
+
 test("hay una montaña de bollos: queda armada y se puede abrir cualquiera", async ({ page }) => {
   await entrar(page);
   const bollos = async () => (await mirar(page)).moviles.filter((m) => m.id.startsWith("bollo")), antes = await bollos();
@@ -372,6 +385,7 @@ test("el libro de las mandarinas se saca del estante, se abre y se hojea", async
 
 test("sin WebGL queda la foto, y los discos y las letras funcionan igual", async ({ browser }) => {
   const page = await browser.newPage();
+  await directo(page);
   await page.addInitScript(() => {
     const antes = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, t: string, ...a: unknown[]) { return t.startsWith("webgl") ? null : (antes as (...x: unknown[]) => unknown).call(this, t, ...a); } as typeof antes;
@@ -387,4 +401,52 @@ test("sin WebGL queda la foto, y los discos y las letras funcionan igual", async
   await page.locator(".estuche").getByRole("button", { name: "Escuchar" }).click();
   await expect.poll(() => musica(page)).toMatch(/^alien (pua|suena|pausa)/);
   await page.close();
+});
+
+for (const { donde, parado } of [{ donde: "en la compu", parado: false }, { donde: "con el celular parado", parado: true }]) test.describe(`el libro de escritos, ${donde}`, () => {
+  test.use(parado ? { viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true } : {});
+  /** Lo que hay escrito a la vista: en qué cara está, y si esa cara mira para acá. */
+  const aLaVista = (page: Page) => page.evaluate(() => [...document.querySelectorAll(".tomo__texto")].filter((t) => getComputedStyle(t).visibility === "visible").map((t) => {
+    const cara = t.closest(".tomo__cara")!, atras = cara.classList.contains("tomo__cara--atras"), hoja = cara.parentElement!;
+    return { texto: t.textContent!.trim(), seLee: cara.getAttribute("aria-hidden") === "false", deFrente: new DOMMatrix(getComputedStyle(hoja).transform).m11 < 0 === atras };
+  }));
+  const abrir = async (page: Page) => {
+    await entrar(page);
+    if (parado) { await page.getByRole("button", { name: "Entrar a la habitación" }).tap(); await expect(page.locator(".landing")).toHaveCount(0); }
+    await page.getByRole("button", { name: "Abrir el libro de escritos" }).press("Enter");
+    await expect(page.locator(".tomo--abierto")).toBeVisible();
+  };
+  const boton = (page: Page, cual: "siguiente" | "anterior") => page.getByRole("button", { name: `Hoja ${cual}` });
+  /** Con la hoja quieta, solo está lo que se lee: un texto por página, y ninguno al revés. */
+  const limpio = async (page: Page) => {
+    await expect.poll(async () => (await aLaVista(page)).filter((t) => !t.seLee || !t.deFrente)).toEqual([]);
+    const textos = await aLaVista(page);
+    expect(textos.length).toBeGreaterThan(0);
+    expect(textos.length).toBeLessThanOrEqual(2);
+    return textos.map((t) => t.texto).join(" | ");
+  };
+
+  test("nunca quedan dos textos encimados, ni para adelante ni para atrás", async ({ page }) => {
+    await abrir(page);
+    const ida = [await limpio(page)];
+    while (await boton(page, "siguiente").isEnabled()) { await boton(page, "siguiente").click(); ida.push(await limpio(page)); }
+    expect(new Set(ida).size).toBeGreaterThan(8);
+    while (await boton(page, "anterior").isEnabled()) { await boton(page, "anterior").click(); await limpio(page); }
+    expect(await limpio(page)).toBe(ida[0]);
+    // Apurado, tampoco.
+    for (let i = 0; i < 6; i++) await boton(page, "siguiente").click();
+    await limpio(page);
+  });
+
+  test("cada cara gira con su texto, y la contratapa queda atrás de las hojas", async ({ page }) => {
+    await abrir(page);
+    // En el iPhone, sin esto, el texto del frente se ve espejado encima del dorso. Chrome no lo hace, así que se mira el estilo y no el dibujo.
+    const caras = await page.evaluate(() => [...document.querySelectorAll(".tomo__cara")].map((c) => { const e = getComputedStyle(c); return `${e.isolation} ${e.backfaceVisibility}`; }));
+    expect(new Set(caras)).toEqual(new Set(["isolate hidden"]));
+    expect(await page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector(".tomo__contratapa")!).transform).m43)).toBeLessThan(0);
+    // De canto para allá, lo del frente ya no está, aunque la hoja siga girando.
+    await boton(page, "siguiente").click();
+    await page.waitForTimeout(parado ? 0 : 600);
+    await expect.poll(async () => (await aLaVista(page)).filter((t) => !t.deFrente)).toEqual([]);
+  });
 });

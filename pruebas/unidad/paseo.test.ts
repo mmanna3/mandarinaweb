@@ -15,6 +15,28 @@ describe("la ventana al cuarto con el celular parado", () => {
     expect(p.recorte().x).toBeCloseTo(1244 - 390);
   });
 
+  test("se asoma hacia donde hay más y vuelve; un dedo lo corta sin dejarlo corrido", () => {
+    const p = parado(), antes = p.recorte().x;
+    p.asomar();
+    for (let i = 0; i < 57; i++) p.paso(1 / 60);
+    expect(p.recorte().x).toBeGreaterThan(antes + 50);
+    p.frenar();
+    seguir(p);
+    expect(p.recorte().x).toBeCloseTo(antes, 0);
+    p.asomar();
+    seguir(p);
+    expect(p.recorte().x).toBeCloseTo(antes);
+  });
+
+  test("las flechitas llevan a la parada de al lado, y en la punta no hay más", () => {
+    const p = parado();
+    expect(p.lados()).toEqual([true, true]);
+    p.ir(1);
+    seguir(p);
+    expect(p.recorte().x).toBeCloseTo(1244 - 390, 0);
+    expect(p.lados()).toEqual([true, false]);
+  });
+
   test("el cuarto va con el dedo, también de cerca", () => {
     const p = parado(), antes = p.recorte().x;
     p.correr(-50, 0);

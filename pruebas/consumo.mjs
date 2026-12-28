@@ -61,7 +61,8 @@ const deslizar = async (de, a) => {
 
 await pagina.goto(url, { waitUntil: "load" });
 await dormir(5000);
-if (celu) { await medir("landing"); await pagina.locator(".landing button").first().tap(); } else await pagina.mouse.click(700, 60); // en la compu se entra directo
+await medir("landing");
+await pagina.locator(".puertita")[celu ? "tap" : "click"]();
 await dormir(14000);
 await medir("música, sin tocar nada");
 if (process.env.PARTES) { // qué parte gasta: se la va sacando

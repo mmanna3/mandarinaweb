@@ -62,6 +62,8 @@ export async function crearUniformes() {
     /** Cuánto dejan pasar las cortinas, desde el medio de la ventana hacia cada lado. */
     abertura: { value: new THREE.Vector2(0.8, 0.8) },
     bruma: { value: 0 },
+    /** El reflejo que cruza lo que se señala: por dónde va, en metros. */
+    reflejo: { value: -9 },
     hora: { value: 0 },
   };
 }
@@ -122,13 +124,13 @@ export interface Aspecto {
 
 /** `solido` pinta; `trazos` guarda qué objeto es cada píxel, para dibujarle el contorno. */
 export function crearMaterial(u: Uniformes, id: number, { color = "#ffffff", mapa = null, lomos = null, pliegues = false, quema = null }: Aspecto) {
-  const propios = { color: { value: new THREE.Color(color) }, mapa: { value: mapa }, conMapa: { value: mapa ? 1 : 0 }, lomos: { value: lomos }, cerca: { value: 0 }, resalta: { value: 0 }, plancha: { value: pliegues ? 0.85 : 1 }, tela: { value: quema }, conTela: { value: quema ? 1 : 0 }, carbon: { value: 0 }, ascua: { value: 0 } };
+  const propios = { color: { value: new THREE.Color(color) }, mapa: { value: mapa }, conMapa: { value: mapa ? 1 : 0 }, lomos: { value: lomos }, cerca: { value: 0 }, resalta: { value: 0 }, refleja: { value: 0 }, plancha: { value: pliegues ? 0.85 : 1 }, tela: { value: quema }, conTela: { value: quema ? 1 : 0 }, carbon: { value: 0 }, ascua: { value: 0 } };
   const solido = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: { ...u, ...propios },
     vertexShader: VERT,
     fragmentShader: `${COMUN}
-      uniform vec3 color; uniform sampler2D mapa, lomos; uniform float conMapa, cerca, resalta, plancha, hora; uniform vec4 fogata, farol; ${QUEMADO}
+      uniform vec3 color; uniform sampler2D mapa, lomos; uniform float conMapa, cerca, resalta, refleja, reflejo, plancha, hora; uniform vec4 fogata, farol; ${QUEMADO}
       varying vec3 vC;
       vec3 llega(sampler3D t, vec3 p, vec3 n){
         vec3 k = clamp((p - ${v3(LUZ.min)}) / ${v3(LUZ.max.map((m, i) => m - LUZ.min[i]))}, 0., 1.) * ${v3(LUZ.n.map((x) => x - 1))}, s = vec3(0.);
@@ -160,7 +162,9 @@ export function crearMaterial(u: Uniformes, id: number, { color = "#ffffff", map
         if (vT > 3.5 && vT < 4.5) luzPropia += vec3(3.6, .8, .12) * ascua;
         if (vT > 6.5) luzPropia += c * .1;
         else if (vT > 5.5) luzPropia += vec3(7., 4.6, 1.9) * ascua;
-        gl_FragColor = vec4(c * e * (1. + resalta * .55) + luzPropia, 1.);
+        // Una franja ancha y una finita al lado, como en la puertita de la landing.
+        float dr = vW.x + vW.y * .6 - reflejo, franja = refleja * (smoothstep(.034, .012, abs(dr)) * .7 + smoothstep(.012, .005, abs(dr - .052)) * .6);
+        gl_FragColor = vec4(c * e * (1. + resalta * .55) + luzPropia + vec3(1., .74, .34) * franja, 1.);
       }`,
   });
   const trazos = new THREE.ShaderMaterial({

@@ -76,6 +76,46 @@ test("arrastrar mueve la vista; con el dedo apoyado, se lleva la cosa", async ({
   await expect.poll(async () => (await cosa(page, "celu")).p[0]).toBeLessThan(antes.p[0] - 0.1);
 });
 
+test("hacia arriba, una cosa se agarra sin esperar", async ({ page }) => {
+  await llegar(page);
+  const d = await dedos(page), antes = await cosa(page, "bollo4");
+  await d.arrastrar(antes.xy, [antes.xy[0] + 10, antes.xy[1] - 150]);
+  await expect.poll(async () => { const { p } = await cosa(page, "bollo4"); return Math.hypot(...p.map((x, i) => x - antes.p[i])); }).toBeGreaterThan(0.1);
+  expect((await mirar(page)).centro).toBeCloseTo(MUSICA);
+});
+
+test.describe("a quien no sabe", () => {
+  test.use({ sabe: false });
+  /** Espera esa señal mirando en cada cuadro, desde la página: algunas duran un segundo y medio, y desde afuera se escapan. */
+  const senal = (page: Page, cual: string) => page.waitForFunction((q) => window.cuarto.mirar().senal === q, cual, { timeout: process.env.CI ? 150_000 : 40_000 });
+
+  test("si no toca nada, se le señala una cosa por vez; lo que usa no se señala más", async ({ page }) => {
+    await llegar(page);
+    await senal(page, "letras");
+    await senal(page, "tocadiscos");
+    await page.locator(".objeto--letras").tap();
+    await expect(page.locator(".letras")).toBeVisible();
+    expect((await mirar(page)).senal).toBeNull();
+    await page.getByRole("button", { name: "Volver a la habitación" }).tap();
+    // Ya tocó algo: ahora se le muestra que hay más cuarto.
+    await senal(page, "costado");
+    await page.getByRole("button", { name: "Ver lo que hay a la derecha" }).tap();
+    await parada(page).toBeCloseTo(BIBLIOTECA, 3);
+    expect((await mirar(page)).sabe).toEqual(["letras", "costado"]);
+  });
+
+  test("si quiere llevarse algo y se le mueve el cuarto, a la segunda se le explica", async ({ page }) => {
+    await llegar(page);
+    const d = await dedos(page), consejo = page.getByText("Dejá el dedo apoyado y llevátelo");
+    for (const veces of [0, 1]) {
+      const { xy: [x, y] } = await cosa(page, "bollo4");
+      await d.arrastrar([x, y], [x + 40, y]);
+      await expect(consejo).toHaveCount(veces);
+      await parada(page).toBeCloseTo(MUSICA, 3);
+    }
+  });
+});
+
 test("tocar anda igual que siempre: Pochi, la biblioteca, y tocar cerca de algo chico", async ({ page }) => {
   await llegar(page);
   const d = await dedos(page), bollo = await cosa(page, "bollo");
@@ -177,12 +217,17 @@ test("primero está la landing, y adentro el celular se puede girar", async ({ p
 
 test.describe("en la compu", () => {
   test.use({ viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false });
-  test("se entra directo, y la landing está en #pizarron", async ({ page }) => {
+  test.use({ puerta: true });
+  test("también se entra por la puertita, y con ese clic arranca la música", async ({ page }) => {
     await abrir(page);
-    await expect(page.locator(".landing")).toHaveCount(0);
-    await page.goto("/#pizarron");
-    await page.getByRole("button", { name: "Entrar a la habitación" }).click();
+    await expect(page.locator("main")).toHaveAttribute("inert");
+    await puertita(page).click();
     await expect(page.locator(".landing")).toHaveCount(0);
     await expect(page.locator("main")).not.toHaveAttribute("inert");
+    await expect.poll(() => musica(page)).toMatch(/ suena$/);
+    // Desde adentro se la puede volver a abrir.
+    await page.evaluate(() => { location.hash = "#pizarron"; });
+    await puertita(page).click();
+    await expect(page.locator(".landing")).toHaveCount(0);
   });
 });

@@ -168,7 +168,7 @@
 
 /* El porro prendido: la brasa que respira y el humo (se dibuja en Humo.tsx). De dónde sale lo pone vivo/cuarto.ts. */
 .humo { position: absolute; z-index: 4; left: calc(var(--brasa-x) - 4.5%); top: calc(var(--brasa-y) - 38%); width: 9%; height: 38%; pointer-events: none; opacity: calc(var(--prendido, 0) * (1 - 0.35 * var(--penumbra, 0))); }
-.brasa { filter: opacity(var(--prendido, 0)); position: absolute; z-index: 4; left: var(--brasa-x); top: var(--brasa-y); width: 2.2%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 150, 50, 0.95) 0, rgba(255, 90, 20, 0.4) 18%, transparent 62%); mix-blend-mode: screen; pointer-events: none; animation: brasa 4.6s ease-in-out infinite; }
+.brasa { scale: calc(1 + 1.5 * var(--pita, 0)); filter: opacity(var(--prendido, 0)); position: absolute; z-index: 4; left: var(--brasa-x); top: var(--brasa-y); width: 2.2%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 150, 50, 0.95) 0, rgba(255, 90, 20, 0.4) 18%, transparent 62%); mix-blend-mode: screen; pointer-events: none; animation: brasa 4.6s ease-in-out infinite; }
 @keyframes brasa { 0%, 100% { opacity: 0.45; } 38% { opacity: 1; } 55% { opacity: 0.8; } 70% { opacity: 0.55; } }
 
 .motas i {
@@ -241,6 +241,22 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .resalte--tele { mask: url("/habitacion/mascara-tele.webp") 0 0 / 100% 100%; }
 .objeto:hover + .resalte, .objeto:focus-visible + .resalte { opacity: 1; }
 
+/* El reflejo que cruza lo que se señala, como el de la puertita de la landing. Pasa una vez y no queda nada andando. */
+.reflejo { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.reflejo--letras { mask: url("/habitacion/mascara-hojas.webp") 0 0 / 100% 100%; --de: 33%; --a: 75%; --ancho: 10%; }
+.reflejo--tocadiscos { mask: url("/habitacion/mascara-discoteca.webp") 0 0 / 100% 100%; --de: 43%; --a: 66%; --ancho: 7%; }
+.reflejo i { position: absolute; left: 0; top: 0; width: 100%; height: 100%; animation: cruzar 1.35s cubic-bezier(0.4, 0.1, 0.6, 0.9) both; }
+.reflejo i::before { content: ""; position: absolute; left: 0; top: -10%; width: var(--ancho); height: 120%; translate: -50% 0; rotate: 14deg; background: linear-gradient(90deg, transparent 0, rgba(255, 246, 214, 0.95) 32%, transparent 62%, transparent 74%, rgba(255, 246, 214, 0.9) 80%, transparent 88%); }
+/* Además se ilumina entero, como al pasar el mouse: el papel es casi tan claro como el reflejo. */
+.resalte--brilla { animation: iluminar 1.45s ease-in-out both; }
+/* El cenicero está pintado en el fondo: brilla y se menea una copia, por debajo del porro. */
+.cenicero { position: absolute; left: 66.33%; top: 79.76%; width: 2.92%; height: 2.76%; border-radius: 50%; background: url("/habitacion/dia.webp") 68.33% 82.02% / 3424.7% 3623.2%; filter: brightness(1.9) saturate(1.1); box-shadow: 0 0 0.9cqw 0.15cqw rgba(255, 225, 150, 0.75); opacity: 0; pointer-events: none; animation: iluminar 1.45s ease-in-out both, menear 0.75s ease-out; }
+@keyframes menear { 15% { transform: translateY(-7%) rotate(-4deg); } 35% { transform: rotate(3deg); } 55% { transform: rotate(-2deg); } 75% { transform: rotate(1deg); } }
+/* Las fotitos, una atrás de la otra. */
+.objeto--brilla::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(255, 236, 184, 0.5); box-shadow: 0 0 0 0.12cqw #ffe9b0, 0 0 1.2cqw rgba(255, 225, 150, 0.8); opacity: 0; animation: iluminar 1.1s calc(var(--n) * 0.17s) ease-in-out both; }
+@keyframes iluminar { 45%, 60% { opacity: 1; } }
+@keyframes cruzar { from { transform: translateX(var(--de)); } to { transform: translateX(var(--a)); } }
+
 .cartelito {
   position: absolute;
   left: 50%;
@@ -275,7 +291,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .va-a-sonar { position: absolute; z-index: 5; left: 50%; top: calc(70 * var(--vh)); width: max-content; max-width: calc(88 * var(--vw)); padding: 6px 30px 12px; background: #efdfb6; color: #3a1f10; font: 400 clamp(38px, 7vmin, 66px)/1 var(--font-birome), cursive; text-align: center; box-shadow: 0 12px 30px rgba(20, 8, 0, 0.55); pointer-events: none; opacity: 0; visibility: hidden; transform: translate(-50%, 24px) rotate(1.5deg) scale(0.9); transition: opacity 0.5s 0.7s, transform 0.5s 0.7s, visibility 0s 1.2s; }
 .va-a-sonar.se-ve { opacity: 1; visibility: visible; transform: translate(-50%, 0) rotate(-1.6deg); transition: opacity 0.4s 0.6s, transform 0.6s 0.6s cubic-bezier(0.3, 1.5, 0.5, 1); }
 
-.libro-cartel, .papelito {
+.libro-cartel, .papelito, .consejo {
   position: absolute;
   z-index: 6;
   padding: 5px 14px 7px;
@@ -287,10 +303,19 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 }
 .libro-cartel { translate: -50% calc(-100% - 12px); pointer-events: none; animation: aparecer 0.15s; }
 .libro-cartel b { font-weight: 400; -webkit-text-stroke: 0.6px; }
+.consejo { margin: 0; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); translate: -50% 0; rotate: -1.2deg; pointer-events: none; animation: subir 0.35s both; }
+/* Un papelito en el borde, con la flecha en birome. Se va solo. */
+.flecha { position: absolute; z-index: 6; top: 60%; width: 62px; height: 54px; padding: 8px 9px; border: 0; background: #efdfb6; box-shadow: 0 5px 12px rgba(20, 8, 0, 0.45); animation: asomarse 0.6s var(--salida) both, empujar 1.1s 0.9s ease-in-out 3; }
+.flecha::before { content: ""; position: absolute; inset: -14px; }
+.flecha svg { display: block; width: 100%; height: 100%; fill: none; stroke: #3a1f10; stroke-width: 3.4px; stroke-linecap: round; stroke-linejoin: round; }
+.flecha--derecha { --lado: 1; right: 0; border-radius: 5px 0 0 6px; rotate: -2deg; }
+.flecha--izquierda { --lado: -1; left: 0; border-radius: 0 6px 5px 0; rotate: 2deg; }
+.flecha--izquierda svg { transform: scaleX(-1); }
+@keyframes asomarse { from { transform: translateX(calc(110% * var(--lado))); } }
+@keyframes empujar { 50% { translate: calc(-7px * var(--lado)) 0; } }
 .papelito { border: 0; rotate: -1.2deg; animation: aparecer 0.4s 0.2s both; transition: rotate 0.3s, scale 0.3s; }
 .papelito:hover, .papelito:focus-visible { rotate: 0deg; scale: 1.05; }
-.papelito--volver { left: 78px; bottom: 20px; }
-.papelito--ordenar { right: 24px; bottom: 22px; font-size: 23px; }
+.papelito--volver { left: 24px; bottom: 20px; }
 .libro-mano {
   position: absolute;
   z-index: 6;
@@ -335,13 +360,21 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 /* ───────────── Los gajos ───────────── */
 
 /* El contador. Con algún gajo ganado, abre la lista. Se ve en el cuarto y mientras se gana un gajo. */
-.gajos { position: absolute; z-index: 26; top: 20px; right: 24px; padding: 4px 13px 7px; background: #efdfb6; color: #3a1f10; rotate: 1.2deg; font: 400 25px/1 var(--font-birome), cursive; white-space: nowrap; box-shadow: 0 4px 10px rgba(20, 8, 0, 0.4); border: 0; user-select: none; transition: opacity 0.4s, rotate 0.3s, scale 0.3s; }
-.habitacion .gajos:disabled { cursor: default; color: #3a1f10; }
-.gajos:not(:disabled):is(:hover, :focus-visible) { rotate: 0deg; scale: 1.06; }
+/* Arriba a la derecha: el sonido, empezar de nuevo y los gajos, los tres del mismo alto. El sonido queda siempre a mano, también con algo abierto. */
+.controles { position: absolute; top: 20px; right: 24px; display: flex; gap: 0.4em; font: 400 25px/1 var(--font-birome), cursive; }
+.controles button { position: relative; z-index: 26; height: 1.44em; background: #efdfb6; color: #3a1f10; font: inherit; border: 0; box-shadow: 0 4px 10px rgba(20, 8, 0, 0.4); user-select: none; transition: opacity 0.4s, rotate 0.3s, scale 0.3s; }
+.controles .gajos { padding: 0.16em 0.52em 0.28em; rotate: 1.2deg; white-space: nowrap; }
+.controles :is(.silencio, .reiniciar) { display: grid; place-items: center; width: 1.6em; padding: 0; }
+.controles .silencio { z-index: 90; rotate: -1.4deg; }
+.controles .reiniciar { rotate: 0.8deg; }
+.controles svg { width: 1.05em; height: 1.05em; }
+.controles button::before { content: ""; position: absolute; inset: -0.4em -0.2em; }
+.habitacion .controles :disabled { cursor: default; color: #3a1f10; }
+.controles button:not(:disabled):is(:hover, :focus-visible) { rotate: 0deg; scale: 1.06; }
 .gajos b { display: inline-block; font-weight: 400; -webkit-text-stroke: 0.7px; }
 .con-gajo .gajos b { animation: gajo-suma 0.7s var(--salida); }
 /* Invisibles no alcanza: seguirían tapando la X de lo que esté abierto. */
-.habitacion:not(.en-cuarto, .con-gajo) .gajos { opacity: 0; pointer-events: none; }
+.habitacion:not(.en-cuarto, .con-gajo) :is(.gajos, .reiniciar), .con-gajo .reiniciar { opacity: 0; pointer-events: none; }
 @keyframes gajo-suma { 0% { scale: 1; } 25% { scale: 1.9; rotate: -9deg; color: #c2480a; } 60% { scale: 0.92; rotate: 3deg; } 100% { scale: 1; } }
 
 .con-gajo .cuarto { filter: brightness(0.38) blur(6px); }
@@ -414,9 +447,10 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 /* De cerca, el cartel y el brillo de lo que se toca quedarían enormes. */
 .acercado .cartelito, .acercado .resalte { visibility: hidden; }
 
-.silencio { position: fixed; left: 18px; bottom: 18px; z-index: 90; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #efdfb6; color: #3a1f10; box-shadow: 0 3px 9px rgba(20, 8, 0, 0.45); opacity: 0.8; transition: opacity 0.2s, scale 0.2s; }
-.silencio:is(:hover, :focus-visible, [aria-pressed="true"]) { opacity: 1; scale: 1.06; }
-.silencio svg { width: 25px; height: 25px; }
+.reinicio { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; background: rgba(24, 12, 5, 0.62); animation: aparecer 0.3s; }
+.reinicio__papel { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 22px; width: min(440px, calc(86 * var(--vw))); padding: 30px 24px 32px; background: #f0e4c6; color: #3a1f10; rotate: -1.2deg; box-shadow: 0 30px 70px rgba(10, 4, 0, 0.7); font: 400 30px/1 var(--font-birome), cursive; animation: subir 0.4s var(--salida); }
+.reinicio h2 { width: 100%; text-align: center; font: inherit; font-size: min(44px, calc(9.4 * var(--vw))); }
+.reinicio .boton-papel--claro { background: #fbf3dc; }
 
 .cerrar, .cuaderno__cerrar { display: grid; place-items: center; border-radius: 50%; line-height: 1; padding: 0 0 2px; }
 /* ───────────── Discoteca ───────────── */
@@ -625,16 +659,21 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .tomo { --alto: min(620px, calc(78 * var(--vh)), calc(58 * var(--vw))); --r: calc(var(--alto) * 0.0385); position: relative; width: calc(var(--alto) * 1.38); height: var(--alto); transform-style: preserve-3d; transform: translateX(-25%); transition: transform 0.9s cubic-bezier(0.45, 0.05, 0.3, 1); animation: sacar-tomo 0.6s var(--salida); }
 .tomo--abierto { transform: none; }
 @keyframes sacar-tomo { from { opacity: 0; transform: translate(10%, 12%) rotate(5deg) scale(0.35); } }
-.tomo__contratapa { position: absolute; left: 50%; top: -1.2%; width: 51%; height: 102.4%; border-radius: 0 7px 7px 0; background: #1d3c30; box-shadow: 0 30px 60px rgba(10, 4, 0, 0.6); }
+/* Un pelo más atrás que las hojas: en el mismo plano, el iPhone la pone adelante mientras una se da vuelta. */
+.tomo__contratapa { transform: translateZ(-1px); position: absolute; left: 50%; top: -1.2%; width: 51%; height: 102.4%; border-radius: 0 7px 7px 0; background: #1d3c30; box-shadow: 0 30px 60px rgba(10, 4, 0, 0.6); }
 .tomo__contratapa::after { content: ""; position: absolute; inset: 1.2% 2.4% 1.2% 0; background: #dedace; box-shadow: 2px 0 0 #bdb8a8, 4px 0 0 #dedace, 5px 0 0 #aaa492; }
 .tomo__hoja { position: absolute; left: 50%; top: 0; width: 49%; height: 100%; z-index: var(--z); transform-origin: 0 50%; transform-style: preserve-3d; transition: transform 0.95s cubic-bezier(0.45, 0.05, 0.3, 1), z-index 0s 0.42s; cursor: pointer; }
 .tomo__hoja.esta-pasada { transform: rotateY(-180deg); }
-.tomo__cara { position: absolute; inset: 0; backface-visibility: hidden; }
+/* `isolation`: sin eso, en el iPhone el texto no gira con su cara, y el del frente se ve espejado encima del dorso. */
+.tomo__cara { position: absolute; inset: 0; isolation: isolate; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
 .tomo__cara::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(70, 35, 10, 0.42), transparent 12%); }
 .tomo__cara--atras { transform: rotateY(180deg); }
 .tomo__cara--atras::before { transform: scaleX(-1); }
 /* 40 letras por renglón y 23 renglones: lo mismo que LIBRO en papeles.ts. */
 .tomo__texto { position: absolute; z-index: 1; inset: calc(var(--r) * 2) 0 0 10%; font-size: var(--r); letter-spacing: -0.02em; word-spacing: -0.05em; line-height: var(--r); }
+/* Con la hoja quieta solo hay a la vista lo que se está leyendo. Lo que se da vuelta se va cuando la hoja está de canto; lo que queda abajo, cuando ya lo taparon. */
+.tomo__cara[aria-hidden="true"] .tomo__texto { visibility: hidden; transition: visibility 0s 1s; }
+.tomo__hoja:not(.esta-pasada) > .tomo__cara--atras .tomo__texto, .tomo__hoja.esta-pasada > .tomo__cara:not(.tomo__cara--atras) .tomo__texto { transition-delay: 0.42s; }
 .tomo__texto--centro { inset: calc(var(--r) * 11) 0 auto 7.5%; display: grid; justify-items: center; font-size: calc(var(--r) * 1.25); }
 .tomo__hoja--tapa { top: -1.2%; width: 51%; height: 102.4%; }
 .tomo__hoja--tapa .tomo__cara { border-radius: 0 7px 7px 0; overflow: hidden; background: #23483a; }
@@ -652,9 +691,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 
 /* Acostado, de alto hay menos de la mitad que en un monitor: lo que va encima del cuarto se achica. */
 @media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px) {
-  .silencio { left: 10px; bottom: 10px; width: 30px; height: 30px; }
-  .silencio svg { width: 19px; height: 19px; }
-  .gajos { top: 8px; right: 10px; scale: 0.72; transform-origin: 100% 0; }
+  .controles { top: 8px; right: 10px; font-size: 18px; }
   .cartelito { font-size: 22px; }
   .papelito--volver { left: auto; right: 14px; bottom: 12px; }
   .libro-mano { padding: 14px 16px; font-size: 19px; }
@@ -669,12 +706,10 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 
 /* Del cuarto se ve una parte y se desliza hacia los costados (vivo/paseo.ts). Lo que se abre va de arriba a abajo. */
 @media (orientation: portrait) and (max-width: 600px) {
-  .silencio { width: 40px; height: 40px; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); }
-  .silencio svg { width: 24px; height: 24px; }
-  .gajos { top: 11px; right: 12px; scale: 0.9; }
+  .controles { top: 11px; right: 12px; font-size: 22.5px; }
   .papelito { font-size: 23px; }
   .va-a-sonar { top: calc(36 * var(--vh) + 30 * var(--vw)); font-size: 44px; }
-  .papelito--volver, .papelito--ordenar { left: auto; right: 14px; bottom: 16px; }
+  .papelito--volver { left: auto; right: 14px; bottom: 16px; }
 
   .libro-mano { left: 50%; top: auto; bottom: 76px; translate: -50% 0; width: min(330px, calc(84 * var(--vw))); padding: 18px 20px; font-size: 22px; }
   .libro-mano h2 { font-size: 31px; }

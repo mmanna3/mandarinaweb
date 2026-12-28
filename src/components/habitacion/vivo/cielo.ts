@@ -7,6 +7,8 @@ export const DURA_CICLO = 480;
 const LENTO = 5, REAL = 1000 * LENTO;
 /** Cuánta luz de día entra al cuarto: está siempre nublado, para que no cambie tanto respecto de la noche. */
 const LUZ_DIA = 0.5;
+/** Lo que tarda en irse la última frutilla después de que deja de llover, en segundos. */
+const CAEN = 9;
 const CLAVE = "mandarina:cielo:v1";
 
 type Color = [number, number, number];
@@ -78,14 +80,34 @@ export function crearCielo(mascara: THREE.Texture, ciudad: THREE.Texture, calmo:
     relampago: { value: new THREE.Vector2(0, 400) },
     rayo: { value: new THREE.Vector4(1.2, 1.05, 1, 1) }, cRayo: { value: new THREE.Vector3(0.76, 0.87, 1) },
     rotos: { value: [0, 0, 0, 0, 0, 0] },
+    /** La lluvia de frutillas: hace cuánto empezó, y entre qué momentos no salió ninguna. */
+    tFrutilla: { value: null as THREE.Texture | null }, frutillas: { value: new THREE.Vector3(-1, 0, 0) },
     /** Lo que se moja del otro lado de un vidrio roto: centro, ancho y cuánto. */
     charco: { value: new THREE.Vector3(VENTANA.x, 0.4, 0) },
   };
   // El cielo sigue donde quedó en la visita anterior; la primera vez, con la luna.
   const quedo = (() => { try { const s = parseFloat(localStorage.getItem(CLAVE) ?? ""); return Number.isFinite(s) ? Math.min(DURA_CICLO, Math.max(0, s)) : 0; } catch { return 0; } })();
   let despierto = performance.now(), desde = despierto - quedo * REAL, llovido = 0, proximo = 5, brilla = 9, trueno = -1, estado = { ...CICLO[0] }, t = 0, antes = -1;
+  const caen = u.frutillas.value;
+  let quiereFrutillas = false;
   return {
     u,
+    /** Empieza o deja de llover frutillas, como la de la tapa del tema. Las que ya venían cayendo terminan de caer. */
+    async frutillas(si: boolean) {
+      if (quiereFrutillas === si) return;
+      quiereFrutillas = si;
+      if (!si) { if (caen.x >= 0) { caen.y = caen.x; caen.z = 1e6; } return; }
+      if (!u.tFrutilla.value) {
+        const t = await new THREE.TextureLoader().loadAsync("/habitacion/frutilla.webp").catch(() => null);
+        if (!t) { quiereFrutillas = false; return; }
+        t.minFilter = THREE.LinearMipmapLinearFilter;
+        u.tFrutilla.value ??= t;
+        if (!quiereFrutillas) return;
+      }
+      if (caen.x < 0) caen.set(0, 0, 0); else caen.z = caen.x;
+    },
+    /** Si hay alguna frutilla cayendo. */
+    caenFrutillas: () => caen.x >= 0,
     estado: () => ({ ...estado, t }),
     /** Cuántos días enteros pasaron desde que se abrió la página o se ordenó el cuarto (aunque se haya cambiado de pestaña). */
     dias: () => Math.floor((performance.now() - despierto) / REAL / DURA_CICLO),
@@ -115,6 +137,7 @@ export function crearCielo(mascara: THREE.Texture, ciudad: THREE.Texture, calmo:
       // La lluvia cae a su velocidad, no a la del día; vuelve a cero cuando no hay ni una gota.
       llovido = e.lluvia > 0 || e.gotas > 0 ? llovido + dt : 0;
       u.llueve.value = llovido;
+      if (caen.x >= 0) { caen.x += dt; if (!quiereFrutillas && caen.x > caen.y + CAEN) caen.x = -1; }
       const { luna, sol } = donde(t);
       u.luna.value.set(luna[0], luna[1], 1 - 0.72 * e.claro);
       u.sol.value.set(sol[0], sol[1], suave(425, 330, sol[1]));
@@ -139,7 +162,7 @@ export type Cielo = ReturnType<typeof crearCielo>;
 const f = (n: number) => n.toFixed(4);
 /** Pinta el cielo. `X` es el lugar en una imagen de 1440 × 810; `V`, el lugar en el paisaje, de 0 a 1 desde arriba a la izquierda. Usa h() y ns() de la composición. */
 export const GLSL_CIELO = `
-  uniform sampler2D tCielo, tCiudad; uniform vec3 cA, cM, cB, cLejos, cCerca, cNube, cPanza, luna, sol, charco; uniform vec4 clima; uniform vec2 relampago; uniform float luces, viento, llueve, rotos[6];
+  uniform sampler2D tCielo, tCiudad; uniform vec3 cA, cM, cB, cLejos, cCerca, cNube, cPanza, luna, sol, charco; uniform vec4 clima; uniform vec2 relampago; uniform float luces, viento, llueve, rotos[6]; uniform sampler2D tFrutilla; uniform vec3 frutillas;
   const vec3 ESTRELLAS[${ESTRELLAS.length}] = vec3[](${ESTRELLAS.map((e) => `vec3(${e.map((x) => x.toFixed(1)).join()})`).join()});
   float nubosa(vec2 p){ return ns(p) * .52 + ns(p * 2.1 + 7.) * .28 + ns(p * 4.3 + 19.) * .14 + ns(p * 9. + 3.) * .06; }
   // Gotas en el vidrio: hacia dónde desvían lo que se ve (xy) y cuánta gota hay (z).
@@ -158,6 +181,21 @@ export const GLSL_CIELO = `
       float ras = hay * step(ly, 0.) * smoothstep(-105., -10., ly) * smoothstep(1.7, .7, abs(X.x - cx)); s = mix(s, vec3((X.x - cx) * .4, 0., .4), ras * .6 * (1. - k));
     }
     return s;
+  }
+  // Frutillas de lejos a cerca: cada una en su casillero, que baja entero. Se ve solo si asomó por arriba mientras llovían.
+  vec3 lloverFrutillas(vec3 c, vec2 X){
+    for (int i = 0; i < 3; i++) {
+      float z = float(i), lado = 26. + 17. * z, an = lado * 1.75, L = lado * 3.6, vel = 58. + 30. * z, col = floor(X.x / an + z * .37), n = h(vec2(col, z * 7. + 2.));
+      vel *= .88 + .24 * n; float y = (X.y - 100. - frutillas.x * vel) / L + n * 13., fila = floor(y), sale = ((n * 13. - fila - 1.) * L) / vel; // cuándo asoma
+      if (sale < 0. || (sale > frutillas.y && sale < frutillas.z)) continue;
+      float m = h(vec2(col, fila + z * 31.)), m2 = fract(m * 57.); if (m > .7 - .06 * z) continue;
+      vec2 d = vec2((fract(X.x / an + z * .37) - .5) * an, (fract(y) - .3 - .4 * m2) * L); d.x -= (fract(m * 91.) - .5) * (an - lado * 1.2);
+      float g = sin(frutillas.x * (1.1 + m2) + m * 40.) * .42; d = mat2(cos(g), sin(g), -sin(g), cos(g)) * d / lado + .5;
+      if (min(d.x, d.y) < 0. || max(d.x, d.y) > 1.) continue;
+      vec4 f = textureLod(tFrutilla, vec2(d.x, 1. - d.y), max(0., log2(192. / (lado * esc * 1.778))));
+      c = mix(c, mix(f.rgb * (.8 + .2 * clamp(cM.g * 2., 0., 1.)), cM, .3 - .15 * z), f.a);
+    }
+    return c;
   }
   vec3 pintarCielo(vec2 X, vec2 V, float roto){
     float cubre = clima.x, lluvia = clima.y; vec3 g = clima.z > .01 && roto < .5 ? gotas(X, clima.z, llueve) : vec3(0.);
@@ -209,6 +247,7 @@ export const GLSL_CIELO = `
       float hay = step(h(vec2(col, floor(y) + z * 31.)), .34 * lluvia), hilo = smoothstep(.5, .1, abs(fract(p.x / an) - .5) * an * .75) * smoothstep(.0, .5, fract(y)) * smoothstep(.75, .5, fract(y));
       c += (vec3(.88, .93, .94) - c) * hay * hilo * (.14 + .07 * z);
     }
+    if (frutillas.x >= 0.) c = lloverFrutillas(c, X);
     // Cada gota: borde oscuro abajo, brillito arriba.
     c = mix(c, c * (1.04 - .3 * smoothstep(.3, 1., length(g.xy))) + .3 * smoothstep(.42, .1, length(g.xy - vec2(-.3, -.42))), step(.9, g.z)); c += .05 * g.z * step(g.z, .9);
     return c;

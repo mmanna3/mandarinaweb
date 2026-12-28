@@ -11,6 +11,8 @@ const LEJOS = 0.6, CASI = [0.82, 1.12];
 export const PARADAS = { rincon: 0, ventana: 0.31, musica: 0.607, biblioteca: 1 };
 /** La fuerza del imán, hasta dónde llega el envión (segundos) y desde qué velocidad pasa a la que sigue (pantallas por segundo). */
 const IMAN = 9, ENVION = 0.16, PASA = 0.6;
+/** Cuánto se corre el cuarto cuando se asoma solo (en pantallas) y cuánto tarda en ir y volver (segundos). */
+const ASOMA = 0.17, DURA = 1.9;
 
 /**
  * Qué parte del cuarto se ve cuando no entra entero, como en el celular parado: se desliza hacia los costados y se pellizca para acercar o alejar.
@@ -20,7 +22,7 @@ export function crearPaseo() {
   let Wc = 1, Hc = 1, vw = 1, vh = 1, conDedos = false;
   /** El centro, de 0 a 1 en el cuarto, y el aumento. Las velocidades, en puntos de la pantalla por segundo. */
   let cx = 0.5, cy = 1, z = 1, vx = 0, vy = 0;
-  let meta: { x: number; y: number; z: number; v: number; fuerza: number } | null = null;
+  let meta: { x: number; y: number; z: number; v: number; fuerza: number } | null = null, asoma: { de: number; lado: number; t: number } | null = null;
   const minimo = () => (conDedos ? Math.min(1, Math.max(LEJOS, vw / Wc)) : 1);
   const ajustar = () => {
     z = limitar(z, minimo(), conDedos ? CERCA : 1);
@@ -32,8 +34,16 @@ export function crearPaseo() {
   /** Las paradas, si con el tamaño normal se ve menos de medio cuarto. */
   const paradas = () => { const w = vw / Wc / 2; return conDedos && w < 0.25 ? Object.values(PARADAS).map((x) => limitar(x, w, 1 - w)) : []; };
   const cercana = (x: number) => { const p = paradas(); return p.length ? p.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a)) : x; };
+  /** Las paradas que hay a la izquierda y a la derecha. */
+  const lados = () => { const p = casi() ? paradas() : []; return [p.some((x) => x < cx - 0.01), p.some((x) => x > cx + 0.01)] as const; };
   return {
+    lados,
+    /** Se corre apenas hacia donde hay más cuarto, y vuelve: así se ve que sigue. */
+    asomar() { const [a, b] = lados(); if (!meta && (a || b)) asoma = { de: cx, lado: b ? 1 : -1, t: 0 }; },
+    /** Va a la parada que sigue hacia ese lado. */
+    ir(lado: number) { const p = paradas(), x = lado > 0 ? p.find((q) => q > cx + 0.01) : p.findLast((q) => q < cx - 0.01); asoma = null; vx = vy = 0; if (x !== undefined) meta = { x, y: cy, z: 1, v: 0, fuerza: IMAN / 2 }; },
     medir(a: number, b: number, c: number, d: number, dedos: boolean) {
+      if (a !== Wc || c !== vw) asoma = null;
       const cambio = a !== Wc || b !== Hc || c !== vw || d !== vh, abajo = cy >= 1 - vh / z / Hc / 2 - 0.001;
       [Wc, Hc, vw, vh, conDedos] = [a, b, c, d, dedos];
       if (abajo) cy = 1;
@@ -46,8 +56,9 @@ export function crearPaseo() {
     aumento: () => z,
     centro: () => [cx, cy] as const,
     /** El dedo se movió esos puntos de la pantalla: el cuarto va con él. */
-    correr(dx: number, dy: number) { meta = null; vx = vy = 0; cx -= dx / z / Wc; cy -= dy / z / Hc; ajustar(); },
-    frenar() { vx = vy = 0; meta = null; },
+    correr(dx: number, dy: number) { meta = asoma = null; vx = vy = 0; cx -= dx / z / Wc; cy -= dy / z / Hc; ajustar(); },
+    /** Se apoyó un dedo. Si el cuarto se estaba asomando, vuelve a su lugar. */
+    frenar() { vx = vy = 0; meta = asoma && { x: asoma.de, y: cy, z: 1, v: 0, fuerza: IMAN }; asoma = null; },
     /** Agranda `veces` sin que se mueva lo que está en ese punto de la pantalla. */
     pellizcar(x: number, y: number, veces: number) {
       meta = null;
@@ -76,6 +87,13 @@ export function crearPaseo() {
     },
     /** Devuelve si se sigue moviendo. */
     paso(dt: number) {
+      if (asoma) {
+        const k = Math.min(1, (asoma.t += dt / DURA)), { de, lado } = asoma;
+        cx = de + (lado * ASOMA * vw * Math.sin(Math.PI * k) ** 2) / Wc;
+        if (k === 1) { cx = de; asoma = null; }
+        ajustar();
+        return true;
+      }
       if (meta) {
         // Un resorte que no rebota: toma la velocidad que traía el dedo y llega frenando.
         const { fuerza: w } = meta, e = Math.exp(-w * dt), k = 1 - Math.exp(-w * dt), d = cx - meta.x, c = meta.v + w * d;

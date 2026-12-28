@@ -26,7 +26,7 @@ export function Celular({ desde: [x0, y0], roto, onCerrar }: { /** Dónde está 
     <div className="celular" role="dialog" aria-modal="true" aria-label="El celular" onClick={(e) => e.target === e.currentTarget && cerrar()}>
       <div ref={aparato} className="celular__aparato">
         <div className="celular__pantalla">
-          <Landing lista enCelu onEntrar={cerrar} />
+          <Landing enCelu onEntrar={cerrar} />
           {roto && <svg className="celular__rajaduras" viewBox="0 0 100 208" preserveAspectRatio="none" aria-hidden="true"><path d={RAJADURAS} /><path d={RAJADURAS} /></svg>}
         </div>
       </div>

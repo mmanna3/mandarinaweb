@@ -1,6 +1,5 @@
 /* La landing: una hoja en blanco, lo mínimo escrito y la puertita. */
 .landing { position: fixed; inset: 0; z-index: 100; overflow: hidden; container-type: size; background: #fff; color: #111; font: 400 var(--t)/1.25 var(--font-birome), cursive; --t: clamp(24px, 7.4vw, 34px); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
-@media not ((pointer: coarse) and (max-width: 600px)) { @media not ((pointer: coarse) and (max-height: 500px)) { .landing--sin-saber { display: none; } } }
 .landing :focus-visible { outline: 1.5px solid #111; outline-offset: 5px; }
 .landing svg { fill: none; stroke: #111; stroke-width: 1.5px; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
 .landing path { vector-effect: non-scaling-stroke; }
@@ -49,7 +48,8 @@
 .puertita.puertita--cruza .puertita__hoja { animation: none; transform: translateX(-45%) rotateY(-55deg) translateX(45%); transition: transform 0.4s; }
 .puertita--cruza :is(.puertita__reflejo, .puertita__mandarina) { visibility: hidden; }
 
-.landing ~ .silencio { z-index: 101; left: auto; right: 14px; bottom: 14px; background: none; color: #999; box-shadow: none; }
+.landing ~ .silencio { position: fixed; z-index: 101; right: 14px; bottom: 14px; display: grid; place-items: center; width: 40px; height: 40px; background: none; color: #999; }
+.landing ~ .silencio svg { width: 24px; height: 24px; }
 .landing--cruza ~ .silencio { opacity: 0; }
 
 @media (orientation: landscape) {
