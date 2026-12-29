@@ -1,5 +1,5 @@
-/** Lo que se puede tocar, en el orden en que conviene descubrirlo. `discos` son los del mueble; `mandarinas`, las del piso; `fotos`, las de la pared. */
-export const ORDEN = ["letras", "tocadiscos", "bollos", "porro", "discos", "planta", "luz", "mandarinas", "fotos"] as const;
+/** Lo que se puede tocar, en el orden en que conviene descubrirlo. `discos` son los del mueble; `mandarinas`, las del piso; `fotos`, las de la pared; `cuadro`, el de la mandarina en la biblioteca. */
+export const ORDEN = ["letras", "tocadiscos", "bollos", "porro", "discos", "planta", "luz", "mandarinas", "mate", "fotos", "munecos", "cuadro"] as const;
 export type Que = (typeof ORDEN)[number];
 /** `costado`: las flechitas que dicen que hay más cuarto. */
 export type Senal = Que | "costado";

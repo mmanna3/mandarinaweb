@@ -62,6 +62,30 @@ export function crearMusica() {
   const cambiar = (x: Partial<Musica>) => { estado = { ...estado, ...x }; estado.puesto ||= !["nada", "espera", "entra"].includes(estado.fase); for (const f of oyentes) f(); };
   const luego = (ms: number, f: () => void) => relojes.push(setTimeout(f, ms));
   const soltar = () => { relojes.forEach(clearTimeout); relojes = []; clearInterval(freno); freno = 0; el.playbackRate = 1; surcoVacio(0); };
+  /** El viaje: la misma canción apagada, flotando y con eco. Se arma al empezar y se desarma al terminar. */
+  let viaje: { seco: GainNode; mojado: GainNode; soltar: () => void } | null = null;
+  const deformar = (si: boolean) => {
+    if (!volumen || si === !!viaje) return;
+    const c = volumen.context, ya = c.currentTime;
+    if (!si) {
+      const { seco, mojado, soltar } = viaje!;
+      viaje = null;
+      seco.gain.setTargetAtTime(1, ya, 0.6); mojado.gain.setTargetAtTime(0, ya, 0.6);
+      setTimeout(soltar, 4500);
+      return;
+    }
+    const seco = c.createGain(), mojado = c.createGain(), flota = c.createDelay(0.2), tapa = c.createBiquadFilter(), eco = c.createDelay(1), vuelve = c.createGain();
+    flota.delayTime.value = 0.05; tapa.type = "lowpass"; tapa.frequency.value = 1050; tapa.Q.value = 1.5; eco.delayTime.value = 0.37; vuelve.gain.value = 0.5; mojado.gain.value = 0;
+    // Dos vaivenes lentos corren la afinación, y otro abre y cierra el sonido.
+    const vaivenes = ([[0.31, 0.016, flota.delayTime], [0.83, 0.0028, flota.delayTime], [0.17, 620, tapa.frequency]] as const).map(([hz, cuanto, a]) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = hz; g.gain.value = cuanto; o.connect(g).connect(a); o.start(); return o; });
+    volumen.disconnect();
+    volumen.connect(seco).connect(salida());
+    volumen.connect(flota).connect(tapa).connect(mojado).connect(salida());
+    tapa.connect(eco).connect(vuelve).connect(eco); vuelve.connect(mojado);
+    seco.gain.setTargetAtTime(0.12, ya, 0.5); mojado.gain.setTargetAtTime(0.8, ya, 0.5);
+    const v = volumen;
+    viaje = { seco, mojado, soltar: () => { for (const o of vaivenes) o.stop(); for (const n of [seco, mojado, flota, tapa, eco, vuelve]) n.disconnect(); v.disconnect(seco); v.disconnect(flota); if (!viaje) v.connect(salida()); } };
+  };
   const regular = (seg = 0.05) => volumen?.gain.setTargetAtTime(estado.fase === "suena" ? estado.volumen ** 1.6 * (bajito ? 0.16 : 1) : 0, volumen.context.currentTime, seg);
 
   /** Con un clic o una tecla de por medio: desde ahí el navegador deja sonar. */
@@ -232,6 +256,8 @@ export function crearMusica() {
       regular();
       try { localStorage.setItem(CLAVE, JSON.stringify({ mudo: estado.mudo, volumen: estado.volumen })); } catch { /* sin memoria */ }
     },
+    /** Durante el viaje, la canción suena deformada. */
+    deformar,
     /** En segundos. */
     tiempo: () => ({ va: bajada ? el.currentTime : 0, dura: bajada && Number.isFinite(el.duration) ? el.duration : (estado.actual?.ms ?? 0) / 1000 }),
     /** Por dónde va la púa en el disco entero, de 0 (el borde) a 1 (la etiqueta). */

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
+import { useLectura } from "./lectura";
 import { tipear, type Papel } from "./papeles";
 import { parada, tamanio } from "./pantalla";
 import { Tinta } from "./Tinta";
@@ -31,9 +32,11 @@ export function Bollo({ papel, desde: [x0, y0], onArrugar, onCerrar }: Props) {
   // Los versos cortos no necesitan más ancho; la prosa va en columnas angostas, que se leen mejor.
   const comodo = papel.estrofas.some((e) => e.some((v) => v.length > 90)) ? 50 : 60, alto = papel.titulo ? 2 : 0;
   // En una pantalla angosta no entran tantas letras: con el renglón más chico, cada una mide 0,4 de 17 píxeles.
-  const [columnas, entran] = parada() ? [1, (innerWidth * 0.96 - 60) / 6.8] : tipear(papel, comodo).length + alto > 24 ? [2, (innerWidth * 0.88 - 154) / 13.6] : [1, comodo];
-  const renglones = tipear(papel, Math.min(comodo, Math.floor(entran)));
-  const lineas = renglones.length + alto, largo = Math.max(...renglones.map((v) => v.length));
+  const { k, tipo } = useLectura(), [columnas, entran] = parada() ? [1, (innerWidth * 0.96 - 60) / 6.8] : tipear(papel, comodo).length + alto > 24 ? [2, (innerWidth * 0.88 - 154) / 13.6] : [1, comodo];
+  const deSiempre = tipear(papel, Math.min(comodo, Math.floor(entran)));
+  const lineas = deSiempre.length + alto, largo = Math.max(...deSiempre.map((v) => v.length));
+  // Con la letra más grande la hoja es la misma: entran menos letras por renglón, y se desliza para seguir leyendo.
+  const enUna = k > 1.2, renglones = k === 1 && tipo === "mano" ? deSiempre : tipear(papel, Math.floor(((enUna ? Math.min(64, columnas * largo) : largo) * (tipo === "mano" ? 1 : 0.86)) / k));
 
   const animar = useCallback((abrir: boolean) => {
     const { offsetWidth: w, offsetHeight: h } = mover.current!, [ancho, alto] = tamanio(), dx = x0 - ancho / 2, dy = y0 - alto / 2, chico = 62 / (Math.min(w, h) * 0.84);
@@ -75,7 +78,7 @@ export function Bollo({ papel, desde: [x0, y0], onArrugar, onCerrar }: Props) {
 
   return (
     <div className="bollo" role="dialog" aria-modal="true" aria-label={papel.titulo ?? "Un papel arrugado"} onClick={(e) => e.target === e.currentTarget && cerrar()}>
-      <article ref={mover} className="bollo__hoja" style={{ "--renglones": Math.ceil(lineas / columnas) + (columnas > 1 ? 3 : 0), "--columnas": columnas, "--largo": largo } as CSSProperties}>
+      <article ref={mover} className={`bollo__hoja${k > 1 ? " bollo__hoja--grande" : ""}`} data-tipo={tipo} style={{ "--k": k, "--renglones": Math.ceil(lineas / columnas) + (columnas > 1 ? 3 : 0), "--columnas": columnas, "--seven": enUna ? 1 : columnas, "--largo": largo } as CSSProperties}>
         <div ref={hoja} className="bollo__papel">
           <div ref={arrugas} className="bollo__arrugas" />
           <div ref={texto} className="bollo__texto" tabIndex={0}>

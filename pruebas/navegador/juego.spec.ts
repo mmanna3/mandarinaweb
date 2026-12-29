@@ -1,11 +1,14 @@
 import type { Page } from "@playwright/test";
 import { contador, enChiquito, entrar, expect, mirar, rasguear, seguir, test, vivo } from "./ayuda";
 
-test("Pochi: a la cuarta caricia, gajo; se guarda y se borra al empezar de nuevo", async ({ page }) => {
+test("Pochi: a la tercera caricia, gajo; se guarda y se borra al empezar de nuevo", async ({ page }) => {
   await entrar(page);
-  for (let i = 1; i <= 4; i++) {
-    await page.mouse.click(...(await mirar(page)).xyPochi);
-    await expect.poll(async () => (await mirar(page)).caricias).toBe(i);
+  for (let i = 1; i <= 3; i++) {
+    // Mientras hace lo suyo no atiende: se la toca hasta que cuenta.
+    await expect(async () => {
+      if ((await mirar(page)).caricias < i) await page.mouse.click(...(await mirar(page)).xyPochi);
+      expect((await mirar(page)).caricias).toBe(i);
+    }).toPass({ intervals: [300] });
   }
   await seguir(page, "Hacer enojar a La Pochi");
   await expect(contador(page)).toHaveText("gajos 1/9");
@@ -13,7 +16,7 @@ test("Pochi: a la cuarta caricia, gajo; se guarda y se borra al empezar de nuevo
   await page.reload();
   await vivo(page);
   await expect(contador(page)).toHaveText("gajos 1/9");
-  expect((await mirar(page)).caricias).toBe(4);
+  expect((await mirar(page)).caricias).toBe(3);
 
   await contador(page).click();
   await expect(page.locator(".lista-gajos li")).toHaveText(["Hacer enojar a La Pochi"]);
@@ -103,6 +106,33 @@ test("fumar dos porros da gajo, y no se puede saltear", async ({ page }) => {
     await expect.poll(async () => (await mirar(page)).viaje).toBe(false);
   });
   await seguir(page, "Fumar 2 porros");
+});
+
+test("el porro se arma con la mano: se pica, se enrola y se prende", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("mandarina:armados:v1", "3")); // al cuarto, el encendedor falla la primera
+  await entrar(page);
+  await page.getByRole("button", { name: "Ver el frasco de Purple Kush" }).press("Enter");
+  await page.getByRole("button", { name: "Fumar" }).click();
+  const segundo = () => page.evaluate(() => window.fumada.segundo()), guia = (q: string) => page.locator(`.frasco__guia--${q}`);
+  const { width: w, height: h } = page.viewportSize()!;
+  await page.evaluate(() => window.fumada.ir(3));
+  await expect(guia("picar")).toBeVisible();
+  await page.mouse.move(w / 2, h / 2);
+  await page.mouse.down();
+  for (let i = 0; i < 40 && (await segundo()) < 4.8; i++) { await page.mouse.move(w / 2 + (i % 2 ? 90 : 0), h / 2, { steps: 4 }); await page.waitForTimeout(30); }
+  expect(await segundo()).toBeGreaterThanOrEqual(4.8);
+  await page.mouse.up();
+  await expect(guia("picar")).toHaveCount(0);
+  await page.evaluate(() => window.fumada.ir(8.5));
+  await expect(guia("enrolar")).toBeVisible();
+  for (let i = 0; i < 20 && (await segundo()) < 10.2; i++) await page.keyboard.press("ArrowDown");
+  await expect(guia("enrolar")).toHaveCount(0);
+  await page.evaluate(() => window.fumada.ir(12.6));
+  await expect(guia("prender")).toBeVisible();
+  // La primera vez solo salta la chispa.
+  await page.evaluate(() => { for (const n of [1, 2]) { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" })); if (n === 1) Object.assign(window, { trasLaPrimera: window.fumada.segundo() }); } });
+  expect(await page.evaluate(() => (window as unknown as { trasLaPrimera: number }).trasLaPrimera)).toBeLessThan(12.74);
+  await expect(guia("prender")).toHaveCount(0);
 });
 
 test("con los nueve, la mandarina está completa", async ({ page }) => {

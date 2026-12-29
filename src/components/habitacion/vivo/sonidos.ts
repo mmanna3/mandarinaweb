@@ -49,7 +49,7 @@ export function chispazo(fuerza: number) {
   s.stop(t + 0.1);
 }
 
-/** El rugido del fuego y el ronroneo: suenan de corrido, con un volumen que se va moviendo. */
+/** Lo que suena de corrido, como el rugido del fuego, con un volumen que se va moviendo. */
 function continuo(armar: (c: AudioContext) => AudioParam) {
   let vol: AudioParam | null = null;
   return (x: number) => {
@@ -60,14 +60,6 @@ function continuo(armar: (c: AudioContext) => AudioParam) {
   };
 }
 export const rugido = continuo((c) => { const { s, v } = soplo(c, "lowpass", 260); v.gain.value = 0; s.start(); return v.gain; });
-export const ronroneo = continuo((c) => {
-  const { s, v } = soplo(c, "lowpass", 190, 1.2), t = c.createGain(), o = c.createOscillator(), g = c.createGain();
-  o.frequency.value = 25; g.gain.value = 0.5; t.gain.value = 0.5;
-  v.disconnect(); v.connect(t).connect(salida());
-  o.connect(g).connect(t.gain);
-  v.gain.value = 0; o.start(); s.start();
-  return v.gain;
-});
 
 /** El fuego apagándose con el mate. */
 export function chistido() {
@@ -100,20 +92,6 @@ export const picar = () => roce("bandpass", 2100, 1500, 0.52, 0.2, 1.6, 0.022);
 export const papel = () => roce("highpass", 3200, 4600, 0.7, 0.05, 0.6, 0.04);
 export const encendedor = () => { roce("bandpass", 5200, 3000, 0.09, 0.4, 1.4); setTimeout(() => roce("lowpass", 500, 260, 1.3, 0.1), 130); };
 export const pitada = () => { roce("bandpass", 900, 1700, 1.15, 0.06, 0.9); setTimeout(() => roce("lowpass", 1500, 380, 1.2, 0.09, 0.6), 1150); };
-
-/** El viaje: un acorde blandito que se desafina y va y viene. */
-export function viaje(dura: number) {
-  const c = audio();
-  if (!c) return () => {};
-  const t = c.currentTime, sale = c.createGain(), f = c.createBiquadFilter(), eco = c.createDelay(1), vuelta = c.createGain(), osc: OscillatorNode[] = [];
-  f.type = "lowpass"; f.Q.value = 5; f.frequency.setValueAtTime(300, t);
-  for (let i = 1; i <= 6; i++) f.frequency.linearRampToValueAtTime(i % 2 ? 1900 : 480, t + (dura * i) / 6);
-  sale.gain.setValueAtTime(0, t); sale.gain.linearRampToValueAtTime(0.055, t + 1.6); sale.gain.setValueAtTime(0.055, t + dura - 2); sale.gain.linearRampToValueAtTime(0, t + dura);
-  eco.delayTime.value = 0.42; vuelta.gain.value = 0.55;
-  f.connect(sale); f.connect(eco).connect(vuelta).connect(eco); vuelta.connect(sale); sale.connect(salida());
-  [110, 164.8, 220, 277.2, 392].forEach((hz, i) => { const o = c.createOscillator(), l = c.createOscillator(), g = c.createGain(); o.type = i % 2 ? "triangle" : "sawtooth"; o.frequency.value = hz; l.frequency.value = 0.13 + i * 0.07; g.gain.value = 14 + i * 5; l.connect(g).connect(o.detune); o.connect(f); for (const x of [o, l]) { x.start(t); x.stop(t + dura + 0.1); osc.push(x); } });
-  return () => { sale.gain.cancelScheduledValues(c.currentTime); sale.gain.setTargetAtTime(0, c.currentTime, 0.1); };
-}
 
 const mas = (ms: number, f: () => void) => setTimeout(f, ms);
 /** Un tono que cae: golpes, campanitas de vidrio y graznidos. */

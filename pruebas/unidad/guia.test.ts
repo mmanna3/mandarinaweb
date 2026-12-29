@@ -11,10 +11,10 @@ const mirar = (g: ReturnType<typeof crearGuia>, segundos: number, seVe: (q: Sena
 test("espera seis segundos y señala algo cada cinco", () => {
   const g = crearGuia(new Set()), vuelta = [...ORDEN, "costado"];
   expect(mirar(g, 5.75)).toEqual([]);
-  expect(mirar(g, 53)).toEqual(vuelta);
+  expect(mirar(g, 68)).toEqual(vuelta);
   // Y no se cansa.
-  expect(mirar(g, 53)).toEqual(vuelta);
-  expect(mirar(g, 53)).toEqual(vuelta);
+  expect(mirar(g, 68)).toEqual(vuelta);
+  expect(mirar(g, 68)).toEqual(vuelta);
 });
 
 test("lo que ya usó no se señala, ni otro día; y si tocó algo, sigue que hay más cuarto", () => {

@@ -46,6 +46,7 @@
 .en-letras .cuarto { transform-origin: 52% 92%; transform: scale(1.75); filter: brightness(0.7) blur(4px); }
 
 .en-frasco .cuarto { filter: brightness(0.4) blur(5px); }
+.en-frasco .va-a-sonar { visibility: hidden; }
 .en-foto .cuarto { filter: blur(3px); }
 
 /* Con la landing adelante, nada se mueve. */
@@ -347,6 +348,15 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .frasco canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.4s; cursor: grab; touch-action: none; }
 .frasco canvas:active { cursor: grabbing; }
 .frasco.fumando canvas { cursor: default; }
+.frasco.fumando[data-toca="true"] canvas { cursor: pointer; }
+/* Qué hacer, sin palabras: se dibuja encima de lo que hay que mover. */
+.frasco__guia { position: absolute; z-index: 5; width: 150px; translate: -50% -50%; pointer-events: none; overflow: visible; fill: none; stroke: #fff1c9; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 1px #2a1408) drop-shadow(0 1px 3px rgba(30, 10, 0, 0.8)); animation: aparecer 0.3s 0.25s both; }
+.frasco__guia path { animation: invitar 1.1s 3 ease-in-out; }
+.frasco__guia--picar path { --hx: 9px; }
+.frasco__guia--enrolar path { --hy: 9px; }
+.frasco__guia--prender circle { animation: late-guia 0.9s 4 ease-out; }
+@keyframes invitar { 0%, 100% { transform: translate(0, 0); } 30% { transform: translate(var(--hx, 0), var(--hy, 0)); } 70% { transform: translate(calc(var(--hx, 0px) * -1), calc(var(--hy, 0px) * -1)); } }
+@keyframes late-guia { from { transform: scale(0.6); opacity: 1; } to { transform: scale(1.15); opacity: 0.25; } }
 .frasco.esta-listo canvas { opacity: 1; }
 .frasco__ficha button:disabled { opacity: 0.6; }
 .libro-mano .frasco__guardar { background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
@@ -600,11 +610,17 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 /* Una o dos hojas sueltas, una al lado de la otra. */
 .cuaderno {
   /* El renglón se achica para que la letra entre sin scroll y el verso más largo, sin partirse. */
-  --r: clamp(18px, calc((100 * var(--vh) - 110px - var(--abajo)) / (var(--renglones) + 6)), min(32px, 1060px / var(--largo)));
+  --r: calc(var(--k, 1) * clamp(18px, calc((100 * var(--vh) - 110px - var(--abajo)) / (var(--renglones) + 6)), min(32px, 1060px / var(--largo))));
   position: relative;
   width: min(560px, 100%);
 }
 .cuaderno--doble { width: min(1120px, 100%); }
+/* Con la letra grande, las dos hojas van una abajo de la otra. */
+.cuaderno--grande { width: min(860px, 100%); }
+.cuaderno--grande .cuaderno__hojas { flex-direction: column; gap: 10px; }
+.cuaderno--grande .pagina { flex: none; }
+.cuaderno--grande .cuaderno__hojas { max-height: calc(100 * var(--vh) - 150px); }
+.bollo__hoja--grande .bollo__texto { max-height: calc(100 * var(--vh) - 150px); }
 .cuaderno__hojas { display: flex; align-items: stretch; gap: 14px; max-height: calc(100 * var(--vh) - 40px - var(--abajo)); overflow-y: auto; padding: 10px 6px 26px; filter: drop-shadow(0 0 0.8px #2a1408) drop-shadow(0 14px 14px rgba(10, 4, 0, 0.5)); }
 .pagina {
   position: relative;
@@ -629,6 +645,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 @keyframes escribir { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 -5% -20% 0); } }
 
 .cuaderno__cerrar { position: absolute; top: -14px; right: -14px; z-index: 2; width: 36px; height: 36px; background: var(--papel); color: var(--tinta); font-size: 23px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45); }
+.cuaderno--grande .cuaderno__cerrar { top: 14px; right: -46px; }
 .cuaderno__play { position: absolute; right: 30px; bottom: 18px; padding: 2px 14px 4px; background: #e9a23f; color: #35190a; font: 400 27px/1.05 var(--font-birome), cursive; box-shadow: 0 3px 8px rgba(40, 18, 5, 0.35); transform: rotate(-2deg); transition: transform 0.2s; }
 .cuaderno__play:hover { transform: rotate(0) scale(1.05); }
 
@@ -638,7 +655,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .en-bollo .cuarto, .en-escritos .cuarto { filter: blur(3px); }
 .bollo__hoja {
   /* Entra entera a lo alto y a lo ancho: cada letra mide menos de 0,4 de renglón. */
-  --r: clamp(17px, calc((100 * var(--vh) - 170px) / var(--renglones)), min(30px, calc((88 * var(--vw) - 120px) / (var(--columnas) * var(--largo) * 0.4 + 2))));
+  --r: calc(var(--k, 1) * clamp(17px, calc((100 * var(--vh) - 170px) / var(--renglones)), min(30px, calc((88 * var(--vw) - 120px) / (var(--columnas) * var(--largo) * 0.4 + 2)))));
   position: relative;
   max-width: calc(88 * var(--vw));
   transform: rotate(-1.2deg);
@@ -648,16 +665,47 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .bollo__arrugas { position: absolute; inset: 0; opacity: 0.42; mix-blend-mode: multiply; pointer-events: none; background: url("/habitacion/arrugas.webp") 50% 50% / 100% 100%; }
 .bollo__texto { position: relative; max-height: calc(100 * var(--vh) - 60px); overflow-y: auto; padding: calc(var(--r) * var(--cabeza)) 54px calc(var(--r) * 0.6) 64px; font-size: calc(var(--r) * 1.05); line-height: var(--r); outline: none; }
 .bollo__texto h2, .tomo__texto h2 { margin-bottom: var(--r); }
-.bollo__versos { columns: var(--columnas); column-gap: calc(var(--r) * 2); }
+.bollo__versos { columns: var(--seven); column-gap: calc(var(--r) * 2); }
 .bollo__versos p { padding-bottom: var(--r); }
 .bollo__versos .va-entera { break-inside: avoid; }
+
+/* ───────────── La letra de imprenta y el botón Aa ───────────── */
+
+[data-tipo="imprenta"] :is(.pagina, .bollo__texto, .tomo__cara) { font-family: var(--font-lectura), Georgia, serif; -webkit-text-stroke: 0; }
+[data-tipo="imprenta"] :is(.pagina, .bollo__texto) { font-size: calc(var(--r) * 0.76); }
+[data-tipo="imprenta"] .tomo__texto { font-size: calc(var(--r) * 0.76); letter-spacing: 0; word-spacing: 0; }
+[data-tipo="imprenta"] .tinta { top: 0; opacity: 1; }
+[data-tipo="imprenta"] .tomo__texto--centro { font-size: calc(var(--r) * 0.95); }
+
+.aa { position: relative; z-index: 90; }
+.controles .aa__boton { padding: 0 0.45em 0.1em; font: 500 0.92em/1 var(--font-lectura), Georgia, serif; rotate: 0.8deg; }
+.aa__boton small { font-size: 0.72em; }
+.aa__panel { position: absolute; top: calc(100% + 10px); left: 50%; width: 236px; translate: -50% 0; padding: 10px; background: #efdfb6; color: #3a1f10; font-size: 22px; box-shadow: 0 10px 26px rgba(20, 8, 0, 0.55); animation: aparecer 0.18s; }
+.aa__fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.aa__fila + .aa__fila { margin-top: 8px; }
+.controles .aa__fila button { height: 46px; flex: 1; box-shadow: none; background: #e2cd9b; }
+.controles .aa__fila button::before { display: none; }
+.controles .aa__fila button:not(:disabled):is(:hover, :focus-visible) { scale: 1; background: #d9c087; }
+.habitacion .controles .aa__fila :disabled { opacity: 0.35; }
+.controles :is(.aa__menos, .aa__mas) { font-family: var(--font-lectura), Georgia, serif; }
+.controles .aa__menos { font-size: 16px; }
+.controles .aa__mas { font-size: 27px; }
+.controles .aa__mano { font-size: 25px; }
+.controles .aa__imprenta { font-family: var(--font-lectura), Georgia, serif; font-size: 15.5px; }
+.controles .aa__fila [aria-pressed="true"] { background: #a8431f; color: #fbeecb; }
+.aa__puntos { display: flex; gap: 6px; }
+.aa__puntos i { width: 7px; height: 7px; border-radius: 50%; background: #3a1f10; opacity: 0.22; }
+.aa__puntos i[data-va="true"] { opacity: 1; }
 
 /* ───────────── El libro de escritos ───────────── */
 
 .escritos { gap: 26px; perspective: 2200px; }
 .escritos .redondo:disabled { opacity: 0; }
-.tomo { --alto: min(620px, calc(78 * var(--vh)), calc(58 * var(--vw))); --r: calc(var(--alto) * 0.0385); position: relative; width: calc(var(--alto) * 1.38); height: var(--alto); transform-style: preserve-3d; transform: translateX(-25%); transition: transform 0.9s cubic-bezier(0.45, 0.05, 0.3, 1); animation: sacar-tomo 0.6s var(--salida); }
+.tomo { --alto: min(620px, calc(78 * var(--vh)), calc(58 * var(--vw))); --r: calc(var(--alto) * 0.0385 * var(--k, 1)); position: relative; width: calc(var(--alto) * 1.38); height: var(--alto); transform-style: preserve-3d; transform: translateX(-25%); transition: transform 0.9s cubic-bezier(0.45, 0.05, 0.3, 1); animation: sacar-tomo 0.6s var(--salida); }
 .tomo--abierto { transform: none; }
+.tomo--quieto { animation: none; }
+.tomo__nota { position: absolute; top: 0; right: 15%; opacity: 0.6; }
+.cuaderno__play.tomo__play { right: 50%; bottom: 74px; z-index: 6; translate: 50% 0; }
 @keyframes sacar-tomo { from { opacity: 0; transform: translate(10%, 12%) rotate(5deg) scale(0.35); } }
 /* Un pelo más atrás que las hojas: en el mismo plano, el iPhone la pone adelante mientras una se da vuelta. */
 .tomo__contratapa { transform: translateZ(-1px); position: absolute; left: 50%; top: -1.2%; width: 51%; height: 102.4%; border-radius: 0 7px 7px 0; background: #1d3c30; box-shadow: 0 30px 60px rgba(10, 4, 0, 0.6); }
@@ -749,7 +797,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
   .cuaderno__play { right: 6px; bottom: -14px; }
   .cuaderno__cerrar { top: -10px; right: -2px; }
 
-  .bollo__hoja { --columnas: 1 !important; max-width: calc(96 * var(--vw)); --r: clamp(17px, calc((96 * var(--vw) - 60px) / (var(--largo) * 0.4)), 28px); }
+  .bollo__hoja { --columnas: 1 !important; --seven: 1 !important; max-width: calc(96 * var(--vw)); --r: calc(var(--k, 1) * clamp(17px, calc((96 * var(--vw) - 60px) / (var(--largo) * 0.4)), 28px)); }
   .bollo__texto { padding-inline: 38px 20px; }
 
   /* Una página por vez. */

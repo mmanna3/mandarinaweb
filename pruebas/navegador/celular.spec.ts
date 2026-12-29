@@ -17,13 +17,14 @@ const dedos = async (page: Page) => {
   const cdp = await page.context().newCDPSession(page);
   const manda = (type: "touchStart" | "touchMove" | "touchEnd", ps: P[]) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: ps.map(([x, y], id) => ({ x, y, id })) });
   return {
-    async arrastrar(a: P, b: P, apoyado = 0) {
+    /** `lleva`: se lleva una cosa, en vez de mover la vista. */
+    async arrastrar(a: P, b: P, apoyado = 0, lleva = apoyado > 0) {
       // A ritmo de mano, sin esperar a que la página atienda cada movimiento: en un equipo lento, esperando, sería otro gesto.
       const apoya = manda("touchStart", [a]), rato = (ms: number) => new Promise((f) => setTimeout(f, ms));
       if (apoyado) { await apoya; await rato(apoyado); }
       const movidas = [apoya];
       for (let i = 1; i <= 10; i++) { movidas.push(manda("touchMove", [[a[0] + ((b[0] - a[0]) * i) / 10, a[1] + ((b[1] - a[1]) * i) / 10]])); await rato(16); }
-      await rato(apoyado && process.env.CI ? 2500 : 150); // sin envión; lo que se lleva sigue al dedo de atrás
+      await rato(lleva && process.env.CI ? 2500 : 150); // sin envión; lo que se lleva sigue al dedo de atrás
       await Promise.all([...movidas, manda("touchEnd", [])]);
     },
     async pellizcar([x, y]: P, de: number, hasta: number) {
@@ -79,7 +80,7 @@ test("arrastrar mueve la vista; con el dedo apoyado, se lleva la cosa", async ({
 test("hacia arriba, una cosa se agarra sin esperar", async ({ page }) => {
   await llegar(page);
   const d = await dedos(page), antes = await cosa(page, "bollo4");
-  await d.arrastrar(antes.xy, [antes.xy[0] + 10, antes.xy[1] - 150]);
+  await d.arrastrar(antes.xy, [antes.xy[0] + 10, antes.xy[1] - 150], 0, true);
   await expect.poll(async () => { const { p } = await cosa(page, "bollo4"); return Math.hypot(...p.map((x, i) => x - antes.p[i])); }).toBeGreaterThan(0.1);
   expect((await mirar(page)).centro).toBeCloseTo(MUSICA);
 });

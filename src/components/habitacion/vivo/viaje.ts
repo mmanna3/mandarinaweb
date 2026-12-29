@@ -1,8 +1,6 @@
 import { caja } from "../pantalla";
 import * as THREE from "three";
 import { COMUN, type Uniformes } from "./sombreado";
-import { apagarSitar } from "./sitar";
-import { viaje as sonar } from "./sonidos";
 
 export const DURA_VIAJE = 10;
 
@@ -80,7 +78,6 @@ export function crearViaje(u: Uniformes, marco: HTMLElement, calmo: boolean) {
   const copiar = material("uniform sampler2D t; uniform vec2 res; void main(){ gl_FragColor = texture2D(t, gl_FragCoord.xy / res); }", { t: { value: null }, res: u.res });
   const cuadro = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mezcla as THREE.Material), escena = new THREE.Scene().add(cuadro), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   cuadro.frustumCulled = false;
-  const callar = sonar(DURA_VIAJE);
   const pasada = (r: THREE.WebGLRenderer, x: THREE.Material, destino: THREE.WebGLRenderTarget | null) => { cuadro.material = x; r.setRenderTarget(destino); r.render(escena, cam); };
   let primero = true;
   return {
@@ -101,7 +98,7 @@ export function crearViaje(u: Uniformes, marco: HTMLElement, calmo: boolean) {
       pasada(r, copiar, null);
       estela.reverse();
     },
-    destruir() { callar(); apagarSitar(2); for (const x of [dia, noche, claro, encima, vivo, ...estela, mezcla, copiar]) x.dispose(); },
+    destruir() { for (const x of [dia, noche, claro, encima, vivo, ...estela, mezcla, copiar]) x.dispose(); },
   };
 }
 export type Viaje = ReturnType<typeof crearViaje>;

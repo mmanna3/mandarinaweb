@@ -13,7 +13,7 @@ import { geometriaMate, geometriaPorro, pintar as colorear, PORRO, texturaMate }
 import { crearChicas, type Ataque } from "./chicas";
 import { crearPochi } from "./pochi";
 import { crearComposicion, crearMaterial, crearUniformes } from "./sombreado";
-import { acercarEstuche, apoyarDisco, apoyarEstuche, deslizarDisco, sacarEstuche, alarma, arrancar, arrugado, bufido, lluvia as sonarLluvia, madera, maullido, mordisco, rajadura, ronroneo, tecla as sonarTecla, trueno, vidrio, zarpazo } from "./sonidos";
+import { acercarEstuche, apoyarDisco, apoyarEstuche, deslizarDisco, sacarEstuche, alarma, arrancar, arrugado, bufido, lluvia as sonarLluvia, madera, maullido, mordisco, rajadura, tecla as sonarTecla, trueno, vidrio, zarpazo } from "./sonidos";
 import { CORTINAS, type Logro } from "../../../data/logros";
 import { crearMunecos } from "./munecos";
 import { crearCielo } from "./cielo";
@@ -421,6 +421,39 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   escena.add(regadera.grupo);
   const regar = () => { regadera.regar(); despertar(); };
 
+  // ───── El mate, a mano cuando hay fuego ─────
+  /** Mientras haya fuego y no lo agarren, el mate se sacude y brilla; `cuenta` va hasta la próxima sacudida. */
+  let llamaMate: { cuenta: number; late: number } | null = null, habiaFuego = false, mateTraido = false;
+  /** Lo pone en el piso, al lado de lo que se quema y donde se lo vea. */
+  const traerMate = () => {
+    const c = fuego.centro(), aLaVista = (p: THREE.Vector3) => { const [x, y] = enPantalla(p); return x > vw * 0.12 && x < vw * 0.88 && y > vh * 0.15 && y < vh * 0.93; };
+    const ya = mate.malla.position;
+    if (aLaVista(ya) && Math.abs(ya.x - c.x) < 0.75 && ya.y < 0.3) return;
+    const libre = (p: THREE.Vector3) => moviles.every((m) => m === mate || !m.malla.visible || m.malla.position.y > 0.35 || m.malla.position.distanceTo(p) > m.radio + 0.1) && !(Math.abs(p.x - CUADERNO.x) < 0.46 && Math.abs(p.z - CUADERNO.z) < 0.3);
+    const lugares: THREE.Vector3[] = [];
+    for (const z of [1.55, 1.75, 1.95, 1.4]) for (const d of [0.42, -0.42, 0.6, -0.6, 0.8, -0.8, 1.05, -1.05, 1.4, -1.4]) lugares.push(V(limitar(c.x + d, -1.45, 1.6), 0.08, z));
+    const p = lugares.find((q) => aLaVista(q) && libre(q)) ?? lugares.find(aLaVista);
+    if (!p) return;
+    mateTraido = true;
+    viajar(mate, 0.7, 0.35);
+    mate.estado = "suelto";
+    mate.cuerpo.setEnabled(true); mate.cuerpo.setLinvel(V(), false); mate.cuerpo.setAngvel(V(), false);
+    mate.cuerpo.setTranslation(p, true); mate.cuerpo.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    guardarEstado();
+  };
+  const ofrecerMate = (dt: number) => {
+    const hay = fuego.hay(), enUso = agarre?.m === mate;
+    if (hay && !habiaFuego && !enUso) llamaMate = { cuenta: 0.6, late: 9 };
+    if (!hay && habiaFuego) { llamaMate = null; mate.mat.propios.resalta.value = 0; if (mateTraido && !enUso) devolver(mate); mateTraido = false; }
+    habiaFuego = hay;
+    if (!llamaMate) return;
+    if (inactivo()) return;
+    if (enUso) { llamaMate = { cuenta: 2.5, late: 9 }; return; } // si lo deja y sigue el fuego, se le ofrece de nuevo
+    llamaMate.late += dt;
+    if (!mate.viaje && (llamaMate.cuenta -= dt) < 0) { traerMate(); llamaMate = { cuenta: 1.9, late: 0 }; mate.sacude = 1; }
+    if (mate !== sobre) mate.mat.propios.resalta.value = 0.5 + 1.9 * Math.sin(Math.PI * Math.min(1, llamaMate.late / 1.3));
+  };
+
   // ───── Lámpara ─────
   const enCasa = () => lampara.malla.position.distanceTo(lampara.hogar.p) < 0.07 && V(0, 1, 0).applyQuaternion(lampara.malla.quaternion).y > 0.95;
   const alumbra = () => prendida && !lamparaRota;
@@ -593,25 +626,33 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   /** Lo que ya se avisó, para no repetirlo en cada cuadro. */
   const logrados = new Set<Logro>();
   const lograr = (id: Logro) => { if (logrados.has(id)) return; logrados.add(id); onLogro(id); };
-  /** Se enojó en serio: el gajo se da cuando termina el zarpazo. */
-  let enojada = false, caricias = 0;
+  /** Se enojó en serio: el gajo se da cuando vuelve de tirar lo que tiró. */
+  let enojada = false, caricias = 0, porCalmar = 0;
   const pegarAlAire = () => { bufido(); pochi.enojar(1); pochi.rasgunar(zarpazo); };
   const acariciar = () => {
     if (pochi.ocupada() || !pochi.enCasa() || fuego.hay()) return;
     caricias++;
     guardarEstado();
-    // Dos veces le gusta, a la tercera avisa y a la cuarta pega. Después, cualquier cosa.
-    if (caricias < 3) { mimos = 2.5; pochi.enojar(caricias === 2 ? 0.3 : 0); return; }
-    mimos = 0;
-    if (caricias === 3) { bufido(); pochi.enojar(0.85); return; }
-    if (caricias === 4) { enojada = true; pegarAlAire(); return; }
-    const n = travesuras.length, azarosa = Math.floor(Math.random() * 3), desde = Math.floor(Math.random() * n), cual = Array.from({ length: n }, (_, i) => travesuras[(desde + i) % n]).find((t) => t.puede());
-    if (azarosa === 0 && cual) {
-      const hacer = () => { despertar(); cual.hacer(); guardarEstado(); avisar(); };
+    // Siempre lo mismo: zarpazo, tarascón y a tirar algo. Si ya no queda nada por tirar, zarpazo.
+    const van = (caricias - 1) % 3, cual = van === 2 ? sigue() : undefined;
+    clearTimeout(porCalmar);
+    porCalmar = window.setTimeout(() => { pochi.enojar(0.3); if (vivo) despertar(); }, 6000);
+    if (van === 2) enojada = true; // con la tercera ya se la hizo enojar en serio
+    if (cual) {
       maullido(); pochi.enojar(1);
-      pochi.romper(cual.por, cual.mira, hacer);
-    } else if (azarosa === 1 || (azarosa === 0 && Math.random() < 0.5)) pegarAlAire();
-    else { mimos = 4.5; pochi.enojar(0); }
+      pochi.romper(cual.por, cual.mira, () => { despertar(); cual.hacer(); guardarEstado(); avisar(); });
+    } else if (van === 1) { bufido(); pochi.enojar(1); pochi.tirarTarascon(mordisco); }
+    else pegarAlAire();
+    despertar();
+  };
+  /** Las travesuras salen mezcladas, y no se repite ninguna hasta que pasaron todas. */
+  let bolsa: typeof travesuras = [];
+  const sigue = () => {
+    for (let i = 0; i < 2; i++) {
+      const k = bolsa.findIndex((t) => t.puede());
+      if (k >= 0) return bolsa.splice(k, 1)[0];
+      bolsa = travesuras.map((t) => ({ t, n: Math.random() })).sort((a, b) => a.n - b.n).map(({ t }) => t);
+    }
   };
   /** Una de las chicas la acarició de más. No cuenta para el gajo: ese hay que ganárselo. */
   const defenderse = (como: Ataque) => {
@@ -619,7 +660,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     bufido(); pochi.enojar(1);
     const pega = como === "mordisco" ? mordisco : zarpazo;
     if (como === "mordisco") pochi.morder(pega); else pochi.rasgunar(pega, -2.4);
-    setTimeout(() => { pochi.enojar(caricias > 2 ? 1 : 0); if (vivo) despertar(); }, 3200);
+    setTimeout(() => { pochi.enojar(caricias ? 0.3 : 0); if (vivo) despertar(); }, 3200);
   };
   const guardarEstado = () => {
     clearTimeout(porGuardar);
@@ -650,7 +691,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
       cortinas.forEach((c, i) => { if (Number.isFinite(d.c?.[i])) { c.meta = limitar(d.c[i], -0.1, 1); c.x.fill(c.meta); } });
       prendida = !d.n;
       caricias = Number.isInteger(d.g) ? limitar(d.g, 0, 1e4) : 0;
-      pochi.enojar(caricias > 2 ? 1 : 0);
+      pochi.enojar(caricias ? 0.3 : 0);
       if (d.l) romperLampara(false);
       if (d.p) romperCelu(false);
       porta.golpes = Number.isInteger(d.k) ? limitar(d.k, 0, GOLPES) : 0;
@@ -756,7 +797,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     m.cuerpo.setEnabled(true);
     m.cuerpo.setGravityScale(0, true);
     const plano = m.clase === "libro" || m.clase === "vinilo", q = plano ? FRENTE.clone() : m === mate || m === lampara || m === mandarinita || m === celu ? new THREE.Quaternion() : m.clase === "hoja" ? new THREE.Quaternion().setFromEuler(new THREE.Euler(0.9, 0, 0.3)) : m === porro ? m.hogar.q.clone() : m.malla.quaternion.clone();
-    if (m === mate) fuePochi = false;
+    if (m === mate) { usar("mate"); fuePochi = false; mateTraido = false; }
     agarre = { m, meta: V(), q, punto, quieto: 0, donde: V(), vuelca: false, rastro: [] };
     perseguir();
     if (nuevo) { m.cuerpo.setTranslation(agarre.meta, true); m.cuerpo.setRotation(q, true); m.cuerpo.setLinvel(V(), true); m.cuerpo.setAngvel(V(), true); }
@@ -1049,11 +1090,13 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   const senaladas = (que?: Senal) => {
     if (!que) return [];
     if (que === "discos" || que === "planta") return (que === "discos" ? VINILOS_M : HOJAS_M).filter((m) => m.estado === "guardado" && m !== exhibido);
-    const ms = que === "bollos" ? bollos : que === "porro" ? [porro] : que === "luz" && !lamparaRota ? [lampara] : que === "mandarinas" ? MANDARINAS.filter((m) => m.malla.position.y < 0.3) : [];
+    const ms = que === "bollos" ? bollos : que === "porro" ? [porro] : que === "mate" ? [mate] : que === "luz" && !lamparaRota ? [lampara] : que === "mandarinas" ? MANDARINAS.filter((m) => m.malla.position.y < 0.3) : [];
     return ms.filter((m) => m.estado === "suelto" && m.malla.visible);
   };
   const LUGAR_FOTOS = cam.position.clone().addScaledVector(dirDe(0.538, 0.412), 4);
-  const lugarDe = (que: Que) => (que === "fotos" ? LUGAR_FOTOS : que === "discos" ? V(MUEBLE.x, 0.6, MUEBLE.z + MUEBLE.fondo) : que === "planta" ? V(MONSTERA.x, 0.75, MONSTERA.z) : que === "letras" ? V(CUADERNO.x, 0.03, CUADERNO.z) : que === "tocadiscos" ? V(TOCADISCOS.x, TOCADISCOS.y + 0.1, TOCADISCOS.z) : senaladas(que)[0]?.malla.position);
+  /** Lo que brilla y no es un objeto suelto: el estante de los muñecos y el cuadro de la mandarina. */
+  const fijas = (que?: Senal) => (que === "munecos" ? piezasEstante : que === "cuadro" && porta.golpes < GOLPES ? [porta] : []);
+  const lugarDe = (que: Que) => (que === "munecos" ? cajaEstante.getCenter(V()) : que === "cuadro" ? (porta.golpes < GOLPES ? porta.malla.position : undefined) : que === "fotos" ? LUGAR_FOTOS : que === "discos" ? V(MUEBLE.x, 0.6, MUEBLE.z + MUEBLE.fondo) : que === "planta" ? V(MONSTERA.x, 0.75, MONSTERA.z) : que === "letras" ? V(CUADERNO.x, 0.03, CUADERNO.z) : que === "tocadiscos" ? V(TOCADISCOS.x, TOCADISCOS.y + 0.1, TOCADISCOS.z) : senaladas(que)[0]?.malla.position);
   const seSenala = (que: Senal) => {
     if (que === "costado") return paseo.lados().some(Boolean);
     const p = lugarDe(que), [x, y] = p ? enPantalla(p) : [-1, -1];
@@ -1069,11 +1112,12 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     const que = guia.actual()?.que;
     tocadiscos.resaltar(que === "tocadiscos");
     if (que === "mandarinas" || que === "planta") for (const m of senaladas(que)) m.sacude = 1; // están lejos una de otra: un reflejo solo no se les nota. La planta se mece
-    if (que === "porro") porro.sacude = 1;
+    if (que === "porro" || que === "mate") senaladas(que)[0].sacude = 1;
+    if (que === "cuadro") porta.tiembla = 0.4;
     despertar();
   };
   /** Cuánto hace que brilla lo señalado, en segundos. */
-  let brillo = 0, pitaba = false, titila = 0, brillaban: Movil[] = [];
+  let brillo = 0, pitaba = false, titila = 0, brillaban: Movil[] = [], fijasAntes: ReturnType<typeof fijas> = [];
   const DURA_REFLEJO = 1.3;
   const reflejar = (dt: number) => {
     const ms = senaladas(guia.actual()?.que), libre = (m: Movil) => m !== sobre && !(plantaMarcada && m.clase === "hoja");
@@ -1084,8 +1128,12 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     }
     // Lo oscuro o desparejo además se ilumina entero; la lámpara, que ya es toda luz, titila.
     const late = ms.length ? Math.sin(Math.PI * Math.min(1, brillo / 1.4)) : 0;
-    if (ms[0] && ms[0] !== porro && !bollos.includes(ms[0])) for (const m of ms) if (libre(m)) m.mat.propios.resalta.value = late * (MANDARINAS.includes(m) ? 1.8 : 0.6);
+    if (ms[0] && ms[0] !== porro && !bollos.includes(ms[0])) for (const m of ms) if (libre(m)) m.mat.propios.resalta.value = late * (MANDARINAS.includes(m) || m === mate ? 1.8 : 0.6);
     titila = ms[0] === lampara ? late : 0;
+    const fs = fijas(guia.actual()?.que);
+    if (fs.length) { const k = Math.sin(Math.PI * Math.min(1, (brillo += dt) / 1.4)); for (const f of fs) f.mat.propios.resalta.value = k * 1.1; }
+    else for (const f of fijasAntes) f.mat.propios.resalta.value = 0;
+    fijasAntes = fs;
     // El porro es muy finito para un reflejo: se sacude, y la brasa se aviva como en una pitada.
     const pita = ms.includes(porro) ? Math.sin(Math.PI * Math.min(1, brillo / 1.4)) : 0;
     if (pita || pitaba) {
@@ -1166,7 +1214,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
       if (agarre.c) agarre.c.meta = limitar(1 - (enCortina(punto).x * agarre.c.lado - agarre.de!) / VENTANA.abierta, -0.1, 1);
       despertar();
       marcar({ biblio: false, m: agarre.m, c: agarre.c });
-    } else if (e.pointerType !== "touch" || toque?.pochi) { const h = enBoton(e) ? { biblio: false } : buscar(punto); marcar(h); if ("pochi" in h && h.pochi && caricias < 3) { mimos = Math.max(mimos, 1.1); despertar(); } }
+    } else if (e.pointerType !== "touch" || toque?.pochi) { const h = enBoton(e) ? { biblio: false } : buscar(punto); marcar(h); }
     avisar();
   };
   const enCortina = (punto: number[]) => { const d = apuntar(punto); return cam.position.clone().addScaledVector(d, (VENTANA.z + 0.02 - cam.position.z) / d.z).sub(V(VENTANA.x)); };
@@ -1185,7 +1233,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     if (agarre?.m && t.firme && quieto && agarre.m.clase !== "cosa") { const { m } = agarre; agarre = null; guardar = false; devolver(m); } // lo levantó y no lo llevó a ningún lado
     else if (agarre) soltar(quieto);
     else if (e.type === "pointerup" && !t.movio) {
-      if (t.porta) golpearPorta();
+      if (t.porta) { usar("cuadro"); golpearPorta(); }
       else if (t.planta) { usar("planta"); regar(); }
       else if (t.m?.estado === "guardado") { if (acercado || t.m.clase !== "libro") mostrar(t.m); else acercar(); }
       else if (t.m?.estado === "mano") { /* tocar el libro que ya se está mirando no hace nada */ }
@@ -1193,13 +1241,13 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
       else if (t.m === lampara && !lamparaRota) { usar("luz"); prendida = !prendida; guardarEstado(); }
       else if (t.m === celu) mirarCelu();
       else if (t.m && bollos.includes(t.m)) desarrugar(t.m);
-      else if (t.m === mate) { mate.cuerpo.wakeUp(); mate.cuerpo.setLinvel({ x: 0.35, y: 1.1, z: 0.1 }, true); mate.cuerpo.setAngvel({ x: 1, y: 0, z: -9 }, true); }
+      else if (t.m === mate) { usar("mate"); mate.cuerpo.wakeUp(); mate.cuerpo.setLinvel({ x: 0.35, y: 1.1, z: 0.1 }, true); mate.cuerpo.setAngvel({ x: 1, y: 0, z: -9 }, true); }
       else if (t.m === porro) { usar("porro"); encendido = !encendido; porro.mat.propios.ascua.value = encendido ? 1 : 0; part.emitir("vapor", brasa(), 0.03, 1.2, V(0, 0.25, 0), 0.08); guardarEstado(); }
       else if (t.m) { if (t.m.id.startsWith("mandarina")) usar("mandarinas"); t.m.cuerpo.wakeUp(); t.m.cuerpo.applyImpulse(V((Math.random() - 0.5) * 0.4, 2, 0.15).multiplyScalar(t.m.cuerpo.mass()), true); t.m.cuerpo.setAngvel({ x: 2, y: Math.random() * 3, z: Math.random() * 4 - 2 }, true); guardarEstado(); }
       else if (t.c) { t.c.fila = 0; t.c.meta = t.c.meta > 0.5 ? 0 : 1; guardarEstado(); }
       else if (t.teclado && !acercado) acercar("teclado");
       else if (t.guitarra && !acercado) acercar("guitarra");
-      else if (t.estante) onEstante(cortados);
+      else if (t.estante) { usar("munecos"); onEstante(cortados); }
       else if (t.pochi) acariciar();
       else if (t.frasco) onFrasco(t.frasco);
       else if (acercado && !t.biblio && !t.teclado && !t.guitarra) alejar();
@@ -1484,6 +1532,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     // Muchas cosas juntas (los discos, las hojas) son un solo pedazo.
     if (brillan.length > 5) { const c = new THREE.Box3().setFromPoints(brillan.map((m) => m.malla.position)).expandByScalar(0.19); zonas.push(zonaDe([c.min.toArray(), c.max.toArray()])); }
     else for (const g of brillan) { const { x, y, z } = g.malla.position, l = g.radio * 2 + 0.02; zonas.push(zonaDe([[x - l, y - l, z - l], [x + l, y + l, z + l]])); }
+    if (fijasAntes.length) { const c = fijasAntes[0] === porta ? new THREE.Box3().setFromObject(porta.malla) : cajaEstante; zonas.push(zonaDe([c.min.toArray(), c.max.toArray()])); }
     if ((++turno % 3 === 0 || cielo.caenFrutillas()) && u.tapada.value < 0.97) zonas.push(zonaDe(CAJAS.cielo)); // las estrellas y las nubes van despacio
     const juntos: Zona[] = [];
     for (const [a, b, c, d] of zonas) {
@@ -1522,7 +1571,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     else {
       if (seMovia || movio) guardarEstado();
       const cerca = discoCerca(), ritmo = REPOSO[dedosSolo ? "celu" : "compu"];
-      if (vivo && !dormido && (!inactivo() || cerca)) espera = window.setTimeout(() => { espera = 0; reposo = true; pedir(); }, cerca || flota || charlan || (cielo.caenFrutillas() && cieloSeVe()) ? ritmo.disco : brilla.length && brillo < DURA_REFLEJO + 0.2 ? 33 : pochiSeVe() || (tocadiscos.mirar().gira && seVe(LUGAR_DISCO, 40)) ? ritmo.cuarto : ritmo.nada);
+      if (vivo && !dormido && (!inactivo() || cerca)) espera = window.setTimeout(() => { espera = 0; reposo = true; pedir(); }, cerca || flota || charlan || (cielo.caenFrutillas() && cieloSeVe()) ? ritmo.disco : (brilla.length || fijasAntes.length) && brillo < DURA_REFLEJO + 0.2 ? 33 : pochiSeVe() || (tocadiscos.mirar().gira && seVe(LUGAR_DISCO, 40)) ? ritmo.cuarto : ritmo.nada);
     }
     seMovia = mueve || corre;
   }
@@ -1574,9 +1623,10 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     if (regadera.paso(dt)) mueve = true;
     if (tocadiscos.paso(dt)) mueve = true;
     for (const x of pedacitos) if (x.paso(dt)) mueve = true;
-    if (porta.tiembla > 0) { porta.tiembla = Math.max(0, porta.tiembla - dt); ponerPorta(); mueve = true; }
+    if (porta.tiembla > 0) { porta.tiembla = Math.max(0, porta.tiembla - dt); ponerPorta(); if (!fijasAntes.includes(porta)) mueve = true; }
     if (quemar(dt)) mueve = true;
     if (fuego.paso(dt)) mueve = true;
+    ofrecerMate(dt);
     if (part.paso(dt)) { if (chicas.sentadas()) charlan = true; else mueve = true; }
     mimos = Math.max(0, mimos - dt);
     const miraA = cursor ? cam.position.clone().addScaledVector(dirDe(cursor[0], cursor[1]).normalize(), 4.2) : null;
@@ -1591,7 +1641,6 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     if (enojada && !pochi.ocupada()) { enojada = false; lograr("pochi"); }
     if (volcado > 0.4 && !agarre) { volcado = 0; lograr("mate"); }
     if (conMate && !fuego.hay()) { conMate = false; lograr("fuego"); }
-    ronroneo(mimos > 0 && pochi.enCasa() ? 0.32 : 0);
     if (viaje) { if (!viaje.paso(dt)) terminarViaje(); mueve = true; }
   }
   /** El humo del porro se dibuja en la página (Humo.tsx): acá se le dice de dónde sale. */
@@ -1689,6 +1738,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
       soltarCompas();
       clearInterval(relojGuia);
       clearTimeout(relojConsejo);
+      clearTimeout(porCalmar);
       document.removeEventListener("visibilitychange", callarse);
       sonarLluvia(0);
       ro.disconnect();

@@ -61,6 +61,14 @@ export default defineConfig({
         styles: ['normal'],
         subsets: ['latin'],
       },
+      { // la de imprenta, para leer cómodo (lectura.ts)
+        provider: fontProviders.google(),
+        name: 'Literata',
+        cssVariable: '--font-lectura',
+        weights: ['400', '500'],
+        styles: ['normal'],
+        subsets: ['latin'],
+      },
       {
         provider: fontProviders.google(),
         name: 'Cinzel',

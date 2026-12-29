@@ -14,7 +14,7 @@ npm run dev       # http://localhost:4321
 npm run build     # deja la web en dist/
 npm run tipos     # revisa los tipos (el build no lo hace)
 npm test          # tests rápidos: contenido y lógica (medio segundo)
-npm run test:navegador  # compila, abre la web en Chrome y la juega (unos 2 minutos)
+npm run test:navegador  # compila, abre la web en Chrome y la juega (unos 5 minutos)
 ```
 
 Se publica sola en GitHub Pages con cada push a `main` (`.github/workflows/deploy.yml`), si pasan los tests. El dominio lo atiende Cloudflare (Workers Builds, configurado en su panel), que compila por su cuenta con cada push a `main` y **no espera a los tests**. Las otras ramas no se publican, pero los tests corren en cada push (`pruebas.yml`).
@@ -55,7 +55,7 @@ Cómo se comporta:
 - **Carga:** el audio se pide recién cuando el cuarto ya está listo, al tocar la puertita, y cada canción se baja entera antes de sonar: Cloudflare no entrega archivos por partes, y sin eso no se puede adelantar ni reproducir en iPhone. La canción que sigue se baja cuando faltan 25 segundos.
 - **Tocar el tocadiscos** abre el reproductor; "Escuchar otra" abre las tapas.
 - **Al elegir un disco** va hasta el tocadiscos de la habitación, y la vista vuelve sola a los 5 segundos.
-- **Con la guitarra, el teclado o el viaje**, la música queda bajita. Si alguien se va a ver un video, para, y al volver sigue.
+- **Con la guitarra o el teclado**, la música queda bajita. **En el viaje** suena la misma canción, apagada, flotando y con eco (`deformar`, en `musica.ts`). Si alguien se va a ver un video, para, y al volver sigue.
 - **El botón de silencio** calla todo lo que suena en la página: cualquier sonido nuevo tiene que salir por `salida()` (`vivo/guitarra.ts`), no por `destination`. Se recuerda en `localStorage`, clave `mandarina:volumen:v1`.
 
 `musica.ts` es el motor (qué suena y qué sigue; no sabe cómo se ve), `useMusica.ts` lo conecta con React y `vivo/tocadiscos.ts` mueve el disco y el brazo.
@@ -129,7 +129,7 @@ Son los logros. Cada uno da un gajo, y con todos se arma la mandarina.
 
 | Gajo | Se gana |
 | --- | --- |
-| Hacer enojar a La Pochi | con la cuarta caricia: las dos primeras le gustan, la tercera avisa. Desde la quinta, al azar: rompe algo, pega al aire o ronronea |
+| Hacer enojar a La Pochi | con la tercera caricia. Siempre en este orden, y vuelve a empezar: un zarpazo, un tarascón, y una de sus maldades (rompe o tira algo) |
 | Fumar 2 porros | al segundo terminado; se suman entre visitas |
 | Estar despierto un día completo | con la página abierta 40 minutos seguidos; cuenta igual en otra pestaña, pero si se recarga empieza de nuevo |
 | Volcar el mate | al soltarlo después de volcarlo; si lo tira Pochi no cuenta |
@@ -169,10 +169,13 @@ src/
   components/habitacion/
     Habitacion.tsx             la pantalla: qué está abierto, carteles, botones
     habitacion.css
-    Discoteca, Reproductor, Letras, Foto, Frasco, Gajo, Guillotina, ListaGajos, Pizarron (.tsx)
+    Discoteca, Reproductor, Letras, Escritos, Bollo, Foto, Frasco, Gajo, Guillotina, ListaGajos, Pizarron (.tsx)
     Puerta.tsx, usePuerta.ts   la landing, que se ve antes del cuarto
     Celular.tsx              el celular del cuarto en primer plano, con la landing adentro: ahí están las redes
     contornos.ts             el dibujo de la puertita y de la pantalla rajada
+    Tomo.tsx, papeles.ts     un libro que se hojea, y cómo se reparten los textos en páginas
+    Aa.tsx, lectura.ts       el botón que agranda la letra o la cambia
+    armado.ts                con qué se arma el porro cada vez
     pantalla.ts              dónde está el dedo y cada cosa, y si el celular está parado
     vivo/
       cuarto.ts                el motor: mouse, física, estado, dibujo de cada cuadro
@@ -187,7 +190,7 @@ src/
       fumar.ts, viaje.ts       armar el porro y lo que viene después
       munecos.ts, guillotina.ts  los muñecos del estante y su primer plano
       gajo.ts                  la animación de gajo conseguido
-      sonidos.ts, guitarra.ts, sitar.ts   los sonidos del cuarto, sin archivos de audio
+      sonidos.ts, guitarra.ts   los sonidos del cuarto, sin archivos de audio
       rasguido.ts              qué acorde sigue y cuándo sale El Sensei
 pruebas/                       los tests
 arte/                          genera las imágenes; no se publica
@@ -199,6 +202,9 @@ Reglas del cuarto que conviene no romper:
 
 - **La planta** se riega tocándola, y solo Pochi le arranca hojas. A la segunda regada se ve agua sobre la tierra; a la tercera rebalsa y apaga el fuego. Cada casi dos minutos sin regar chupa una regada.
 - **Lo que hace falta para seguir jugando** (`CLAVES`, en `cuarto.ts`: mate, porro, los bollos, lámpara, celular y el libro de escritos) no se puede perder: pasa por encima del sillón y, si termina donde ningún clic llega, vuelve a su lugar. Si se suma un objeto así, va en esa lista.
+- **El mate va al fuego**: si hay fuego y nadie lo tiene, aparece al lado, a la vista, y brilla y se sacude hasta que lo agarren (`ofrecerMate`, en `cuarto.ts`). Cuando el fuego se apaga, si no lo tocaron vuelve a su lugar.
+- **Armar el porro** (`MANOS`, en `vivo/fumar.ts`): se pica girando el picador, se enrola deslizando y se prende tocando el encendedor. Si la persona no hace nada, sigue solo. El papel, el encendedor, el picador, la forma y lo que pasa cambian cada vez (`armado.ts`).
+- **Leer**: con el celular parado, las letras se leen como el libro de escritos, una página por vez, y al terminar una canción sigue la otra. Mientras hay un texto abierto, arriba está el botón Aa: cinco tamaños, a mano o de imprenta. Se guarda en `mandarina:lectura:v1`.
 - **Pochi con las chicas**: la primera caricia le gusta, la segunda termina en mordisco o rasguñón, y después es al azar. No cuenta para el gajo.
 - **La lluvia de frutillas**: con "Temporada de frutillas" cae en la ventana la frutilla de la tapa (`cielo.ts`; el recorte lo hace `arte/frutilla.mjs`). Mientras se ve, la ventana se redibuja más seguido; con otro tema no gasta nada.
 
@@ -239,7 +245,7 @@ await nav.close();
 
 **Enseñar qué se puede hacer.** No hay tutorial: se ayuda solo a quien no lo descubre (de dónde sale la idea, en [docs/referencias.md](docs/referencias.md)).
 
-- **Si nadie toca nada por seis segundos**, brilla una cosa por vez, una cada cinco segundos y siempre: las letras, el tocadiscos, los bollos, el porro, los discos del mueble, la planta, la lámpara, las mandarinas del piso y las fotitos, lo que esté a la vista. Solo el brillo, sin carteles; la planta, las mandarinas y el porro además se mueven un poco. Lo que ya se usó no brilla más, ni otro día. El orden y los tiempos están en `vivo/guia.ts`.
+- **Si nadie toca nada por seis segundos**, brilla una cosa por vez, una cada cinco segundos y siempre: las letras, el tocadiscos, los bollos, el porro, los discos del mueble, la planta, la lámpara, las mandarinas del piso, el mate, las fotitos, el estante de los muñecos y el cuadro de la mandarina, lo que esté a la vista. Solo el brillo, sin carteles; la planta, las mandarinas y el porro además se mueven un poco. Lo que ya se usó no brilla más, ni otro día. El orden y los tiempos están en `vivo/guia.ts`.
 - **En el celular parado**, al entrar el cuarto se asoma un poco hacia el costado y vuelve (`asomar`, en `vivo/paseo.ts`). Si no se deslizó, después de los brillos aparecen unas flechitas.
 - **Lo que se mueve se levanta apenas** con el dedo encima. Si alguien quiere llevárselo y se le corre el cuarto, la cosa se sacude, y a la segunda lo explica un cartelito.
 - Lo aprendido se guarda en `mandarina:sabe:v1`. Para verlo todo de nuevo: `localStorage.removeItem("mandarina:sabe:v1")` en la consola.

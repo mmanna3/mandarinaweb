@@ -1,4 +1,5 @@
 import { PRIMERAS } from "../../data/libro";
+import type { Lectura } from "./lectura";
 
 /** Un texto propio: poema, letra o lo que sea. Aparecen en el bollo de papel y en el libro. */
 export interface Papel {
@@ -33,32 +34,49 @@ export function tipear({ estrofas }: Papel, ancho: number): string[] {
   ]);
 }
 
-export interface Pagina { titulo?: string; renglones: string[]; /** Va sola en el medio de la página. */ centrada?: boolean }
+export interface Pagina {
+  titulo?: string;
+  /** Chiquito, al lado del título. */
+  nota?: string;
+  renglones: string[];
+  /** Va sola en el medio de la página. */
+  centrada?: boolean;
+  /** De qué texto es (su lugar en la lista) y en qué parte empieza, de 0 a 1: así no se pierde por dónde se iba al agrandar la letra. */
+  de: number;
+  va: number;
+}
+/** Lo que dice cada cara de una hoja. */
+export type Hoja = [Pagina, Pagina?];
 /** Cuántas letras entran en un renglón del libro, y cuántos renglones en una página. */
 export const LIBRO = { ancho: 42, alto: 23 };
+/** Lo mismo con la letra `k` veces más grande. La de imprenta es un poco más ancha. */
+export const entra = (k: number, tipo: Lectura["tipo"]) => ({ ancho: Math.floor((tipo === "mano" ? LIBRO.ancho : 36) / k), alto: Math.floor(25.9 / k) - 2 });
 
 /** Reparte cada texto en páginas, sin dejar una estrofa partida si entra en la siguiente. */
 export function paginar(papeles: Papel[], { ancho, alto } = LIBRO): Pagina[] {
-  return papeles.flatMap((p) => {
-    const paginas: Pagina[] = [];
-    let resto = tipear(p, ancho);
+  return papeles.flatMap((p, de) => {
+    const paginas: Pagina[] = [], todos = tipear(p, ancho);
+    let resto = todos;
     while (resto.length) {
-      const titulo = paginas.length ? undefined : p.titulo, entran = alto - (titulo ? 2 : 0);
+      const titulo = paginas.length ? undefined : p.titulo, entran = alto - (titulo ? 2 : 0), va = 1 - resto.length / todos.length;
       let corte = Math.min(entran, resto.length);
-      if (corte < resto.length) { const b = resto.lastIndexOf("", corte); if (b > entran * 0.55) corte = b; }
-      paginas.push({ titulo, renglones: resto.slice(0, corte) });
+      if (corte < resto.length) { const b = resto.lastIndexOf("", corte); if (b > entran * 0.55) corte = b; else while (corte > 1 && resto[corte].startsWith("  ")) corte--; } // un verso que siguió abajo no se parte
+      paginas.push({ titulo, renglones: resto.slice(0, corte), de, va });
       resto = resto.slice(corte);
-      while (resto[0] === "") resto.shift();
+      while (resto[0] === "") resto = resto.slice(1);
     }
     return paginas;
   });
 }
+/** Las páginas, de a dos por hoja. */
+export const enHojas = (paginas: Pagina[]) => paginas.reduce<Hoja[]>((h, p, i) => { if (i % 2) h[h.length - 1][1] = p; else h.push([p]); return h; }, []);
 
-/** Las hojas del libro, con lo que dice cada cara. Las primeras tienen el dorso en blanco. */
-export const HOJAS: [Pagina, Pagina?][] = [
-  ...PRIMERAS.map((t): [Pagina] => [{ renglones: tipear(leer(t), 26), centrada: true }]),
-  ...paginar(PAPELES).reduce<[Pagina, Pagina?][]>((h, p, i) => { if (i % 2) h[h.length - 1][1] = p; else h.push([p]); return h; }, []),
+/** Las hojas del libro. Las primeras tienen el dorso en blanco. */
+export const hojasDelLibro = (k = 1, tipo: Lectura["tipo"] = "mano"): Hoja[] => [
+  ...PRIMERAS.map((t, i): Hoja => [{ renglones: tipear(leer(t), Math.min(26, Math.floor(entra(k, tipo).ancho / 1.4))), centrada: true, de: i - PRIMERAS.length, va: 0 }]),
+  ...enHojas(paginar(PAPELES, entra(k, tipo))),
 ];
+export const HOJAS = hojasDelLibro();
 
 /** Qué papel toca, según lo guardado: el que sigue al último que se leyó. */
 export const cualToca = (guardado: string | null, total: number) => {

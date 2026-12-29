@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { LETRAS, anio, type Letra } from "./datos";
-import { caja } from "./pantalla";
+import { useLectura } from "./lectura";
+import { caja, useParada } from "./pantalla";
+import { enHojas, entra, paginar } from "./papeles";
+import { Tomo } from "./Tomo";
 import { Tinta } from "./Tinta";
 import type { ConMusica } from "./useMusica";
 
@@ -30,6 +33,9 @@ export function Letras({ musica, inicial, onCerrar }: Props) {
     return i < 0 ? null : i;
   });
   const hojas = useRef<(HTMLButtonElement | null)[]>([]);
+  // Con el celular parado se leen como el libro de la biblioteca: de a una página, y al terminar una canción sigue la otra.
+  const parado = useParada(), { k, tipo } = useLectura();
+  const libro = useMemo(() => (parado ? enHojas(paginar(letras, entra(k, tipo)).map((p) => (p.titulo ? { ...p, nota: anio(letras[p.de].fecha) } : p))) : null), [parado, letras, k, tipo]);
 
   useEffect(() => {
     if (indice !== null) return;
@@ -75,7 +81,17 @@ export function Letras({ musica, inicial, onCerrar }: Props) {
         })}
       </div>
 
-      {indice !== null && (
+      {indice !== null && libro && (
+        <Tomo
+          hojas={libro}
+          desde={indice}
+          nombre={`Letras, desde ${letras[indice].titulo}`}
+          cerrar="Dejar la hoja en el piso"
+          onCerrar={() => setIndice(null)}
+          pie={({ de }) => <button type="button" className="cuaderno__play tomo__play" onClick={() => musica.motor?.reproducir([letras[de].tema])}>{musica.sonando && musica.actual?.cancion === letras[de].cancion ? "❚❚ pausar" : "▶︎ escucharla"}</button>}
+        />
+      )}
+      {indice !== null && !libro && (
         <Cuaderno
           letra={letras[indice]}
           origen={() => (hojas.current[indice] ? caja(hojas.current[indice]) : undefined)}
@@ -107,7 +123,7 @@ interface CuadernoProps {
 }
 
 function Cuaderno({ letra, origen, musica, onIr, onCerrar }: CuadernoProps) {
-  const ref = useRef<HTMLElement>(null);
+  const ref = useRef<HTMLElement>(null), { k, tipo } = useLectura();
   const cerrando = useRef(false);
   const hojas = paginas(letra.estrofas);
   const renglones = Math.max(...hojas.map((h) => h.reduce((n, e) => n + e.length + 1, 0)));
@@ -159,8 +175,9 @@ function Cuaderno({ letra, origen, musica, onIr, onCerrar }: CuadernoProps) {
       </button>
       <article
         ref={ref}
-        className={`cuaderno${hojas.length > 1 ? " cuaderno--doble" : ""}`}
-        style={{ "--renglones": renglones, "--largo": Math.max(...letra.estrofas.flat().map((v) => v.length)) } as CSSProperties}
+        className={`cuaderno${hojas.length > 1 ? " cuaderno--doble" : ""}${k > 1.2 ? " cuaderno--grande" : ""}`}
+        data-tipo={tipo}
+        style={{ "--k": k, "--renglones": renglones, "--largo": Math.max(...letra.estrofas.flat().map((v) => v.length)) } as CSSProperties}
         aria-label={letra.titulo}
       >
         <button type="button" className="cuaderno__cerrar" onClick={guardar} aria-label="Dejar la hoja en el piso" autoFocus>
@@ -190,7 +207,7 @@ function Cuaderno({ letra, origen, musica, onIr, onCerrar }: CuadernoProps) {
           ))}
         </div>
         <button type="button" className="cuaderno__play" onClick={() => musica.motor?.reproducir([letra.tema])}>
-          {suena ? "❚❚ pausar" : "▶ escucharla"}
+          {suena ? "❚❚ pausar" : "▶︎ escucharla"}
         </button>
       </article>
       <button type="button" className="redondo" onClick={() => onIr(1)} aria-label="Letra siguiente">

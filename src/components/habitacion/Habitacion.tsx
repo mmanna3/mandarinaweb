@@ -17,6 +17,7 @@ import { DISCOS, LETRAS, tapa, type Disco, type Tema } from "./datos";
 import { sacarPapel, type Papel } from "./papeles";
 import { Dibujo, Reproductor } from "./Reproductor";
 import { useMusica } from "./useMusica";
+import { Aa } from "./Aa";
 import { Landing } from "./Puerta";
 import { usePuerta } from "./usePuerta";
 import type { Cuarto, Estado } from "./vivo/cuarto";
@@ -117,8 +118,9 @@ export default function Habitacion() {
     const t = setTimeout(llego, quieta ? 0 : listo ? 10000 : 15000);
     return () => clearTimeout(t);
   }, [motor, actual, disco, fase, listo, quieta, puerta.tapa]);
-  // Con la guitarra, el teclado y el sitar del viaje, la música queda de fondo.
-  const otroSonido = estado.instrumento || estado.viajando;
+  // Con la guitarra y el teclado, la música queda de fondo. En el viaje es la misma canción, deformada.
+  const otroSonido = estado.instrumento, { viajando } = estado;
+  useEffect(() => motor?.deformar(viajando), [viajando, motor]);
   useEffect(() => motor?.bajar(otroSonido), [otroSonido, motor]);
 
   // El gajo ganado espera a que haya alguien mirando y a que no se esté fumando, viajando ni arrastrando algo.
@@ -300,6 +302,7 @@ export default function Habitacion() {
       {premio && <Gajo key={premio.logro} {...premio} total={gajos.total} onEncaja={gajos.visto} onFin={() => setPremio(null)} />}
 
       <div className="controles">
+        {(lugar === "letras" || lugar === "bollo" || lugar === "escritos") && <Aa />}
         {silencio}
         <button ref={botones.reinicio} type="button" className="reiniciar" aria-label="Empezar de nuevo" disabled={!listo || lugar !== "cuarto" || !!premio} onClick={() => setLugar("reinicio")}><Dibujo de="reinicio" /></button>
         <button type="button" className="gajos" aria-label={`Gajos: ${gajos.vistos} de ${gajos.total}`} disabled={!gajos.vistos || lugar !== "cuarto" || !!premio} onClick={() => setLugar("gajos")}>gajos <b key={gajos.vistos}>{gajos.vistos}/{gajos.total}</b></button>

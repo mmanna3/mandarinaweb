@@ -254,6 +254,8 @@ export function crearFuego({ u, part, objetos, telas }: { u: Uniformes; part: Pa
       llamas.clear(); sucio = true;
     },
     hay: () => total > 0,
+    /** Por dónde anda, más o menos. */
+    centro: () => centro,
     /** Qué parte de la tela de las cortinas se quemó, de 0 a 1. */
     cortinas: () => paños.reduce((s, t) => s + t.carbon.reduce((x, c) => x + (c > 0.9 ? 1 : 0), 0) / t.carbon.length, 0) / paños.length,
     total: () => total,

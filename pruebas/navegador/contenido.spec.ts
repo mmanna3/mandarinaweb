@@ -450,3 +450,57 @@ for (const { donde, parado } of [{ donde: "en la compu", parado: false }, { dond
     await expect.poll(async () => (await aLaVista(page)).filter((t) => !t.deFrente)).toEqual([]);
   });
 });
+
+test.describe("las letras con el celular parado", () => {
+  test.use({ viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true });
+  test("se leen como el libro: de a una página, y al terminar una canción sigue la otra", async ({ page }) => {
+    await entrar(page);
+    await page.getByRole("button", { name: "Entrar a la habitación" }).tap();
+    await expect(page.locator(".landing")).toHaveCount(0);
+    await page.getByRole("button", { name: "Letras", exact: true }).press("Enter");
+    const hojas = page.locator(".hoja");
+    await expect(hojas).not.toHaveCount(0);
+    const segunda = (await hojas.nth(1).getAttribute("aria-label"))!.replace("Leer ", "");
+    await hojas.first().press("Enter");
+    const titulo = page.locator(".tomo__cara[aria-hidden=false] h2"), siguiente = page.getByRole("button", { name: "Hoja siguiente" });
+    await expect(titulo.first()).toBeVisible();
+    for (let i = 0; i < 8 && !(await titulo.allTextContents()).includes(segunda); i++) await siguiente.click();
+    expect(await titulo.allTextContents()).toContain(segunda);
+    await page.getByRole("button", { name: "Dejar la hoja en el piso" }).tap();
+    await expect(page.locator(".tomo")).toHaveCount(0);
+    await expect(hojas).not.toHaveCount(0);
+  });
+});
+
+test("el botón Aa agranda y cambia la letra, no pierde por dónde se iba, y se acuerda", async ({ page }) => {
+  await entrar(page);
+  const abrir = () => page.getByRole("button", { name: "Abrir el libro de escritos" }).press("Enter"), aa = page.getByRole("button", { name: "Tamaño y tipo de letra" });
+  await expect(aa).toHaveCount(0); // solo mientras se lee
+  await abrir();
+  await expect(page.locator(".tomo--abierto")).toBeVisible();
+  const texto = page.locator(".tomo__cara[aria-hidden=false] .tomo__texto"), titulo = texto.locator("h2", { hasText: "Trabajador agotado" });
+  for (let i = 0; i < 25 && !(await titulo.count()); i++) await page.getByRole("button", { name: "Hoja siguiente" }).click();
+  await expect(titulo).toBeVisible();
+  const letra = () => texto.first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize)), antes = await letra();
+  await aa.click();
+  const mas = page.getByRole("button", { name: "Agrandar la letra" });
+  for (let i = 0; i < 4; i++) await mas.click();
+  await expect(mas).toBeDisabled();
+  expect((await letra()) / antes).toBeCloseTo(1.75, 1);
+  await expect(titulo).toBeVisible();
+  await page.getByRole("button", { name: "de imprenta" }).click();
+  await expect(titulo).toBeVisible();
+  expect(await texto.first().evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/Literata/);
+  // Escape cierra primero el panel, y después el libro.
+  await page.keyboard.press("Escape");
+  await expect(mas).toHaveCount(0);
+  await expect(page.locator(".escritos")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".escritos")).toHaveCount(0);
+  await page.reload();
+  await vivo(page);
+  await abrir();
+  await expect(page.locator(".tomo[data-tipo=imprenta]")).toBeVisible();
+  await aa.click();
+  await expect(mas).toBeDisabled();
+});

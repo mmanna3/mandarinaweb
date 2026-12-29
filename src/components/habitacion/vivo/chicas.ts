@@ -226,7 +226,7 @@ export function crearChicas(u: Uniformes, nuevoId: () => number, vapor: (p: THRE
   const curvas = [CAMINO_A, CAMINO_B].map((c) => new THREE.CatmullRomCurve3(c.map(([x, z]) => V(x, 0, z)), false, "centripetal"));
   // `q` es el avance, en segundos: 0 afuera, TOTAL sentadas. Irse es lo mismo, para atrás.
   let quieren = false, q = 0, t = 0, i = 0, desde = 0, ronda = 0, giros = [Math.PI, Math.PI], pasos = [0, 1.2], vapores = 0, mimando = false;
-  // La primera caricia a Pochi termina en ronroneo y la segunda, mal. Después, como caiga.
+  // La primera caricia a Pochi le gusta y la segunda, mal. Después, como caiga.
   let caricias = 0, caricia: { ronda: number; ataque: Ataque | null; lugar: THREE.Vector3; aviso: boolean } | null = null, ataque: Ataque | null = null;
   const inclina = { termo: 0, mate: 0 }, posTermo = V(), posMate = V(), AF = V(), giro = new THREE.Quaternion(), eje = V();
   const local = (c: Chica, p: THREE.Vector3) => c.grupo.worldToLocal(p.clone());
