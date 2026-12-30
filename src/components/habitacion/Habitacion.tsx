@@ -18,6 +18,9 @@ import { sacarPapel, type Papel } from "./papeles";
 import { Dibujo, Reproductor } from "./Reproductor";
 import { useMusica } from "./useMusica";
 import { Aa } from "./Aa";
+import { Diagnostico } from "./Diagnostico";
+import { pasearFoto } from "./pasearFoto";
+import { anotar, nivelDeHoy, vigilar } from "./salud";
 import { Landing } from "./Puerta";
 import { usePuerta } from "./usePuerta";
 import type { Cuarto, Estado } from "./vivo/cuarto";
@@ -32,6 +35,8 @@ type Lugar = "cuarto" | "discoteca" | "reproductor" | "letras" | "frasco" | "fot
 
 /** Las cuerdas de la guitarra en la imagen, en %. Salen de arte/salida/puntos.json. */
 const CUERDAS: [number[], number[]][] = [[[92.3, 17.741], [91.188, 40.268]], [[92.379, 17.735], [91.263, 40.3]], [[92.458, 17.728], [91.338, 40.332]], [[92.538, 17.722], [91.414, 40.364]], [[92.618, 17.716], [91.49, 40.396]], [[92.698, 17.71], [91.566, 40.428]]];
+/** Cuántas veces se prueba armar el cuarto en 3D, y cuánto se espera entre una y otra (milésimas). */
+const INTENTOS = 3, ESPERA = 1200;
 /** Una parte de la imagen, dada en fracciones: x, y, ancho y alto. */
 const parte = ([x, y, w, h]: number[]) => ({ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` });
 const INICIAL: Estado = { sobre: null, mano: null, acercado: false, instrumento: false, noche: false, viajando: false, agarrando: false, fuego: false, sinLampara: false, celuRoto: false, presenta: false, senal: null, consejo: false };
@@ -58,13 +63,37 @@ export default function Habitacion() {
   const [listo, setListo] = useState(false), [quieta, setQuieta] = useState(false);
   const [estado, setEstado] = useState(INICIAL);
 
-  // Todo lo que se mueve se carga aparte. Hasta entonces (o si no hay WebGL) se ve la foto de la habitación.
+  // Todo lo que se mueve se carga aparte. Hasta entonces (o si no hay WebGL) se ve la foto de la habitación, que en el celular se desliza igual.
+  const [intento, setIntento] = useState(0), [conFondo, setConFondo] = useState(false), foto3d = useRef<ReturnType<typeof pasearFoto>>(null), miraba = useRef<number>(undefined);
   useEffect(() => {
-    let cancelado = false;
+    if (listo) return;
+    const p = foto3d.current = pasearFoto(marco.current!, camara.current!, miraba.current);
+    return () => { miraba.current = p.centro(); p.destruir(); foto3d.current = null; };
+  }, [listo]);
+  useEffect(() => {
+    let cancelado = false, reloj = 0, soltarEspera = () => {};
+    const nivel = nivelDeHoy(), tela = lienzo.current!;
+    if (nivel === 2) { setQuieta(true); return; }
+    /** No arrancó, o el teléfono le sacó la placa de video: se arma de nuevo, más liviano, cuando haya alguien mirando. */
+    const otraVez = (que: string) => {
+      if (cancelado) return;
+      cancelado = true;
+      anotar(que);
+      miraba.current = vivo.current?.centro() ?? miraba.current;
+      vivo.current?.destruir(); vivo.current = null;
+      setListo(false); setConFondo(false); setEstado(INICIAL);
+      if (intento + 1 >= INTENTOS) { console.error("La habitación queda quieta:", que); setQuieta(true); return; }
+      const probar = () => { if (document.hidden) return; document.removeEventListener("visibilitychange", probar); reloj = window.setTimeout(() => setIntento(intento + 1), ESPERA); };
+      document.addEventListener("visibilitychange", probar);
+      soltarEspera = () => { document.removeEventListener("visibilitychange", probar); clearTimeout(reloj); };
+      probar();
+    };
+    const perdida = () => otraVez("se perdió la placa de video");
+    tela.addEventListener("webglcontextlost", perdida);
     import("./vivo/cuarto")
       .then(({ crearCuarto }) =>
         cancelado ? null : crearCuarto({
-          marco: marco.current!, camara: camara.current!, lienzo: lienzo.current!, cuerdas: CUERDAS, onEstado: setEstado, onFrasco: abrirFrasco, onEstante: (n) => { setCortados(n); setLugar("guillotina"); }, onBollo: (x, y) => { setBollo({ papel: sacarPapel(), desde: [x, y] }); setLugar("bollo"); }, onCelular: (x, y) => { setCelu([x, y]); setLugar("celular"); }, onLogro: gajos.gano, onOrdenar: gajos.borrar,
+          marco: marco.current!, camara: camara.current!, lienzo: lienzo.current!, cuerdas: CUERDAS, onEstado: setEstado, onFrasco: abrirFrasco, onEstante: (n) => { setCortados(n); setLugar("guillotina"); }, onBollo: (x, y) => { setBollo({ papel: sacarPapel(), desde: [x, y] }); setLugar("bollo"); }, onCelular: (x, y) => { setCelu([x, y]); setLugar("celular"); }, onLogro: gajos.gano, onOrdenar: gajos.borrar, centro: () => foto3d.current?.centro() ?? miraba.current, liviano: nivel > 0 || intento > 0,
           onTecla: (e) => {
             const p = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
             p.setAttribute("points", e.map((x) => x.join()).join(" "));
@@ -80,9 +109,9 @@ export default function Habitacion() {
         if (__PRUEBAS__) Object.assign(window, { cuarto: c });
         setListo(true);
       })
-      .catch((e) => { console.error("La habitación queda quieta:", e); setQuieta(true); });
-    return () => { cancelado = true; vivo.current?.destruir(); vivo.current = null; };
-  }, []);
+      .catch((e) => otraVez(String(e)));
+    return () => { cancelado = true; tela.removeEventListener("webglcontextlost", perdida); soltarEspera(); vivo.current?.destruir(); vivo.current = null; };
+  }, [intento]);
 
   // Al volver a la habitación, el foco queda en el objeto que se había abierto.
   useEffect(() => {
@@ -104,9 +133,14 @@ export default function Habitacion() {
   const titulo = actual && (LETRAS.find((l) => l.cancion === actual.cancion)?.titulo ?? actual.titulo);
   // Con la landing adelante no se baja la canción ni se dibuja el cuarto: recién al apoyar el dedo en la puertita.
   const tapada = puerta.tapa && !cruza, temprano = useRef(false);
+  useEffect(() => { if (!tapada) return vigilar(); }, [tapada]);
   useEffect(() => { if (motor && temprano.current) { temprano.current = false; motor.tocaronAntes(); } }, [motor]);
   useEffect(() => { if (!motor || tapada) return; const t = setTimeout(motor.ambientar, listo ? 0 : 6000); return () => clearTimeout(t); }, [listo, motor, tapada]);
   useEffect(() => vivo.current?.tapar(tapada), [listo, tapada]);
+  const [premio, setPremio] = useState<{ logro: Logro; habia: number } | null>(null);
+  // Con otra escena 3D adelante, el cuarto suelta la memoria que usa para dibujarse: en un teléfono, las dos juntas son mucho.
+  const otraEscena = !!premio || lugar === "frasco" || lugar === "guillotina";
+  useEffect(() => vivo.current?.atras(otraEscena), [listo, otraEscena]);
   // El disco y el brazo del tocadiscos siguen lo que suena.
   useEffect(() => { if (motor) vivo.current?.surcos(motor.surco); }, [motor, listo]);
   useEffect(() => { if (disco && puesto) vivo.current?.musica({ tapa: tapa(disco), gira: sonando, pua: sonando, descansa: fase === "espera" || fase === "cambio" }); }, [disco, puesto, fase, sonando, listo]);
@@ -124,7 +158,7 @@ export default function Habitacion() {
   useEffect(() => motor?.bajar(otroSonido), [otroSonido, motor]);
 
   // El gajo ganado espera a que haya alguien mirando y a que no se esté fumando, viajando ni arrastrando algo.
-  const [premio, setPremio] = useState<{ logro: Logro; habia: number } | null>(null), [mirando, setMirando] = useState(true);
+  const [mirando, setMirando] = useState(true);
   useEffect(() => { const f = () => setMirando(!document.hidden); f(); document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f); }, []);
   const { pendiente, vistos } = gajos;
   useEffect(() => {
@@ -177,11 +211,12 @@ export default function Habitacion() {
     <main inert={puerta.tapa} className={`habitacion${tapada ? " tapada" : ""} en-${lugar}${sonando ? " suena" : ""}${premio ? " con-gajo" : ""}`}>
       <h1 className="solo-lectores">Mandarina Extrema</h1>
 
-      <div ref={marco} className={`cuarto${listo ? " esta-vivo" : ""}`} inert={lugar !== "cuarto" || !!premio}>
+      <div className="mirador">
+      <div ref={marco} className={`cuarto${listo ? " esta-vivo" : ""}${conFondo ? " con-fondo" : ""}`} inert={lugar !== "cuarto" || !!premio}>
         <div ref={camara} className="cuarto__camara">
         <img className="cuarto__img" src="/habitacion/habitacion.webp" alt="Un living de noche, con luz cálida: un ventanal con cortinas, un sillón verde, un tocadiscos con vinilos, una biblioteca llena, una tele vieja, plantas, un teclado Casio, Pochi, una gata blanca y negra, echada en el sillón, un pizarrón, tres fotitos de la banda, un cuadro de Los Beatles y una guitarra criolla en la pared, un celular apoyado al lado del tocadiscos, y hojas de cuaderno, una birome, un mate, mandarinas y un cenicero con un porro prendido en el piso." width={2560} height={1440} />
         {listo && <>
-          <img className="cuarto__fondo" src="/habitacion/dia.webp" alt="" />
+          <img className="cuarto__fondo" src="/habitacion/dia.webp" alt="" onLoad={(e) => { void e.currentTarget.decode().catch(() => {}).then(() => setConFondo(true)); }} />
           <img className="cuarto__fondo cuarto__detalle" src="/habitacion/detalle-dia.webp" alt="" />
           <img className="cuarto__fondo cuarto__noche" src="/habitacion/noche.webp" alt="" />
           <img className="cuarto__fondo cuarto__noche cuarto__detalle" src="/habitacion/detalle-noche.webp" alt="" />
@@ -208,8 +243,8 @@ export default function Habitacion() {
         </svg>}
         {titulo && <TituloCuaderno titulo={titulo} />}
         {senal?.cenicero && <div className="cenicero" aria-hidden="true" />}
-        <canvas ref={lienzo} className="cuarto__vivo" aria-hidden="true" />
-        <svg ref={cuerdas} className="cuerdas" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <canvas key={intento} ref={lienzo} className="cuarto__vivo" aria-hidden="true" />
+        <svg ref={cuerdas} className="cuerdas cuerdas--guitarra" viewBox="90 16 4 26" preserveAspectRatio="none" aria-hidden="true">
           {CUERDAS.map(([a, b], i) => <line key={i} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />)}
         </svg>
         <svg ref={teclas} className="cuerdas teclas" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" />
@@ -248,9 +283,10 @@ export default function Habitacion() {
         ))}
         </div>
       </div>
+      </div>
 
       {/* El nombre de la canción con la que se entra, mientras el disco sale de su estuche. */}
-      {listo && titulo && <p className={`va-a-sonar${estado.presenta ? " se-ve" : ""}`} aria-hidden={!estado.presenta}><Tinta texto={titulo} n={1} /></p>}
+      {listo && titulo && <p className={`va-a-sonar${estado.presenta ? " se-ve" : ""}`} aria-hidden={!estado.presenta || !!premio}><Tinta texto={titulo} n={1} /></p>}
 
       {listo && lugar === "cuarto" && !premio && (
         <>
@@ -301,6 +337,7 @@ export default function Habitacion() {
 
       {premio && <Gajo key={premio.logro} {...premio} total={gajos.total} onEncaja={gajos.visto} onFin={() => setPremio(null)} />}
 
+      <Diagnostico cuarto={listo ? "anda" : quieta ? "quedó la foto" : "cargando"} />
       <div className="controles">
         {(lugar === "letras" || lugar === "bollo" || lugar === "escritos") && <Aa />}
         {silencio}

@@ -223,6 +223,18 @@ test("mientras el primer disco sale de su estuche se lee qué canción va a sona
   await expect(cartel).toBeHidden();
 });
 
+test("mientras se festeja un gajo no se ve el nombre de la canción", async ({ page }) => {
+  await entrar(page);
+  const cartel = page.locator(".va-a-sonar");
+  await tocarPared(page);
+  await expect(cartel).toHaveClass(/se-ve/);
+  await page.evaluate(() => window.gajos.ganar("mate"));
+  await expect(page.locator(".gajo")).toBeVisible();
+  await page.locator(".va-a-sonar").evaluate((e) => e.classList.add("se-ve")); // aunque justo se esté mostrando
+  await expect(cartel).toBeHidden();
+  await expect(page.locator(".titulo-cuaderno")).toBeHidden();
+});
+
 test("el celular se raja si se cae, pero anda", async ({ page }) => {
   await entrar(page);
   const { width: w, height: h } = page.viewportSize()!, donde = async () => (await mirar(page)).moviles.find((m) => m.id === "celu")!.xy, [x, y] = await donde();
@@ -419,7 +431,7 @@ for (const { donde, parado } of [{ donde: "en la compu", parado: false }, { dond
   const boton = (page: Page, cual: "siguiente" | "anterior") => page.getByRole("button", { name: `Hoja ${cual}` });
   /** Con la hoja quieta, solo está lo que se lee: un texto por página, y ninguno al revés. */
   const limpio = async (page: Page) => {
-    await expect.poll(async () => (await aLaVista(page)).filter((t) => !t.seLee || !t.deFrente)).toEqual([]);
+    await expect.poll(async () => (await aLaVista(page)).filter((t) => !t.seLee || !t.deFrente), { intervals: [100] }).toEqual([]); // son decenas de hojas: mirando cada un segundo no alcanza el tiempo
     const textos = await aLaVista(page);
     expect(textos.length).toBeGreaterThan(0);
     expect(textos.length).toBeLessThanOrEqual(2);

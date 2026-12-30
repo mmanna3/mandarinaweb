@@ -14,7 +14,7 @@ La web de la banda: un living ilustrado en 3D donde casi todo se puede tocar. El
 - Hablar y escribir todo en español rioplatense: la web, el código, los commits y los documentos.
 - Idea abierta ("¿cómo podríamos…?"): plantear opciones en multiple choice antes de programar. Pedido concreto: hacerlo directo.
 - Se trabaja en `main`, sin ramas, salvo que se pida otra cosa.
-- **Un push a `main` publica la web** (Cloudflare no espera a los tests). Commit y push, solo cuando se pide.
+- **Un push a `main` publica la web** si pasan las pruebas rápidas (tipos, lógica y memoria); las largas avisan después. Commit y push, solo cuando se pide.
 - El repositorio es público: ningún dato personal, y nada de `masters/`, que son los audios originales.
 
 ## No tocar sin que lo pidan
@@ -27,6 +27,8 @@ La web de la banda: un living ilustrado en 3D donde casi todo se puede tocar. El
 
 - Quieto, el cuarto casi no dibuja: solo se rehace la zona que cambia (`zonasVivas`, en `vivo/cuarto.ts`). Devolver `mueve = true` redibuja todo; usarlo solo mientras algo se mueve de verdad.
 - Nada de animaciones CSS sin fin, `backdrop-filter`, ni `:has()` sobre el cuarto.
+- Nada invisible del tamaño del cuarto: en el iPhone cada capa entera son 31 MB, y sin memoria Safari cierra la página ("Memoria", en el README).
+- Si se suma una imagen, una escena 3D o algo que tape el cuarto, correr `npm run memoria`: si se pasa del tope, no se publica.
 - Si se suma algo que se mueve solo, medirlo con `npm run consumo` antes y después.
 
 ## Probar antes de dar algo por terminado

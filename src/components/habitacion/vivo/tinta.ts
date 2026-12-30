@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import { REVELADO } from "./color.js";
+import { muestras } from "./nitidez";
 
 /** Dibuja una escena suelta (el frasco, los gajos) con el mismo revelado y la misma línea de tinta que el cuarto. Hay que crearlo con todo ya puesto en la escena. */
 export function crearTinta(r: THREE.WebGLRenderer, escena: THREE.Scene) {
-  const tColor = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), tTrazos = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), res = new THREE.Vector2(1, 1);
+  const tColor = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: muestras() }), tTrazos = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), res = new THREE.Vector2(1, 1);
   const cambios: { o: THREE.Mesh; m: THREE.Material | THREE.Material[]; t: THREE.Material | null }[] = [];
   let id = 0;
   escena.traverse((o) => {

@@ -1,6 +1,6 @@
 /* El celular del cuarto en primer plano. */
 .celular { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(24, 12, 5, 0.6); animation: aparecer 0.3s; }
-.en-celular .cuarto { filter: blur(3px); }
+.en-celular .mirador { filter: blur(3px); }
 .celular__aparato { --alto: min(calc(86 * var(--vh)), calc(162 * var(--vw)), 760px); position: relative; height: var(--alto); aspect-ratio: 100 / 204; padding: calc(var(--alto) * 0.05) calc(var(--alto) * 0.0155); border: 2.5px solid #120b07; border-radius: calc(var(--alto) * 0.056) calc(var(--alto) * 0.062) calc(var(--alto) * 0.054) calc(var(--alto) * 0.06); background: #2b221d; box-shadow: inset 0 0 0 2px #4d3f36, 0 30px 70px rgba(10, 4, 0, 0.7); }
 /* El parlantito y los botones del costado. */
 .celular__aparato::before { content: ""; position: absolute; left: 50%; top: calc(var(--alto) * 0.023); width: 17%; height: 4px; translate: -50% 0; border-radius: 4px; background: #0f0906; }

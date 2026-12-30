@@ -1,0 +1,51 @@
+name: Pruebas rápidas
+
+# Lo mínimo para publicar, en unos minutos: tipos, lógica y memoria. Las largas están en pruebas.yml.
+on:
+  push:
+    branches-ignore: [main, publicada]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rapidas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  logica:
+    name: Tipos y lógica
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run tipos
+      - run: npm test
+
+  memoria:
+    name: Memoria
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run memoria
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informe-memoria
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7

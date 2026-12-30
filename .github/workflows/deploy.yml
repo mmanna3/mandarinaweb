@@ -7,19 +7,31 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: "pages"
-  cancel-in-progress: false
 
 jobs:
+  rapidas:
+    uses: ./.github/workflows/rapidas.yml
+
   pruebas:
     uses: ./.github/workflows/pruebas.yml
 
+  # Cloudflare publica la rama `publicada`, no main: acá se la pone al día cuando pasan las pruebas rápidas. Las largas siguen corriendo.
+  publicar:
+    name: Publicar
+    needs: rapidas
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Si mientras tanto se publicó algo más nuevo, ya está. Si no se pudo por otra cosa, falla.
+      - run: |
+          git push origin HEAD:refs/heads/publicada || { git fetch origin publicada && git merge-base --is-ancestor HEAD FETCH_HEAD; }
+
   build:
-    needs: pruebas
+    needs: [rapidas, pruebas]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -31,6 +43,12 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

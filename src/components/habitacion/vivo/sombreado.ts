@@ -10,9 +10,15 @@ async function datos(url: string) {
   return createImageBitmap(await r.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
 }
 
+/** Cuando la imagen ya está en la placa, se suelta la copia que queda en la memoria: en el teléfono son decenas de MB. Si la placa se pierde, el cuarto se arma de nuevo entero. */
+export function soltarCopia<T extends THREE.Texture>(t: T) {
+  t.onUpdate = () => { const i = t.image as ImageBitmap | HTMLCanvasElement; t.onUpdate = null; if ("close" in i) i.close(); else i.width = i.height = 0; };
+  return t;
+}
+
 async function profundidad(url: string) {
-  const t = new THREE.Texture(await datos(url));
-  Object.assign(t, { flipY: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, needsUpdate: true });
+  const t = soltarCopia(new THREE.Texture(await datos(url)));
+  Object.assign(t, { format: THREE.RGFormat, flipY: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, needsUpdate: true });
   return t;
 }
 
@@ -23,11 +29,12 @@ async function luz(url: string) {
   c.height = img.height;
   const g = c.getContext("2d", { willReadFrequently: true })!;
   g.drawImage(img, 0, 0);
-  const o = g.getImageData(0, 0, img.width, img.height).data, d = new Uint8Array(nx * ny * nz * 6 * 4);
+  img.close();
+  const o = g.getImageData(0, 0, c.width, c.height).data, d = new Uint8Array(nx * ny * nz * 6 * 4);
   for (let f = 0; f < 6; f++)
     for (let k = 0; k < nz; k++)
       for (let j = 0; j < ny; j++) {
-        const desde = ((f * ny + j) * img.width + k * nx) * 4;
+        const desde = ((f * ny + j) * c.width + k * nx) * 4;
         d.set(o.subarray(desde, desde + nx * 4), nx * (j + ny * (k + nz * f)) * 4);
       }
   const t = new THREE.Data3DTexture(d, nx, ny, nz * 6);

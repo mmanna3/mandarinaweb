@@ -11,6 +11,8 @@
     "test": "vitest run",
     "test:navegador": "playwright test",
     "test:consumo": "playwright test --grep @consumo",
+    "memoria": "playwright test --grep @memoria",
+    "memoria:iphone": "PRUEBAS=1 astro build --outDir .pruebas && node pruebas/memoria-iphone.mjs",
     "consumo": "node pruebas/consumo.mjs"
   },
   "dependencies": {

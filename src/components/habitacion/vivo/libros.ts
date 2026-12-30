@@ -22,17 +22,18 @@ function renglones(texto: string, n: number) {
   return mejor;
 }
 
-/** Todos los lomos en una sola textura. Devuelve también dónde quedó cada uno. */
-export async function dibujarLomos() {
+/** Todos los lomos en una sola textura. `chica`: la mitad de lado, un cuarto de memoria. Devuelve también dónde quedó cada uno. */
+export async function dibujarLomos(chica = false) {
   const mandarina = new Image();
   mandarina.src = "/habitacion/mandarina.webp";
   const estilo = getComputedStyle(document.documentElement);
   const fuentes = { fina: estilo.getPropertyValue("--font-archivo") || "Arial Narrow", epica: estilo.getPropertyValue("--font-cinzel") || "Georgia", clasica: "Georgia, serif" };
   await Promise.all([document.fonts.load(`700 40px ${fuentes.fina}`), document.fonts.load(`600 40px ${fuentes.epica}`)]).catch(() => {});
   await mandarina.decode().catch(() => {});
-  const L = 2048, ALTO = 500, c = document.createElement("canvas");
-  c.width = c.height = L;
+  const L = 2048, ALTO = 500, k = chica ? 0.5 : 1, c = document.createElement("canvas");
+  c.width = c.height = L * k;
   const g = c.getContext("2d")!, donde = new Map<string, [number, number, number, number]>();
+  g.scale(k, k);
   let x = 0, y = 0;
   LIBROS.forEach((l, i) => {
     const w = Math.round((ALTO * l.grosor) / l.alto);

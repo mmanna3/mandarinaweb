@@ -1,0 +1,41 @@
+name: Memoria en iPhone
+
+# A las 3 de la mañana de Argentina, si en el último día hubo cambios. No frena nada: si falla, GitHub avisa por mail.
+# Si pasan 60 días sin cambios en el repositorio, GitHub la apaga: se vuelve a prender en la pestaña Actions.
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cambios:
+    name: ¿Hubo cambios?
+    runs-on: ubuntu-latest
+    outputs:
+      hubo: ${{ steps.mirar.outputs.hubo }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Una hora de más: GitHub no siempre arranca en punto.
+      - id: mirar
+        run: |
+          if [ "${{ github.event_name }}" = workflow_dispatch ] || [ -n "$(git log --since='25 hours ago' --format=%h)" ]; then echo "hubo=si" >> "$GITHUB_OUTPUT"; fi
+
+  iphone:
+    name: Safari en un iPhone simulado
+    needs: cambios
+    if: needs.cambios.outputs.hubo == 'si'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run memoria:iphone

@@ -29,6 +29,9 @@
 
 /* ───────────── La habitación ───────────── */
 
+/* Lo que se ve del cuarto. Los desenfoques van acá y no en `.cuarto`: en el celular el cuarto mide casi cuatro pantallas, y desenfocarlo entero le saca al teléfono cientos de MB. */
+.mirador { position: absolute; inset: 0; overflow: hidden; transition: filter 0.8s; animation: encender 1.6s ease-out; }
+
 /* Cubre la pantalla en 16:9. Si sobra alto se recorta de arriba: las hojas del piso siempre se ven. */
 .cuarto {
   position: absolute;
@@ -38,16 +41,18 @@
   aspect-ratio: 16 / 9;
   translate: -50% 0;
   transform-origin: 59% 60%;
-  transition: transform 1s cubic-bezier(0.6, 0, 0.2, 1), filter 0.8s;
-  animation: encender 1.6s ease-out;
+  transition: transform 1s cubic-bezier(0.6, 0, 0.2, 1);
 }
 
-.en-discoteca .cuarto { filter: brightness(0.75); }
-.en-letras .cuarto { transform-origin: 52% 92%; transform: scale(1.75); filter: brightness(0.7) blur(4px); }
+.en-discoteca .mirador { filter: brightness(0.75); }
+.en-letras .cuarto { transform-origin: 52% 92%; transform: scale(1.75); }
+.en-letras .mirador { filter: brightness(0.7) blur(4px); }
 
-.en-frasco .cuarto { filter: brightness(0.4) blur(5px); }
+.en-frasco .mirador { filter: brightness(0.4) blur(5px); }
 .en-frasco .va-a-sonar { visibility: hidden; }
-.en-foto .cuarto { filter: blur(3px); }
+/* Mientras se festeja un gajo no se lee ninguna canción atrás. */
+.con-gajo :is(.va-a-sonar, .titulo-cuaderno) { visibility: hidden; transition: none; }
+.en-foto .mirador { filter: blur(3px); }
 
 /* Con la landing adelante, nada se mueve. */
 .tapada * { animation-play-state: paused !important; }
@@ -56,6 +61,8 @@
 .cuarto__camara { position: absolute; inset: 0; transform-origin: 0 0; }
 /* Alejado del todo sobra lugar: lo que se mueve no sale del cuarto. */
 .cuarto__camara.de-lejos { clip-path: inset(0); }
+/* Ya tapada por las del cuarto en vivo: sin esto queda en la memoria una pantalla entera de más. */
+.esta-vivo.con-fondo .cuarto__img { visibility: hidden; }
 .cuarto__img { display: block; width: 100%; height: 100%; max-width: none; }
 .cuarto img { pointer-events: none; -webkit-user-drag: none; }
 
@@ -97,25 +104,28 @@
 @keyframes estrella { 0%, 100% { opacity: 0.8; scale: 1; } 22% { opacity: 0.3; scale: 0.8; } 38% { opacity: 0.95; scale: 1.15; } 55% { opacity: 0.45; scale: 0.88; } 74% { opacity: 1; scale: 1.2; } }
 @keyframes destello { 0%, 80%, 100% { opacity: 0; scale: 0.2; rotate: 0deg; } 87% { opacity: 0.95; scale: 1; rotate: 12deg; } 91% { opacity: 0.4; scale: 0.6; } 94% { opacity: 0.8; scale: 0.85; rotate: 20deg; } }
 .cuerdas { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; pointer-events: none; }
+/* Las de la guitarra están siempre, así que ocupan solo su lugar; las teclas, si no se toca ninguna, no están. */
+.cuerdas--guitarra { inset: auto; left: 90%; top: 16%; width: 4%; height: 26%; }
+.teclas:empty { display: none; }
 .cuerdas line { stroke: #ffeec2; stroke-width: 1.2px; vector-effect: non-scaling-stroke; opacity: 0; }
 
 .teclas polygon { fill: rgba(120, 45, 10, 0.55); }
 
 .tele__brillo {
   position: absolute;
-  inset: 0;
+  left: 10.5%; top: 75.9%; width: 6.7%; height: 9.5%; /* justo la pantalla: del tamaño del cuarto pesaría 31 MB en el iPhone */
   z-index: 1;
-  clip-path: polygon(10.55% 77.59%, 16.78% 75.97%, 17.09% 83.47%, 10.93% 85.3%);
-  background: repeating-linear-gradient(rgba(20, 8, 0, 0.22) 0 1px, transparent 1px 4px), linear-gradient(transparent 40%, rgba(255, 250, 225, 0.5) 50%, transparent 60%) 0 0 / 100% 24%;
+  clip-path: polygon(0.75% 17.79%, 93.73% 0.74%, 98.36% 79.68%, 6.42% 98.95%);
+  background: repeating-linear-gradient(rgba(20, 8, 0, 0.22) 0 1px, transparent 1px 4px), linear-gradient(transparent 40%, rgba(255, 250, 225, 0.5) 50%, transparent 60%) 0 0 / 100% 252.6%;
   pointer-events: none;
   animation: tele 5s linear infinite;
 }
 @keyframes tele {
-  from { background-position: 0 0, 0 70%; opacity: 0.8; }
+  from { background-position: 0 0, 0 156.6%; opacity: 0.8; }
   30% { opacity: 0.55; }
   33% { opacity: 1; }
   36% { opacity: 0.6; }
-  to { background-position: 0 12px, 0 120%; opacity: 0.8; }
+  to { background-position: 0 12px, 0 -105.5%; opacity: 0.8; }
 }
 
 @keyframes encender {
@@ -228,28 +238,22 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .objeto--letras { left: 34%; top: 83.5%; width: 37.5%; height: 14.5%; }
 .objeto--tele { left: 8.8%; top: 69%; width: 12.6%; height: 27%; }
 
-.resalte {
-  position: absolute;
-  inset: 0;
-  background: url("/habitacion/dia.webp") 0 0 / 100% 100%;
-  filter: brightness(1.32) saturate(1.08);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.35s;
-}
-.resalte--discoteca { mask: url("/habitacion/mascara-discoteca.webp") 0 0 / 100% 100%; }
-.resalte--letras { mask: url("/habitacion/mascara-hojas.webp") 0 0 / 100% 100%; }
-.resalte--tele { mask: url("/habitacion/mascara-tele.webp") 0 0 / 100% 100%; }
-.objeto:hover + .resalte, .objeto:focus-visible + .resalte { opacity: 1; }
+/* El pedazo del cuarto que ocupa cada cosa (izquierda, arriba, ancho y alto, en %), y la imagen corrida para que coincida. Apagado no está: en el iPhone, una capa invisible del tamaño del cuarto son 31 MB. */
+.resalte, .reflejo { position: absolute; left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); width: calc(var(--w) * 1%); height: calc(var(--h) * 1%); --donde: calc(var(--x) / (100 - var(--w)) * 100%) calc(var(--y) / (100 - var(--h)) * 100%) / calc(10000% / var(--w)) calc(10000% / var(--h)); pointer-events: none; }
+.resalte { background: url("/habitacion/dia.webp") var(--donde); filter: brightness(1.32) saturate(1.08); opacity: 0; visibility: hidden; transition: opacity 0.35s, visibility 0.35s; }
+.resalte--discoteca, .reflejo--tocadiscos { --x: 47.5; --y: 46; --w: 12; --h: 9.5; mask: url("/habitacion/mascara-discoteca.webp") var(--donde); }
+.resalte--letras, .reflejo--letras { --x: 33; --y: 85; --w: 38.5; --h: 13.5; mask: url("/habitacion/mascara-hojas.webp") var(--donde); }
+.resalte--tele { --x: 8.2; --y: 60; --w: 14; --h: 37; mask: url("/habitacion/mascara-tele.webp") var(--donde); }
+.objeto:hover + .resalte, .objeto:focus-visible + .resalte { opacity: 1; visibility: visible; }
 
 /* El reflejo que cruza lo que se señala, como el de la puertita de la landing. Pasa una vez y no queda nada andando. */
-.reflejo { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.reflejo--letras { mask: url("/habitacion/mascara-hojas.webp") 0 0 / 100% 100%; --de: 33%; --a: 75%; --ancho: 10%; }
-.reflejo--tocadiscos { mask: url("/habitacion/mascara-discoteca.webp") 0 0 / 100% 100%; --de: 43%; --a: 66%; --ancho: 7%; }
+.reflejo { overflow: hidden; }
+.reflejo--letras { --de: 0%; --a: 109%; --ancho: 26%; }
+.reflejo--tocadiscos { --de: -37%; --a: 154%; --ancho: 58%; }
 .reflejo i { position: absolute; left: 0; top: 0; width: 100%; height: 100%; animation: cruzar 1.35s cubic-bezier(0.4, 0.1, 0.6, 0.9) both; }
 .reflejo i::before { content: ""; position: absolute; left: 0; top: -10%; width: var(--ancho); height: 120%; translate: -50% 0; rotate: 14deg; background: linear-gradient(90deg, transparent 0, rgba(255, 246, 214, 0.95) 32%, transparent 62%, transparent 74%, rgba(255, 246, 214, 0.9) 80%, transparent 88%); }
 /* Además se ilumina entero, como al pasar el mouse: el papel es casi tan claro como el reflejo. */
-.resalte--brilla { animation: iluminar 1.45s ease-in-out both; }
+.resalte--brilla { visibility: visible; animation: iluminar 1.45s ease-in-out both; }
 /* El cenicero está pintado en el fondo: brilla y se menea una copia, por debajo del porro. */
 .cenicero { position: absolute; left: 66.33%; top: 79.76%; width: 2.92%; height: 2.76%; border-radius: 50%; background: url("/habitacion/dia.webp") 68.33% 82.02% / 3424.7% 3623.2%; filter: brightness(1.9) saturate(1.1); box-shadow: 0 0 0.9cqw 0.15cqw rgba(255, 225, 150, 0.75); opacity: 0; pointer-events: none; animation: iluminar 1.45s ease-in-out both, menear 0.75s ease-out; }
 @keyframes menear { 15% { transform: translateY(-7%) rotate(-4deg); } 35% { transform: rotate(3deg); } 55% { transform: rotate(-2deg); } 75% { transform: rotate(1deg); } }
@@ -287,6 +291,8 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .foto__paso--antes { left: calc(3 * var(--vw)); }
 .foto__paso--despues { right: calc(3 * var(--vw)); }
 @keyframes revelar-foto { from { transform: scale(0.12) translate(-6%, -60%) rotate(9deg); opacity: 0.3; } }
+
+.diagnostico { position: absolute; z-index: 40; left: 8px; right: 8px; bottom: 8px; padding: 10px 12px; background: rgba(0, 0, 0, 0.86); color: #fff; font: 12px/1.45 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; }
 
 /* El nombre de la canción con la que se entra, debajo del estuche (`enPrimerPlano`, en vivo/cuarto.ts). */
 .va-a-sonar { position: absolute; z-index: 5; left: 50%; top: calc(70 * var(--vh)); width: max-content; max-width: calc(88 * var(--vw)); padding: 6px 30px 12px; background: #efdfb6; color: #3a1f10; font: 400 clamp(38px, 7vmin, 66px)/1 var(--font-birome), cursive; text-align: center; box-shadow: 0 12px 30px rgba(20, 8, 0, 0.55); pointer-events: none; opacity: 0; visibility: hidden; transform: translate(-50%, 24px) rotate(1.5deg) scale(0.9); transition: opacity 0.5s 0.7s, transform 0.5s 0.7s, visibility 0s 1.2s; }
@@ -387,11 +393,11 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .habitacion:not(.en-cuarto, .con-gajo) :is(.gajos, .reiniciar), .con-gajo .reiniciar { opacity: 0; pointer-events: none; }
 @keyframes gajo-suma { 0% { scale: 1; } 25% { scale: 1.9; rotate: -9deg; color: #c2480a; } 60% { scale: 0.92; rotate: 3deg; } 100% { scale: 1; } }
 
-.con-gajo .cuarto { filter: brightness(0.38) blur(6px); }
+.con-gajo .mirador { filter: brightness(0.38) blur(6px); }
 .gajo { position: fixed; inset: 0; z-index: 25; overflow: hidden; cursor: default; background: radial-gradient(circle at 50% 54%, rgba(120, 52, 8, 0.35), rgba(20, 9, 3, 0.62) 70%); animation: aparecer 0.45s; transition: opacity 0.5s; }
 .gajo.se-va { opacity: 0; }
 .gajo canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.gajo__rayos { position: absolute; left: 50%; top: 52%; width: 150vmax; aspect-ratio: 1; translate: -50% -50%; opacity: 0; background: repeating-conic-gradient(rgba(255, 186, 84, 0.2) 0 9deg, transparent 9deg 20deg); mask: radial-gradient(circle, #000 4%, transparent 36%); animation: gajo-rayos 1s 0.5s forwards, girar 46s linear infinite; }
+.gajo__rayos { position: absolute; left: 50%; top: 52%; width: 108vmax; aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; opacity: 0; background: repeating-conic-gradient(rgba(255, 186, 84, 0.2) 0 9deg, transparent 9deg 20deg); mask: radial-gradient(circle, #000 4%, transparent 50%); animation: gajo-rayos 1s 0.5s forwards, girar 46s linear infinite; }
 .esta-completa .gajo__rayos { background: repeating-conic-gradient(rgba(255, 196, 92, 0.42) 0 9deg, transparent 9deg 20deg); }
 @keyframes gajo-rayos { from { opacity: 0; scale: 0.3; } to { opacity: 1; scale: 1; } }
 .gajo__texto { position: absolute; left: 0; right: 0; top: 6.5%; text-align: center; color: #fbeecb; font-family: var(--font-birome), cursive; }
@@ -408,8 +414,8 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 @keyframes latir { to { opacity: 0.45; } }
 .gajo--lista { cursor: pointer; background: rgba(20, 9, 3, 0.66); }
 .gajo--lista canvas { left: -17%; }
-.en-gajos .cuarto { filter: brightness(0.45) blur(6px); }
-.en-guillotina .cuarto { filter: brightness(0.4) blur(5px); }
+.en-gajos .mirador { filter: brightness(0.45) blur(6px); }
+.en-guillotina .mirador { filter: brightness(0.4) blur(5px); }
 .lista-gajos { position: absolute; left: 60%; top: 50%; translate: 0 -50%; width: min(430px, calc(36 * var(--vw))); max-height: calc(84 * var(--vh)); overflow: auto; padding: 24px 30px 26px; background: #efdfb6; color: #3a1f10; rotate: 1deg; cursor: default; font: 400 29px/1.1 var(--font-birome), cursive; box-shadow: 0 16px 34px rgba(20, 8, 0, 0.55); animation: gajo-logro 0.5s 0.15s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
 .lista-gajos h2 { margin-bottom: 14px; font: inherit; font-size: 42px; -webkit-text-stroke: 0.7px; }
 .lista-gajos li { position: relative; padding: 6px 0 6px 30px; }
@@ -652,7 +658,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 /* ───────────── El bollo de papel ───────────── */
 
 .bollo, .escritos { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(24, 12, 5, 0.6); animation: aparecer 0.3s; }
-.en-bollo .cuarto, .en-escritos .cuarto { filter: blur(3px); }
+.en-bollo .mirador, .en-escritos .mirador { filter: blur(3px); }
 .bollo__hoja {
   /* Entra entera a lo alto y a lo ancho: cada letra mide menos de 0,4 de renglón. */
   --r: calc(var(--k, 1) * clamp(17px, calc((100 * var(--vh) - 170px) / var(--renglones)), min(30px, calc((88 * var(--vw) - 120px) / (var(--columnas) * var(--largo) * 0.4 + 2)))));

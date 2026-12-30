@@ -269,3 +269,54 @@ test.describe("en la compu", () => {
     await expect(page.locator(".landing")).toHaveCount(0);
   });
 });
+
+/** Dónde está la vista cuando solo hay foto: cuánto se corrió la imagen. */
+const corrida = (page: Page) => page.locator(".cuarto__camara").evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).e);
+
+test("si el 3D no arranca queda la foto, y se desliza igual", async ({ context }) => {
+  test.setTimeout(60_000);
+  const page = await context.newPage(); // los errores acá son lo esperado
+  await page.addInitScript(() => { const de = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, t: string, ...a: unknown[]) { return /webgl/.test(t) ? null : de.call(this, t, ...a as []); } as typeof de; });
+  await page.goto("/?diagnostico");
+  await expect(page.locator(".diagnostico")).toContainText("cuarto: quedó la foto", { timeout: 40_000 });
+  await expect(page.locator(".diagnostico")).toContainText("3D NO");
+  await puertita(page).tap();
+  await expect(page.locator(".landing")).toHaveCount(0);
+  const d = await dedos(page), antes = await corrida(page);
+  await d.arrastrar([330, 150], [130, 150]);
+  await expect.poll(() => corrida(page)).toBeLessThan(antes - 250); // la biblioteca
+  await expect(page.locator(".habitacion")).toHaveClass(/en-cuarto/); // y no abrió nada
+  await page.close();
+});
+
+test("si el teléfono le saca la placa de video, el cuarto se arma de nuevo mirando al mismo lado", async ({ page }) => {
+  test.setTimeout(process.env.CI ? 240_000 : 60_000);
+  await llegar(page);
+  const d = await dedos(page);
+  await d.arrastrar([330, 150], [130, 150]);
+  await parada(page).toBeCloseTo(BIBLIOTECA, 3);
+  await page.locator(".cuarto__vivo").evaluate((c: HTMLCanvasElement) => c.getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext());
+  await expect(page.locator(".cuarto.esta-vivo")).toHaveCount(0);
+  await expect(page.locator(".cuarto.esta-vivo")).toHaveCount(1, { timeout: process.env.CI ? 90_000 : 20_000 });
+  expect(await page.locator(".cuarto__vivo").evaluate((c: HTMLCanvasElement) => c.getContext("webgl2")!.isContextLost())).toBe(false);
+  await parada(page).toBeCloseTo(BIBLIOTECA, 3);
+});
+
+test("si la visita anterior se cerró de golpe, esta va más liviana; irse bien no cuenta", async ({ page }) => {
+  await abrir(page);
+  const salud = () => page.evaluate(() => JSON.parse(localStorage.getItem("mandarina:salud:v1") ?? "{}").nivel ?? 0);
+  await puertita(page).tap();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("mandarina:andando:v1"))).toBe("1");
+  await abrir(page);
+  expect(await salud()).toBe(0);
+  await page.evaluate(() => localStorage.setItem("mandarina:andando:v1", "1")); // como si el teléfono la hubiera cerrado
+  await abrir(page);
+  await expect.poll(salud).toBe(1);
+});
+
+test("en el cuarto hay pocas capas enteras: en el iPhone cada una son 31 MB", async ({ page }) => {
+  await llegar(page);
+  await expect(page.locator(".cuarto.con-fondo")).toHaveCount(1);
+  const enteras = await page.locator(".cuarto__camara").evaluate((c) => [...c.querySelectorAll("*")].filter((e) => { const b = e.getBoundingClientRect(), t = c.getBoundingClientRect(); return b.width > t.width * 0.6 && b.height > t.height * 0.6 && getComputedStyle(e).visibility !== "hidden"; }).map((e) => e.getAttribute("class")));
+  expect(enteras).toEqual(["cuarto__fondo", "titulo-cuaderno"]);
+});

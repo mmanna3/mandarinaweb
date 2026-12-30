@@ -16,12 +16,12 @@ const ASOMA = 0.17, DURA = 1.9;
 
 /**
  * Qué parte del cuarto se ve cuando no entra entero, como en el celular parado: se desliza hacia los costados y se pellizca para acercar o alejar.
- * Al soltar, queda siempre en una de las paradas; de cerca o de lejos se mira libre. No sabe nada de la página ni de three.js.
+ * `inicio`: hacia dónde miraba, de 0 a 1. Al soltar, queda siempre en una de las paradas; de cerca o de lejos se mira libre. No sabe nada de la página ni de three.js.
  */
-export function crearPaseo() {
+export function crearPaseo(inicio = 0.5) {
   let Wc = 1, Hc = 1, vw = 1, vh = 1, conDedos = false;
   /** El centro, de 0 a 1 en el cuarto, y el aumento. Las velocidades, en puntos de la pantalla por segundo. */
-  let cx = 0.5, cy = 1, z = 1, vx = 0, vy = 0;
+  let cx = inicio, cy = 1, z = 1, vx = 0, vy = 0;
   let meta: { x: number; y: number; z: number; v: number; fuerza: number } | null = null, asoma: { de: number; lado: number; t: number } | null = null;
   const minimo = () => (conDedos ? Math.min(1, Math.max(LEJOS, vw / Wc)) : 1);
   const ajustar = () => {

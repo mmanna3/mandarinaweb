@@ -17,7 +17,14 @@ npm test          # tests rápidos: contenido y lógica (medio segundo)
 npm run test:navegador  # compila, abre la web en Chrome y la juega (unos 5 minutos)
 ```
 
-Se publica sola en GitHub Pages con cada push a `main` (`.github/workflows/deploy.yml`), si pasan los tests. El dominio lo atiende Cloudflare (Workers Builds, configurado en su panel), que compila por su cuenta con cada push a `main` y **no espera a los tests**. Las otras ramas no se publican, pero los tests corren en cada push (`pruebas.yml`).
+Con cada push a `main` corren dos grupos de pruebas a la vez (`.github/workflows/deploy.yml`):
+
+- **Las rápidas** (`rapidas.yml`, unos 4 minutos): tipos, lógica y memoria. Si pasan, el push se copia a la rama `publicada`, que es la que publica Cloudflare (Workers Builds). Si no, la web queda como estaba.
+- **Las largas** (`pruebas.yml`, entre 9 y 17 minutos): todo lo demás, en el navegador. No frenan la publicación; si fallan, avisan.
+
+Para que Cloudflare espere, en su panel la rama de producción tiene que ser `publicada` (Workers & Pages → mandarinaweb → Settings → Build → Branch control). Mientras diga `main`, publica cada push sin esperar. Nadie escribe a mano en `publicada`. GitHub Pages guarda una copia, si pasan las dos.
+
+Las otras ramas no se publican, pero corren las mismas pruebas.
 
 Astro 5, React 19, Tailwind 4, three.js y Rapier (física).
 
@@ -176,6 +183,8 @@ src/
     Tomo.tsx, papeles.ts     un libro que se hojea, y cómo se reparten los textos en páginas
     Aa.tsx, lectura.ts       el botón que agranda la letra o la cambia
     armado.ts                con qué se arma el porro cada vez
+    salud.ts, Diagnostico.tsx  si a este teléfono le alcanza la memoria, y cómo mirarlo
+    pasearFoto.ts            deslizar la foto del cuarto mientras carga el 3D, o si no puede
     pantalla.ts              dónde está el dedo y cada cosa, y si el celular está parado
     vivo/
       cuarto.ts                el motor: mouse, física, estado, dibujo de cada cuadro
@@ -193,6 +202,7 @@ src/
       sonidos.ts, guitarra.ts   los sonidos del cuarto, sin archivos de audio
       rasguido.ts              qué acorde sigue y cuándo sale El Sensei
 pruebas/                       los tests
+docs/                          referencias, cosas por hacer y lineamientos del backend
 arte/                          genera las imágenes; no se publica
 ```
 
@@ -256,6 +266,19 @@ await nav.close();
 - **Ninguna animación de CSS sin fin anda por su cuenta.** Una sola, aunque sea una mota de polvo, obliga a rearmar toda la pantalla 60 veces por segundo. El humo, el vapor, la lámpara y la tele avanzan junto con el dibujo (`latido.ts`: `alCompas` las toma solas si están adentro del cuarto al cargar), y la puertita de la landing queda en pausa mientras espera (`aRatos`).
 - **Nada de `backdrop-filter`** ni desenfoques sobre algo que se mueve. Con las letras o un texto abiertos, el cuarto no se dibuja; con la landing adelante, tampoco (`tapar`).
 - `pruebas/navegador/consumo.spec.ts` pone un tope a todo eso, y corre en cada push en un trabajo aparte de GitHub, "Consumo de batería" (acá, `npm run test:consumo`). `npm run consumo` (en una Mac) mide cuánto trabajan de verdad la placa de video y el procesador en cada lugar: sirve para comparar antes y después de un cambio.
+
+**Memoria.** El iPhone no avisa cuando se queda sin memoria: cierra la página, la recarga y, si pasa seguido, muestra "Ocurrió un problema varias veces en…".
+
+- **Nada invisible del tamaño del cuarto.** En Safari, cada cosa que se anima, se filtra o queda encima de una así es una capa aparte, y una del cuarto entero pesa 31 MB aunque esté vacía. Lo que brilla o se mueve ocupa solo su lugar (`.resalte`, `.tele__brillo`, `.cuerdas--guitarra`), y apagado lleva `visibility: hidden`. Hay una prueba que las cuenta.
+- **Los desenfoques van en `.mirador`**, que mide lo que la pantalla, y no en `.cuarto`.
+- **Las imágenes que ya están en la placa de video se sueltan** (`soltarCopia`, en `sombreado.ts`). Por eso, si el teléfono le saca la placa a la página, el cuarto se arma de nuevo entero (`otraVez`, en `Habitacion.tsx`).
+- **Una sola escena 3D por vez.** Con la landing, un gajo, el porro o la guillotina adelante, el cuarto suelta lo que usa para dibujarse (`soltarDibujo`, en `cuarto.ts`): en la pantalla queda la última imagen, y al volver se arma solo. Una escena nueva que lo tape tiene que avisarle (`otraEscena`, en `Habitacion.tsx`).
+- **En el celular**, los bordes se suavizan la mitad (`muestras`, en `nitidez.ts`) y los lomos de los libros van en una imagen más chica. No se nota.
+- **Si la visita anterior se cerró de golpe**, el cuarto va más liviano durante un día; si vuelve a pasar, queda la foto, que se desliza igual (`salud.ts`).
+- **Cómo se cuida:**
+  - `npm run memoria`, en cada push. Recorre el cuarto como un visitante y cuenta lo que se le pide a la placa de video. Da siempre lo mismo, así que un aumento es culpa del cambio. Si se pasa de los topes (`TOPES`, en `memoria.spec.ts`), no se publica; la tabla dice qué pesa más.
+  - `npm run memoria:iphone`, de noche si hubo cambios (`nocturna.yml`). Mide lo que usa Safari en un iPhone 13 simulado: la página y las capas, que la otra no ve. El número baila, así que el tope es holgado. Solo avisa.
+- **Para ver qué pasa en un teléfono ajeno**, abrir `/?diagnostico` y sacar una captura: dice la versión, si hay 3D y las últimas fallas. No manda nada a ningún lado.
 
 Primero está la landing, en el celular y en la compu, blanca y casi vacía: lo mismo que dice el pizarrón (`data/pizarron.ts`), las redes y la puertita para entrar al cuarto (`Puerta.tsx`; las reglas, en `usePuerta.ts`). La puerta tiene el contorno de la mandarina, con sus hojas, y adentro está negro. El único color es el reflejo que la cruza y la mandarina, que sale cada 15 segundos (los tiempos, en `puerta.css`). Al tocarla, la vista se mete por la puerta (`cruzar`), y aparece el cuarto; en el celular, frente a la música. Ese toque es el que deja sonar la canción. Desde adentro se vuelve a abrir con `/#pizarron`.
 

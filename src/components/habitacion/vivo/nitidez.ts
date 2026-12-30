@@ -1,3 +1,8 @@
+/** Se maneja con los dedos: un teléfono o una tableta. */
+export const conDedos = () => matchMedia("(pointer: coarse)").matches;
+/** Cuántas veces se mira cada punto para suavizar los bordes. En una pantalla de teléfono, tan densa, con la mitad alcanza, y son 26 MB menos. */
+export const muestras = () => (conDedos() ? 2 : 4);
+
 /** Un cuadro es lento si tarda más que esto, en milisegundos. Muchos teléfonos van a 30 por segundo (33 ms) para ahorrar batería: eso no es ir lento. */
 const LENTO = 45;
 /** Cuántos cuadros lentos hacen falta para bajar, cuánto se baja por vez, y hasta dónde. */

@@ -12,7 +12,7 @@ import { crearParticulas } from "./particulas";
 import { geometriaMate, geometriaPorro, pintar as colorear, PORRO, texturaMate } from "./piezas";
 import { crearChicas, type Ataque } from "./chicas";
 import { crearPochi } from "./pochi";
-import { crearComposicion, crearMaterial, crearUniformes } from "./sombreado";
+import { crearComposicion, crearMaterial, crearUniformes, soltarCopia } from "./sombreado";
 import { acercarEstuche, apoyarDisco, apoyarEstuche, deslizarDisco, sacarEstuche, alarma, arrancar, arrugado, bufido, lluvia as sonarLluvia, madera, maullido, mordisco, rajadura, tecla as sonarTecla, trueno, vidrio, zarpazo } from "./sonidos";
 import { CORTINAS, type Logro } from "../../../data/logros";
 import { crearMunecos } from "./munecos";
@@ -20,7 +20,7 @@ import { crearCielo } from "./cielo";
 import { punto as enPagina } from "../pantalla";
 import { crearVidrios } from "./ventana";
 import { crearViaje, type Viaje } from "./viaje";
-import { crearNitidez } from "./nitidez";
+import { conDedos, crearNitidez, muestras } from "./nitidez";
 import { crearGuia, type Que, type Senal } from "./guia";
 import { crearPaseo } from "./paseo";
 import { crearTocadiscos, type Desde, type Lugar, type Puesto } from "./tocadiscos";
@@ -134,17 +134,23 @@ export interface Opciones {
   onLogro: (id: Logro) => void;
   /** Se ordenó la habitación: los gajos vuelven a cero. */
   onOrdenar: () => void;
+  /** Hacia dónde se estaba mirando, de 0 a 1. */
+  centro?: () => number | undefined;
+  /** Para equipos con poca memoria: menos puntos, menos suavizado y sombras más chicas. */
+  liviano?: boolean;
 }
 
-export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, onCuerdas, onTecla, onFrasco, onEstante, onBollo, onCelular, onLogro, onOrdenar }: Opciones) {
+export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, onCuerdas, onTecla, onFrasco, onEstante, onBollo, onCelular, onLogro, onOrdenar, centro, liviano = false }: Opciones) {
   // Si pidió "Reducir movimiento", se calma lo que sacude toda la vista (la cámara, el viaje, los relámpagos). Las cosas del cuarto se mueven igual.
   const calmo = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const [u, lomos, texMate, pelMandarina, logo, mascaraCielo, ciudad] = await Promise.all([crearUniformes(), dibujarLomos(conDedos()), texturaMate(), peluche("/habitacion/mandarina.webp", 0.17, 0.03), new THREE.TextureLoader().loadAsync("/habitacion/mandarina.webp"), ...["mascara-cielo", "ciudad"].map((n) => new THREE.TextureLoader().loadAsync(`/habitacion/${n}.webp`))]);
   const r = new THREE.WebGLRenderer({ canvas: lienzo, alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true }); // guarda lo dibujado: en reposo se rehace solo un pedazo
   r.setClearColor(0, 0);
   r.autoClear = true;
-  const [u, lomos, texMate, pelMandarina, logo, mascaraCielo, ciudad] = await Promise.all([crearUniformes(), dibujarLomos(), texturaMate(), peluche("/habitacion/mandarina.webp", 0.17, 0.03), new THREE.TextureLoader().loadAsync("/habitacion/mandarina.webp"), ...["mascara-cielo", "ciudad"].map((n) => new THREE.TextureLoader().loadAsync(`/habitacion/${n}.webp`))]);
   mascaraCielo.generateMipmaps = ciudad.generateMipmaps = ciudad.flipY = false;
   mascaraCielo.minFilter = ciudad.minFilter = THREE.LinearFilter;
+  mascaraCielo.format = THREE.RedFormat;
+  soltarCopia(lomos.textura);
   const cielo = crearCielo(mascaraCielo, ciudad, calmo);
 
   const cam = new THREE.PerspectiveCamera(CAM.fov, 16 / 9, CAM.cerca, CAM.lejos);
@@ -159,8 +165,8 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   let Wc = 1, Hc = 1, vw = 1, vh = 1;
   const base = { x: 0, y: 0, w: 1, h: 1 }, origen = { x: 0, y: 0 }; // `base`: lo que se ve sin acercarse a nada; `origen`: lo que se ve sin mover la imagen
   /** Se maneja con los dedos: el cuarto se desliza y se pellizca. */
-  const dedosSolo = matchMedia("(pointer: coarse)").matches;
-  const paseo = crearPaseo();
+  const dedosSolo = conDedos();
+  const paseo = crearPaseo(centro?.());
   /** Cuánto se inclina el cuarto mientras se desliza, en grados: como si se girara la cabeza. Quieto está siempre derecho. */
   let inclina = 0, centroAntes = 0;
   const INCLINA = { porPantalla: 2.4, tope: 5 };
@@ -168,11 +174,11 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   const vista = { x: 0, y: 0, w: 1, k: 0 }; // k: 0 toda la habitación, 1 la biblioteca
   const mira = { w: 1, x: 0.5, a: 0, b: 1 }; // el encuadre de cerca: va de un lugar a otro sin saltar
   let foco: keyof typeof FOCOS = "biblioteca", acercado = false, paneo = 0.4, paneoY = 0.4;
-  const tColor = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+  const tColor = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: liviano ? 2 : muestras() });
   const tTrazos = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   tTrazos.depthTexture = new THREE.DepthTexture(4, 4);
   /** Si la placa no da abasto, lo que se mueve se dibuja con menos resolución: es mejor eso que verlo a los saltos. */
-  const nitidez = crearNitidez(), puntos = () => Math.min(devicePixelRatio || 1, 2);
+  const nitidez = crearNitidez(), puntos = () => Math.min(devicePixelRatio || 1, liviano ? 1.5 : 2);
   const medir = () => {
     const { offsetWidth: w, offsetHeight: h } = marco.parentElement!;
     if (w < 1 || h < 1) return; // escondida o a medio acomodar: no hay dónde dibujar
@@ -219,8 +225,8 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   const cuadro = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), composicion), escCuadro = new THREE.Scene().add(cuadro), camCuadro = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   cuadro.frustumCulled = false;
 
-  const sol = new THREE.OrthographicCamera(-3.6, 3.6, 2.6, -2.6, 0.5, 9), tSol = new THREE.WebGLRenderTarget(2048, 2048);
-  tSol.depthTexture = new THREE.DepthTexture(2048, 2048);
+  const sol = new THREE.OrthographicCamera(-3.6, 3.6, 2.6, -2.6, 0.5, 9), LADO_SOL = liviano ? 1024 : 2048, tSol = new THREE.WebGLRenderTarget(LADO_SOL, LADO_SOL, { format: THREE.RedFormat }); // solo importa la profundidad
+  tSol.depthTexture = new THREE.DepthTexture(LADO_SOL, LADO_SOL);
   sol.position.set(1.6, 4.6, 5);
   sol.lookAt(0, 0.7, 0.7);
   sol.updateMatrixWorld();
@@ -318,7 +324,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   tocadiscos.alDespertar(despertar);
 
   // Los vinilos, con su lugar en el mueble.
-  const tapas = dibujarTapas();
+  const tapas = soltarCopia(dibujarTapas());
   for (const v of VINILOS) {
     const m = agregar(v.id, geometriaVinilo(v), crearMaterial(u, ++id, { mapa: tapas }), RAPIER.ColliderDesc.cuboid(v.grosor / 2, v.alto / 2, v.ancho / 2), { p: v.p, q: new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), v.giro) }, 0.35, undefined, 0.15, 17, "vinilo");
     Object.assign(m, { ficha: v.titulo && { titulo: v.titulo, autor: "Mandarina Extrema" }, tapa: v.tapa, album: v.album });
@@ -1276,6 +1282,9 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   let espera = 0, seMovia = false, pedido = 0, antes = 0, resto = 0, vivo = true;
   /** Tapado por la landing: no se dibuja ni se mueve nada. */
   let dormido = false;
+  /** Otra escena tapa el cuarto: queda lo último que se dibujó, y apenas está quieto se suelta todo lo que hace falta para dibujarlo. */
+  let atras = false;
+  const soltarDibujo = () => { for (const t of [tColor, tTrazos, tSol]) t.dispose(); sombrasListas = false; };
   /** No pasa nada: solo lo que se mueve solo. Lo apaga cualquier cosa que despierte al cuarto. */
   let reposo = false, turno = 0, ultimoEntero = 0;
   function pedir() { if (!pedido && vivo && !dormido) pedido = requestAnimationFrame(cuadroA); }
@@ -1545,7 +1554,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     return juntos;
   };
   /** Se está mirando girar el disco de cerca. */
-  const discoCerca = () => acercado && tocadiscos.mirar().gira && (foco === "reproductor" || (foco === "tocadiscos" && !inactivo()));
+  const discoCerca = () => !atras && acercado && tocadiscos.mirar().gira && (foco === "reproductor" || (foco === "tocadiscos" && !inactivo()));
 
   /** Lo más que avanza el cuarto de una vez, y lo más que recupera en un cuadro. En segundos. */
   const TRANCO = 0.05, ATRASO = 0.4;
@@ -1570,6 +1579,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     if (mueve || corre) { reposo = false; pedir(); }
     else {
       if (seMovia || movio) guardarEstado();
+      if (atras) soltarDibujo();
       const cerca = discoCerca(), ritmo = REPOSO[dedosSolo ? "celu" : "compu"];
       if (vivo && !dormido && (!inactivo() || cerca)) espera = window.setTimeout(() => { espera = 0; reposo = true; pedir(); }, cerca || flota || charlan || (cielo.caenFrutillas() && cieloSeVe()) ? ritmo.disco : (brilla.length || fijasAntes.length) && brillo < DURA_REFLEJO + 0.2 ? 33 : pochiSeVe() || (tocadiscos.mirar().gira && seVe(LUGAR_DISCO, 40)) ? ritmo.cuarto : ritmo.nada);
     }
@@ -1680,7 +1690,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     if (fuego.cortinas() >= CORTINAS) lograr("cortinas");
     cielo.guardar();
     if (regadera.secar()) { guardarEstado(); despertar(); }
-    if (!document.hidden && inactivo() && !discoCerca() && ++segundos % 5 === 0) despertar();
+    if (!document.hidden && !atras && inactivo() && !discoCerca() && ++segundos % 5 === 0) despertar();
   }, 1000);
   const soltarCompas = alCompas(camara);
   const callarse = () => { if (document.hidden) sonarLluvia(0); };
@@ -1696,7 +1706,9 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
       exhibir(deTapa(p.tapa));
     },
     /** La landing tapa el cuarto, o deja de taparlo. */
-    tapar: (si: boolean) => { if (dormido === si) return; dormido = si; if (!si) { despertar(); return; } cancelAnimationFrame(pedido); clearTimeout(espera); pedido = espera = 0; sonarLluvia(0); },
+    tapar: (si: boolean) => { if (dormido === si) return; dormido = si; if (!si) { despertar(); return; } cancelAnimationFrame(pedido); clearTimeout(espera); pedido = espera = 0; soltarDibujo(); sonarLluvia(0); },
+    /** Adelante hay otra escena (un gajo, el porro, la guillotina), o se fue. */
+    atras: (si: boolean) => { if (atras === si) return; atras = si; despertar(); },
     /** Al entrar: saca el primer disco de su estuche y lo pone. Avisa cuando quedó apoyado. */
     presentar,
     surcos: tocadiscos.surcos,
@@ -1707,6 +1719,8 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     dejarTocadiscos: () => { if (acercado && DISCOS.has(foco)) alejar(); },
     /** Ya usó eso: no se le señala más. */
     usar,
+    /** Hacia dónde se está mirando, de 0 a 1. */
+    centro: () => paseo.centro()[0],
     /** Lleva la vista a la parte del cuarto que sigue hacia ese lado. */
     ir: (lado: number) => { usar("costado"); paseo.ir(lado); despertar(); },
     /** El bollo se vuelve a arrugar. */
@@ -1753,6 +1767,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
       marco.removeEventListener("wheel", rueda);
       terminarViaje();
       r.dispose();
+      if (!r.getContext().isContextLost()) r.forceContextLoss(); // si no, el teléfono guarda la memoria de la placa un rato largo
       mundo.free();
     },
   };
