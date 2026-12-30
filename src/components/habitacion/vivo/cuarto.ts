@@ -1,6 +1,7 @@
 import type { Collider, ColliderDesc, RigidBody } from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { alCompas, latir } from "../latido";
+import { crearFondo } from "./fondo";
 import { crearFisica } from "./fisica";
 import { almohadon, cortina, mandarina, ruido } from "./formas.js";
 import { crearFuego, crearMapaTela, type Quemable } from "./fuego";
@@ -12,7 +13,7 @@ import { crearParticulas } from "./particulas";
 import { geometriaMate, geometriaPorro, pintar as colorear, PORRO, texturaMate } from "./piezas";
 import { crearChicas, type Ataque } from "./chicas";
 import { crearPochi } from "./pochi";
-import { crearComposicion, crearMaterial, crearUniformes, soltarCopia } from "./sombreado";
+import { aLaMitad, crearComposicion, crearMaterial, crearUniformes, soltarCopia } from "./sombreado";
 import { acercarEstuche, apoyarDisco, apoyarEstuche, deslizarDisco, sacarEstuche, alarma, arrancar, arrugado, bufido, lluvia as sonarLluvia, madera, maullido, mordisco, rajadura, tecla as sonarTecla, trueno, vidrio, zarpazo } from "./sonidos";
 import { CORTINAS, type Logro } from "../../../data/logros";
 import { crearMunecos } from "./munecos";
@@ -118,6 +119,8 @@ export interface Opciones {
   marco: HTMLElement; // el cuarto entero, en 16:9
   camara: HTMLElement; // lo que se agranda al acercarse
   lienzo: HTMLCanvasElement;
+  /** Donde se pinta lo que no se mueve (fondo.ts), abajo de `lienzo`. */
+  detras: HTMLCanvasElement;
   cuerdas: [number[], number[]][];
   onEstado: (e: Estado) => void;
   onCuerdas: (c: number[]) => void;
@@ -140,11 +143,15 @@ export interface Opciones {
   liviano?: boolean;
 }
 
-export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, onCuerdas, onTecla, onFrasco, onEstante, onBollo, onCelular, onLogro, onOrdenar, centro, liviano = false }: Opciones) {
+export async function crearCuarto({ marco, camara, lienzo, detras, cuerdas, onEstado, onCuerdas, onTecla, onFrasco, onEstante, onBollo, onCelular, onLogro, onOrdenar, centro, liviano = false }: Opciones) {
   // Si pidió "Reducir movimiento", se calma lo que sacude toda la vista (la cámara, el viaje, los relámpagos). Las cosas del cuarto se mueven igual.
   const calmo = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const [u, lomos, texMate, pelMandarina, logo, mascaraCielo, ciudad] = await Promise.all([crearUniformes(), dibujarLomos(conDedos()), texturaMate(), peluche("/habitacion/mandarina.webp", 0.17, 0.03), new THREE.TextureLoader().loadAsync("/habitacion/mandarina.webp"), ...["mascara-cielo", "ciudad"].map((n) => new THREE.TextureLoader().loadAsync(`/habitacion/${n}.webp`))]);
-  const r = new THREE.WebGLRenderer({ canvas: lienzo, alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true }); // guarda lo dibujado: en reposo se rehace solo un pedazo
+  let armado = false;
+  const fondo = crearFondo(detras, () => armado && despertar());
+  const [, u, lomos, texMate, pelMandarina, logo, mascaraCielo, ciudad] = await Promise.all([fondo.empezar(), crearUniformes(conDedos()), dibujarLomos(conDedos()), texturaMate(), peluche("/habitacion/mandarina.webp", 0.17, 0.03), new THREE.TextureLoader().loadAsync("/habitacion/mandarina.webp"), ...["mascara-cielo", "ciudad"].map((n) => new THREE.TextureLoader().loadAsync(`/habitacion/${n}.webp`))]);
+  if (conDedos()) Object.assign(ciudad, { image: aLaMitad(ciudad.image as HTMLImageElement) });
+  for (const t of [ciudad, mascaraCielo, texMate, pelMandarina.mapa]) soltarCopia(t);
+  const r = new THREE.WebGLRenderer({ canvas: lienzo, alpha: true, premultipliedAlpha: true, antialias: false, depth: false, preserveDrawingBuffer: true }); // guarda lo dibujado: en reposo se rehace solo un pedazo
   r.setClearColor(0, 0);
   r.autoClear = true;
   mascaraCielo.generateMipmaps = ciudad.generateMipmaps = ciudad.flipY = false;
@@ -179,10 +186,12 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   tTrazos.depthTexture = new THREE.DepthTexture(4, 4);
   /** Si la placa no da abasto, lo que se mueve se dibuja con menos resolución: es mejor eso que verlo a los saltos. */
   const nitidez = crearNitidez(), puntos = () => Math.min(devicePixelRatio || 1, liviano ? 1.5 : 2);
+  let puntosFondo = 1;
   const medir = () => {
     const { offsetWidth: w, offsetHeight: h } = marco.parentElement!;
     if (w < 1 || h < 1) return; // escondida o a medio acomodar: no hay dónde dibujar
     [vw, vh] = [w, h];
+    suelto = false; // los lienzos quedan vacíos
     [Wc, Hc] = [marco.offsetWidth, marco.offsetHeight];
     Object.assign(origen, { x: (Wc - vw) / 2, y: Hc - vh });
     paseo.medir(Wc, Hc, vw, vh, dedosSolo);
@@ -191,6 +200,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     r.getDrawingBufferSize(u.res.value);
     tColor.setSize(u.res.value.x, u.res.value.y);
     tTrazos.setSize(u.res.value.x, u.res.value.y);
+    puntosFondo = fondo.medir(Wc, vw, vh, devicePixelRatio || 1);
     encuadrar();
     despertar();
   };
@@ -225,8 +235,8 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   const cuadro = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), composicion), escCuadro = new THREE.Scene().add(cuadro), camCuadro = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   cuadro.frustumCulled = false;
 
-  const sol = new THREE.OrthographicCamera(-3.6, 3.6, 2.6, -2.6, 0.5, 9), LADO_SOL = liviano ? 1024 : 2048, tSol = new THREE.WebGLRenderTarget(LADO_SOL, LADO_SOL, { format: THREE.RedFormat }); // solo importa la profundidad
-  tSol.depthTexture = new THREE.DepthTexture(LADO_SOL, LADO_SOL);
+  const sol = new THREE.OrthographicCamera(-3.6, 3.6, 2.6, -2.6, 0.5, 9), LADO_SOL = liviano || conDedos() ? 1024 : 2048, tSol = new THREE.WebGLRenderTarget(LADO_SOL, LADO_SOL, { format: THREE.RedFormat }); // solo importa la profundidad
+  tSol.depthTexture = new THREE.DepthTexture(LADO_SOL, LADO_SOL, THREE.UnsignedShortType);
   sol.position.set(1.6, 4.6, 5);
   sol.lookAt(0, 0.7, 0.7);
   sol.updateMatrixWorld();
@@ -250,7 +260,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     for (let i = 0; i < 256; i += 4) { g.fillStyle = `rgba(20,8,0,${0.05 + 0.08 * Math.random()})`; g.fillRect(i, 0, 2, 256); g.fillRect(0, i, 256, 2); }
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
-    return t;
+    return soltarCopia(t);
   };
   const rejilla = (nu: number, nv: number, f: (a: number, b: number) => number[], fuv = (a: number, b: number) => [a, b]) => {
     const pos: number[] = [], uv: number[] = [], idx: number[] = [], n = (nu + 1) * (nv + 1);
@@ -339,7 +349,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   lampara.cuerpo.collider(0).setTranslationWrtParent({ x: 0, y: 0.0225 - BAJO, z: 0 });
   const formaLampara = [lampara.malla.geometry, geometriaLampara(true)];
   const formaCelu = [geometriaCelular(), geometriaCelular(true)], { ancho: cw, alto: ch, grosor: cg } = CELULAR;
-  const celu = agregar("celu", formaCelu[0], crearMaterial(u, ++id, { mapa: await texturaCelular() }), RAPIER.ColliderDesc.cuboid(cw / 2, ch / 2, cg / 2), { p: V(CELULAR.x, CELULAR.y + cg / 2 + 0.001, CELULAR.z), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, CELULAR.giro, 0, "YXZ")) }, 1.2);
+  const celu = agregar("celu", formaCelu[0], crearMaterial(u, ++id, { mapa: soltarCopia(await texturaCelular()) }), RAPIER.ColliderDesc.cuboid(cw / 2, ch / 2, cg / 2), { p: V(CELULAR.x, CELULAR.y + cg / 2 + 0.001, CELULAR.z), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, CELULAR.giro, 0, "YXZ")) }, 1.2);
   let lamparaRota = false, prendida = true, celuRoto = false;
   // Lo que aparece después: la mandarinita del cuadro.
   const deTrapo = (n: string, p: Awaited<ReturnType<typeof peluche>>, donde: THREE.Vector3) => agregar(n, p.geo, crearMaterial(u, ++id, { mapa: p.mapa }), RAPIER.ColliderDesc.roundCuboid(p.medio[0] * 0.62, p.medio[1] * 0.62, p.medio[2] * 0.6, 0.012), { p: donde, q: new THREE.Quaternion() }, 0.4, undefined, 0.08, 14, "oculto");
@@ -349,7 +359,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   escena.add(pochi.grupo);
   // El portarretrato: no se agarra, se rompe.
   logo.colorSpace = THREE.SRGBColorSpace;
-  const cartulina = (() => { const c = document.createElement("canvas"), g = c.getContext("2d")!; c.width = 700; c.height = 520; g.fillStyle = "#e9d7ab"; g.fillRect(0, 0, 700, 520); g.drawImage(logo.image as HTMLImageElement, 70, 78, 560, 362); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; })();
+  const cartulina = (() => { const c = document.createElement("canvas"), g = c.getContext("2d")!; c.width = 700; c.height = 520; g.fillStyle = "#e9d7ab"; g.fillRect(0, 0, 700, 520); g.drawImage(logo.image as HTMLImageElement, 70, 78, 560, 362); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return soltarCopia(t); })();
   const formasPorta = Array.from({ length: GOLPES }, (_, i) => geometriaPorta(i)), matPorta = crearMaterial(u, ++id, { mapa: cartulina });
   const porta = { golpes: 0, tiembla: 0, mat: matPorta, malla: new THREE.Mesh(formasPorta[0], matPorta.solido) };
   porta.malla.position.set(PORTA.x, PORTA.y, PORTA.z);
@@ -396,7 +406,6 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     p.needsUpdate = true;
     c.malla.geometry.computeVertexNormals();
     u.tapada.value = limitar((cortinas[0].x[15] + cortinas[1].x[15]) / 2, 0, 1);
-    marco.style.setProperty("--tapada", u.tapada.value.toFixed(3));
   };
 
   // ───── Fuego, mate y porro ─────
@@ -1283,7 +1292,9 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   /** Tapado por la landing: no se dibuja ni se mueve nada. */
   let dormido = false;
   /** Otra escena tapa el cuarto: queda lo último que se dibujó, y apenas está quieto se suelta todo lo que hace falta para dibujarlo. */
-  let atras = false;
+  let atras = false, vuelve = false;
+  /** Ya se soltó: aunque algo despierte al cuarto, no se vuelve a dibujar hasta que se vea. Si no, estarían las dos escenas juntas. */
+  let suelto = false;
   const soltarDibujo = () => { for (const t of [tColor, tTrazos, tSol]) t.dispose(); sombrasListas = false; };
   /** No pasa nada: solo lo que se mueve solo. Lo apaga cualquier cosa que despierte al cuarto. */
   let reposo = false, turno = 0, ultimoEntero = 0;
@@ -1420,7 +1431,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   const correrCielo = (ahora: number, dt: number) => {
     const truena = cielo.paso(ahora), { claro, brillo } = cielo.adentro(), llueve = cielo.estado().lluvia, abiertos = vidrios.piezas.filter((v) => v.estado === 2), c = cielo.u.charco.value;
     u.claro.value = claro; u.brillo.value = brillo;
-    for (const [k, v] of [["--claro", claro], ["--brillo", brillo], ["--penumbra", u.noche.value * (1 - 0.8 * claro)]] as const) marco.style.setProperty(k, v.toFixed(3));
+    for (const [k, v] of [["--penumbra", u.noche.value * (1 - 0.8 * claro)]] as const) marco.style.setProperty(k, v.toFixed(3));
     cielo.u.rotos.value = vidrios.piezas.map((v) => (v.estado === 2 ? 1 : 0));
     const volumen = document.hidden ? 0 : (marco.parentElement!.classList.contains("suena") ? 0.35 : 1) * (1 + 0.25 * Math.min(3, abiertos.length));
     sonarLluvia(llueve * 0.032 * volumen);
@@ -1562,6 +1573,8 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
   let mueve = false, corre = false, charlan = false;
   function cuadroA(ahora: number) {
     pedido = 0;
+    // Al volver de algo que lo tapaba, el fondo tarda un instante en abrirse: moverse antes dejaría los bordes vacíos.
+    if (vuelve) { if (!fondo.abierto(u.noche.value, u.claro.value)) return; vuelve = false; antes = ahora - 16; }
     if (ahora - antes < 10 && dibujos) { pedir(); return; } // en las pantallas de 120 cuadros por segundo alcanza con 60
     const quieto = reposo, brilla = senaladas(guia.actual()?.que);
     // Con pocos cuadros por segundo se avanza en varios trancos antes de dibujar: si no, el cuarto iría en cámara lenta.
@@ -1571,20 +1584,22 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     let movio = false, corrio = false, charlaron = false;
     for (let i = trancos - 1; i >= 0; i--) { avanzar(ahora - i * dt * 1000, dt, quieto); movio ||= mueve; corrio ||= corre; charlaron ||= charlan; }
     if (!quieto || movio) ponerHumo();
+    if (!suelto) pintarFondo();
     // De día la luz cambia tan despacio que alcanza con rehacer todo cada tanto. Con la lámpara prendida ni eso.
-    const entero = !quieto || movio || corrio || flota || charlaron || seMovia || (u.noche.value > 0 && ahora - ultimoEntero > 2000), zonas = entero ? [] : zonasVivas(brilla);
-    if (entero) { pintar(movio || charlaron || (!corrio && !quieto)); ultimoEntero = ahora; } else if (zonas.length) pintar(false, zonas);
+    const entero = !quieto || movio || corrio || flota || charlaron || seMovia || (u.noche.value > 0 && ahora - ultimoEntero > 2000), zonas = entero || suelto ? [] : zonasVivas(brilla);
+    if (suelto) { /* no se ve */ } else if (entero) { pintar(movio || charlaron || (!corrio && !quieto)); ultimoEntero = ahora; } else if (zonas.length) pintar(false, zonas);
     if (!inactivo() || movio) latir(real);
     avisar();
     if (mueve || corre) { reposo = false; pedir(); }
     else {
       if (seMovia || movio) guardarEstado();
-      if (atras) soltarDibujo();
+      if (atras && !suelto) { suelto = true; soltarDibujo(); fondo.descansar(); }
       const cerca = discoCerca(), ritmo = REPOSO[dedosSolo ? "celu" : "compu"];
       if (vivo && !dormido && (!inactivo() || cerca)) espera = window.setTimeout(() => { espera = 0; reposo = true; pedir(); }, cerca || flota || charlan || (cielo.caenFrutillas() && cieloSeVe()) ? ritmo.disco : (brilla.length || fijasAntes.length) && brillo < DURA_REFLEJO + 0.2 ? 33 : pochiSeVe() || (tocadiscos.mirar().gira && seVe(LUGAR_DISCO, 40)) ? ritmo.cuarto : ritmo.nada);
     }
     seMovia = mueve || corre;
   }
+  const pintarFondo = () => fondo.pintar({ x: vista.x / Wc, y: vista.y / Hc, w: vista.w / Wc, h: (vista.w * vh) / vw / Hc, noche: u.noche.value, claro: u.claro.value, brillo: u.brillo.value, tapada: u.tapada.value, cerca: vista.k > 0.02 && !lento }, [Wc, Hc], puntosFondo, vw, mueve || corre);
   /** Avanza todo lo del cuarto, sin dibujarlo. */
   function avanzar(ahora: number, dt: number, quieto: boolean) {
     const { x: vx, y: vy, w: vancho } = vista;
@@ -1615,14 +1630,10 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     u.farol.value.set(lampara.malla.position.x, lampara.malla.position.y + 0.04, lampara.malla.position.z, Math.abs(metaFarol - fw) < 0.01 ? metaFarol : fw + (metaFarol - fw) * Math.min(1, dt * 9));
     if (u.farol.value.w !== metaFarol) mueve = true;
     lampara.mat.propios.ascua.value = alumbra() ? 1 - 0.97 * titila : 0.4 * titila;
-    if (u.noche.value !== metaNoche) { u.noche.value = limitar(u.noche.value + (Math.sign(metaNoche - u.noche.value) * dt) / 0.35, 0, 1); mueve = true; }
-    marco.style.setProperty("--noche", u.noche.value.toFixed(3));
+    if (u.noche.value !== metaNoche && !fondo.listas(u.claro.value)) mueve = true; // la imagen con la otra luz se está abriendo
+    else if (u.noche.value !== metaNoche) { u.noche.value = limitar(u.noche.value + (Math.sign(metaNoche - u.noche.value) * dt) / 0.35, 0, 1); mueve = true; }
     marco.classList.toggle("acercado", vista.k > 0.02 && !lento);
     correrCielo(ahora, dt);
-    // Las imágenes de fondo que no se ven, y los filtros que no cambian nada, no están: cada una es una pantalla entera más para el teléfono.
-    marco.classList.toggle("sin-noche", u.noche.value < 0.002);
-    marco.classList.toggle("sin-claro", u.noche.value * u.claro.value < 0.002);
-    marco.classList.toggle("con-velo", u.tapada.value > 0.002 || Math.abs(u.brillo.value - 1) > 0.002);
     perseguir();
     if (agarre?.m || moviles.some((m) => m.estado === "suelto" && !m.cuerpo.isSleeping())) simular(dt);
     if (correrCortinas(dt)) mueve = true;
@@ -1668,6 +1679,9 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
 
   recuperar();
   cortinas.forEach(coser);
+  armado = true;
+  // Las otras luces del fondo se bajan después: el cuarto arranca sin esperarlas, y al apagar la lámpara ya están.
+  const luego = setTimeout(fondo.adelantar, 3000);
   medir();
   const mo = new MutationObserver(() => despertar());
   mo.observe(marco, { attributes: true, attributeFilter: ["inert"] });
@@ -1706,9 +1720,9 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
       exhibir(deTapa(p.tapa));
     },
     /** La landing tapa el cuarto, o deja de taparlo. */
-    tapar: (si: boolean) => { if (dormido === si) return; dormido = si; if (!si) { despertar(); return; } cancelAnimationFrame(pedido); clearTimeout(espera); pedido = espera = 0; soltarDibujo(); sonarLluvia(0); },
+    tapar: (si: boolean) => { if (dormido === si) return; dormido = si; if (!si) { despertar(); return; } cancelAnimationFrame(pedido); clearTimeout(espera); pedido = espera = 0; soltarDibujo(); fondo.descansar(); sonarLluvia(0); },
     /** Adelante hay otra escena (un gajo, el porro, la guillotina), o se fue. */
-    atras: (si: boolean) => { if (atras === si) return; atras = si; despertar(); },
+    atras: (si: boolean) => { if (atras === si) return; atras = si; vuelve = !si; suelto = false; despertar(); },
     /** Al entrar: saca el primer disco de su estuche y lo pone. Avisa cuando quedó apoyado. */
     presentar,
     surcos: tocadiscos.surcos,
@@ -1726,7 +1740,7 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
     /** El bollo se vuelve a arrugar. */
     arrugar: () => arrugado(0.35),
     /** Diez segundos con la habitación derretida. */
-    viajar: () => { terminarViaje(); acercado = false; vista.k = 0; paseo.frenar(); encuadrar(); viaje = crearViaje(u, marco, calmo); marco.classList.add("viajando"); despertar(); avisar(); },
+    viajar: () => { terminarViaje(); acercado = false; vista.k = 0; paseo.frenar(); encuadrar(); viaje = crearViaje(u, marco, fondo, calmo); marco.classList.add("viajando"); despertar(); avisar(); },
     /** Cuántos muñecos quedaron sin cabeza. */
     cortar: (n: number) => { cortados = limitar(n, 0, 3); munecos.dejar(cortados); if (cortados === 3) lograr("serpiente"); guardarEstado(); despertar(); avisar(); },
     cortados: () => cortados,
@@ -1766,6 +1780,8 @@ export async function crearCuarto({ marco, camara, lienzo, cuerdas, onEstado, on
       marco.removeEventListener("click", clic, true);
       marco.removeEventListener("wheel", rueda);
       terminarViaje();
+      clearTimeout(luego);
+      fondo.destruir();
       r.dispose();
       if (!r.getContext().isContextLost()) r.forceContextLoss(); // si no, el teléfono guarda la memoria de la placa un rato largo
       mundo.free();

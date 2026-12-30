@@ -27,7 +27,7 @@ La web de la banda: un living ilustrado en 3D donde casi todo se puede tocar. El
 
 - Quieto, el cuarto casi no dibuja: solo se rehace la zona que cambia (`zonasVivas`, en `vivo/cuarto.ts`). Devolver `mueve = true` redibuja todo; usarlo solo mientras algo se mueve de verdad.
 - Nada de animaciones CSS sin fin, `backdrop-filter`, ni `:has()` sobre el cuarto.
-- Nada invisible del tamaño del cuarto: en el iPhone cada capa entera son 31 MB, y sin memoria Safari cierra la página ("Memoria", en el README).
+- Nada invisible del tamaño del cuarto: en el iPhone cada capa entera son 31 MB, y sin memoria Safari cierra la página ("Memoria", en el README). Cómo medirlo, qué pesa y cuánto dio cada vez: [docs/memoria.md](docs/memoria.md); leerlo antes de tocar capas, imágenes o algo que tape el cuarto.
 - Si se suma una imagen, una escena 3D o algo que tape el cuarto, correr `npm run memoria`: si se pasa del tope, no se publica.
 - Si se suma algo que se mueve solo, medirlo con `npm run consumo` antes y después.
 

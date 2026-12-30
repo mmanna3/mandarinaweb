@@ -28,17 +28,26 @@ import type { Desde } from "./vivo/tocadiscos";
 import type { Logro } from "../../data/logros";
 import { Gajo } from "./Gajo";
 import { useGajos } from "./useGajos";
-import { ESTRELLAS, FRASCOS, TOCADISCOS } from "./vivo/medidas.js";
+import { ESTRELLAS } from "./vivo/medidas.js";
 import "./habitacion.css";
 
 type Lugar = "cuarto" | "discoteca" | "reproductor" | "letras" | "frasco" | "foto" | "guillotina" | "gajos" | "bollo" | "escritos" | "celular" | "reinicio";
 
 /** Las cuerdas de la guitarra en la imagen, en %. Salen de arte/salida/puntos.json. */
 const CUERDAS: [number[], number[]][] = [[[92.3, 17.741], [91.188, 40.268]], [[92.379, 17.735], [91.263, 40.3]], [[92.458, 17.728], [91.338, 40.332]], [[92.538, 17.722], [91.414, 40.364]], [[92.618, 17.716], [91.49, 40.396]], [[92.698, 17.71], [91.566, 40.428]]];
+/** El resplandor de la lámpara, en un lienzo chiquito que la página estira. */
+const resplandor = (c: HTMLCanvasElement | null) => {
+  const g = c?.getContext("2d"), d = g?.createRadialGradient(64, 64, 0, 64, 64, 64 * Math.SQRT2);
+  if (!g || !d) return;
+  for (const [p, color] of [[0, "255,214,130,.62"], [0.14, "255,190,95,.3"], [0.36, "255,165,70,.12"], [0.68, "255,165,70,0"]] as const) d.addColorStop(p, `rgba(${color})`);
+  g.clearRect(0, 0, 128, 128);
+  g.fillStyle = d;
+  g.fillRect(0, 0, 128, 128);
+};
+/** Lo que cuenta la foto, para quien no la ve. */
+const SE_VE = "Un living de noche, con luz cálida: un ventanal con cortinas, un sillón verde, un tocadiscos con vinilos, una biblioteca llena, una tele vieja, plantas, un teclado Casio, Pochi, una gata blanca y negra, echada en el sillón, un pizarrón, tres fotitos de la banda, un cuadro de Los Beatles y una guitarra criolla en la pared, un celular apoyado al lado del tocadiscos, y hojas de cuaderno, una birome, un mate, mandarinas y un cenicero con un porro prendido en el piso.";
 /** Cuántas veces se prueba armar el cuarto en 3D, y cuánto se espera entre una y otra (milésimas). */
 const INTENTOS = 3, ESPERA = 1200;
-/** Una parte de la imagen, dada en fracciones: x, y, ancho y alto. */
-const parte = ([x, y, w, h]: number[]) => ({ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` });
 const INICIAL: Estado = { sobre: null, mano: null, acercado: false, instrumento: false, noche: false, viajando: false, agarrando: false, fuego: false, sinLampara: false, celuRoto: false, presenta: false, senal: null, consejo: false };
 const FRESAS = DISCOS.flatMap((d) => d.temas).find((t) => t.cancion === "frases-y-fresas")!;
 
@@ -57,14 +66,14 @@ export default function Habitacion() {
   const vengoDe = useRef<Lugar>("cuarto");
   const abrirFrasco = (c: string) => { setCepa(c); setLugar("frasco"); };
 
-  const marco = useRef<HTMLDivElement>(null), camara = useRef<HTMLDivElement>(null), lienzo = useRef<HTMLCanvasElement>(null), cuerdas = useRef<SVGSVGElement>(null);
-  const teclas = useRef<SVGSVGElement>(null);
+  const marco = useRef<HTMLDivElement>(null), camara = useRef<HTMLDivElement>(null), lienzo = useRef<HTMLCanvasElement>(null), detras = useRef<HTMLCanvasElement>(null), cuerdas = useRef<SVGSVGElement>(null);
+  const teclas = useRef<SVGSVGElement>(null), callan = useRef<ReturnType<typeof setTimeout>>(undefined);
   const vivo = useRef<Cuarto>(null);
   const [listo, setListo] = useState(false), [quieta, setQuieta] = useState(false);
   const [estado, setEstado] = useState(INICIAL);
 
   // Todo lo que se mueve se carga aparte. Hasta entonces (o si no hay WebGL) se ve la foto de la habitación, que en el celular se desliza igual.
-  const [intento, setIntento] = useState(0), [conFondo, setConFondo] = useState(false), foto3d = useRef<ReturnType<typeof pasearFoto>>(null), miraba = useRef<number>(undefined);
+  const [intento, setIntento] = useState(0), foto3d = useRef<ReturnType<typeof pasearFoto>>(null), miraba = useRef<number>(undefined);
   useEffect(() => {
     if (listo) return;
     const p = foto3d.current = pasearFoto(marco.current!, camara.current!, miraba.current);
@@ -81,7 +90,7 @@ export default function Habitacion() {
       anotar(que);
       miraba.current = vivo.current?.centro() ?? miraba.current;
       vivo.current?.destruir(); vivo.current = null;
-      setListo(false); setConFondo(false); setEstado(INICIAL);
+      setListo(false); setEstado(INICIAL);
       if (intento + 1 >= INTENTOS) { console.error("La habitación queda quieta:", que); setQuieta(true); return; }
       const probar = () => { if (document.hidden) return; document.removeEventListener("visibilitychange", probar); reloj = window.setTimeout(() => setIntento(intento + 1), ESPERA); };
       document.addEventListener("visibilitychange", probar);
@@ -93,14 +102,21 @@ export default function Habitacion() {
     import("./vivo/cuarto")
       .then(({ crearCuarto }) =>
         cancelado ? null : crearCuarto({
-          marco: marco.current!, camara: camara.current!, lienzo: lienzo.current!, cuerdas: CUERDAS, onEstado: setEstado, onFrasco: abrirFrasco, onEstante: (n) => { setCortados(n); setLugar("guillotina"); }, onBollo: (x, y) => { setBollo({ papel: sacarPapel(), desde: [x, y] }); setLugar("bollo"); }, onCelular: (x, y) => { setCelu([x, y]); setLugar("celular"); }, onLogro: gajos.gano, onOrdenar: gajos.borrar, centro: () => foto3d.current?.centro() ?? miraba.current, liviano: nivel > 0 || intento > 0,
+          marco: marco.current!, camara: camara.current!, lienzo: lienzo.current!, detras: detras.current!, cuerdas: CUERDAS, onEstado: setEstado, onFrasco: abrirFrasco, onEstante: (n) => { setCortados(n); setLugar("guillotina"); }, onBollo: (x, y) => { setBollo({ papel: sacarPapel(), desde: [x, y] }); setLugar("bollo"); }, onCelular: (x, y) => { setCelu([x, y]); setLugar("celular"); }, onLogro: gajos.gano, onOrdenar: gajos.borrar, centro: () => foto3d.current?.centro() ?? miraba.current, liviano: nivel > 0 || intento > 0,
           onTecla: (e) => {
             const p = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
             p.setAttribute("points", e.map((x) => x.join()).join(" "));
             teclas.current?.append(p);
             p.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: "ease-in" }).onfinish = () => p.remove();
           },
-          onCuerdas: (son) => son.forEach((i) => cuerdas.current?.children[i]?.animate([0.16, -0.14, 0.1, -0.07, 0.04, 0].map((x) => ({ transform: `translateX(${x}px)`, opacity: Math.abs(x) * 7 })), { duration: 900, easing: "ease-out" })),
+          onCuerdas: (son) => {
+            const c = cuerdas.current;
+            if (!c) return;
+            c.classList.add("suenan");
+            clearTimeout(callan.current);
+            callan.current = setTimeout(() => c.classList.remove("suenan"), 950);
+            for (const i of son) c.children[i]?.animate([0.16, -0.14, 0.1, -0.07, 0.04, 0].map((x) => ({ transform: `translateX(${x}px)`, opacity: Math.abs(x) * 7 })), { duration: 900, easing: "ease-out" });
+          },
         }))
       .then((c) => {
         if (!c) return;
@@ -138,8 +154,8 @@ export default function Habitacion() {
   useEffect(() => { if (!motor || tapada) return; const t = setTimeout(motor.ambientar, listo ? 0 : 6000); return () => clearTimeout(t); }, [listo, motor, tapada]);
   useEffect(() => vivo.current?.tapar(tapada), [listo, tapada]);
   const [premio, setPremio] = useState<{ logro: Logro; habia: number } | null>(null);
-  // Con otra escena 3D adelante, el cuarto suelta la memoria que usa para dibujarse: en un teléfono, las dos juntas son mucho.
-  const otraEscena = !!premio || lugar === "frasco" || lugar === "guillotina";
+  // Con algo adelante (otra escena 3D, las letras, los discos), el cuarto queda quieto y suelta la memoria que usa para dibujarse: en un teléfono es lo que más pesa.
+  const otraEscena = !!premio || (lugar !== "cuarto" && lugar !== "reproductor");
   useEffect(() => vivo.current?.atras(otraEscena), [listo, otraEscena]);
   // El disco y el brazo del tocadiscos siguen lo que suena.
   useEffect(() => { if (motor) vivo.current?.surcos(motor.surco); }, [motor, listo]);
@@ -182,6 +198,7 @@ export default function Habitacion() {
     const t = d.temas[tema];
     if (!vivo.current) return motor?.llego(t);
     trayendo.current = t;
+    vivo.current.atras(false); // las tapas todavía se están yendo
     vivo.current.traerDisco(tapa(d), desde, () => {
       motor?.llego(t);
       if (trayendo.current !== t) return;
@@ -212,21 +229,10 @@ export default function Habitacion() {
       <h1 className="solo-lectores">Mandarina Extrema</h1>
 
       <div className="mirador">
-      <div ref={marco} className={`cuarto${listo ? " esta-vivo" : ""}${conFondo ? " con-fondo" : ""}`} inert={lugar !== "cuarto" || !!premio}>
+      <div ref={marco} className={`cuarto${listo ? " esta-vivo" : ""}`} inert={lugar !== "cuarto" || !!premio}>
         <div ref={camara} className="cuarto__camara">
-        <img className="cuarto__img" src="/habitacion/habitacion.webp" alt="Un living de noche, con luz cálida: un ventanal con cortinas, un sillón verde, un tocadiscos con vinilos, una biblioteca llena, una tele vieja, plantas, un teclado Casio, Pochi, una gata blanca y negra, echada en el sillón, un pizarrón, tres fotitos de la banda, un cuadro de Los Beatles y una guitarra criolla en la pared, un celular apoyado al lado del tocadiscos, y hojas de cuaderno, una birome, un mate, mandarinas y un cenicero con un porro prendido en el piso." width={2560} height={1440} />
-        {listo && <>
-          <img className="cuarto__fondo" src="/habitacion/dia.webp" alt="" onLoad={(e) => { void e.currentTarget.decode().catch(() => {}).then(() => setConFondo(true)); }} />
-          <img className="cuarto__fondo cuarto__detalle" src="/habitacion/detalle-dia.webp" alt="" />
-          <img className="cuarto__fondo cuarto__noche" src="/habitacion/noche.webp" alt="" />
-          <img className="cuarto__fondo cuarto__noche cuarto__detalle" src="/habitacion/detalle-noche.webp" alt="" />
-          <img className="cuarto__fondo cuarto__claro" src="/habitacion/claro.webp" alt="" />
-          <img className="cuarto__fondo cuarto__claro cuarto__detalle" src="/habitacion/detalle-claro.webp" alt="" />
-          {["dia", "noche", "claro"].map((n) => <img key={n} className={`cuarto__fondo cuarto__detalle cuarto__tocadiscos${n === "dia" ? "" : ` cuarto__${n}`}`} src={`/habitacion/tocadiscos-${n}.webp`} style={parte(TOCADISCOS.vista)} alt="" />)}
-          {FRASCOS.flatMap(({ cepa, vista }) => ["dia", "noche", "claro"].map((n) => (
-            <img key={cepa + n} className={`cuarto__fondo cuarto__detalle cuarto__frasco${n === "dia" ? "" : ` cuarto__${n}`}`} src={`/habitacion/frasco-${cepa}-${n}.webp`} style={parte(vista)} alt="" />
-          )))}
-        </>}
+        {!listo && <img className="cuarto__img" src="/habitacion/habitacion.webp" alt={SE_VE} width={2560} height={1440} />}
+        <canvas key={`fondo${intento}`} ref={detras} className="cuarto__fondo" role="img" aria-label={SE_VE} aria-hidden={!listo} />
         {!listo && <svg className="estrellas" viewBox="0 0 1440 810" aria-hidden="true">
           <defs>
             <radialGradient id="halo-luna"><stop offset="0" stopColor="#dbe9ff" stopOpacity=".62" /><stop offset=".3" stopColor="#bcd4fa" stopOpacity=".26" /><stop offset=".65" stopColor="#a9c5f0" stopOpacity=".07" /><stop offset="1" stopColor="#a9c5f0" stopOpacity="0" /></radialGradient>
@@ -251,7 +257,7 @@ export default function Habitacion() {
         <div className="tele__brillo" aria-hidden="true" />
 
         <Pizarron />
-        <div className="brillo-lampara" />
+        <canvas ref={resplandor} className="brillo-lampara" width={128} height={128} aria-hidden="true" />
         <div className="vapor"><i /><i /></div>
         <Humo quieto={lugar !== "cuarto" || tapada} />
         <div className="motas" aria-hidden="true">
@@ -260,17 +266,17 @@ export default function Habitacion() {
           ))}
         </div>
 
-        <button ref={botones.discoteca} type="button" className="objeto objeto--discoteca" onClick={() => { vivo.current?.resaltarTocadiscos(false); if (actual) abrirReproductor(); else abrirDiscoteca(); }} onPointerEnter={() => vivo.current?.resaltarTocadiscos(true)} onPointerLeave={() => vivo.current?.resaltarTocadiscos(false)}>
+        <button aria-label="Escuchar" ref={botones.discoteca} type="button" className="objeto objeto--discoteca" onClick={() => { vivo.current?.resaltarTocadiscos(false); if (actual) abrirReproductor(); else abrirDiscoteca(); }} onPointerEnter={() => vivo.current?.resaltarTocadiscos(true)} onPointerLeave={() => vivo.current?.resaltarTocadiscos(false)}>
           <span className="cartelito">Escuchar</span>
         </button>
         <div className={`resalte resalte--discoteca${senal?.que === "tocadiscos" ? " resalte--brilla" : ""}`} />
         {reflejo("tocadiscos")}
-        <button ref={botones.letras} type="button" className="objeto objeto--letras" onClick={() => abrirLetras(null)}>
+        <button aria-label="Letras" ref={botones.letras} type="button" className="objeto objeto--letras" onClick={() => abrirLetras(null)}>
           <span className="cartelito">Letras</span>
         </button>
         <div className={`resalte resalte--letras${senal?.que === "letras" ? " resalte--brilla" : ""}`} />
         {reflejo("letras")}
-        <a className="objeto objeto--tele" href="https://www.youtube.com/@mandarina.extrema" target="_blank" rel="noopener noreferrer">
+        <a aria-label="Ver en YouTube" className="objeto objeto--tele" href="https://www.youtube.com/@mandarina.extrema" target="_blank" rel="noopener noreferrer">
           <span className="cartelito">Ver en YouTube</span>
         </a>
         <div className="resalte resalte--tele" />
@@ -337,7 +343,6 @@ export default function Habitacion() {
 
       {premio && <Gajo key={premio.logro} {...premio} total={gajos.total} onEncaja={gajos.visto} onFin={() => setPremio(null)} />}
 
-      <Diagnostico cuarto={listo ? "anda" : quieta ? "quedó la foto" : "cargando"} />
       <div className="controles">
         {(lugar === "letras" || lugar === "bollo" || lugar === "escritos") && <Aa />}
         {silencio}
@@ -345,5 +350,6 @@ export default function Habitacion() {
         <button type="button" className="gajos" aria-label={`Gajos: ${gajos.vistos} de ${gajos.total}`} disabled={!gajos.vistos || lugar !== "cuarto" || !!premio} onClick={() => setLugar("gajos")}>gajos <b key={gajos.vistos}>{gajos.vistos}/{gajos.total}</b></button>
       </div>
     </main>
+    <Diagnostico cuarto={listo ? "anda" : quieta ? "quedó la foto" : "cargando"} />
   </>);
 }

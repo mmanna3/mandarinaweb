@@ -1,5 +1,6 @@
 import { caja } from "../pantalla";
 import * as THREE from "three";
+import type { Fondo } from "./fondo";
 import { COMUN, type Uniformes } from "./sombreado";
 
 export const DURA_VIAJE = 10;
@@ -8,12 +9,16 @@ export const DURA_VIAJE = 10;
  * La habitación derretida: vuelve a dibujar todo (fondo, lo que se mueve y lo que va encima) deformado y con otros colores.
  * Usa la profundidad del cuarto para que las olas de color corran por las cosas y no por la pantalla.
  */
-export function crearViaje(u: Uniformes, marco: HTMLElement, calmo: boolean) {
-  const foto = (sel: string) => { const t = new THREE.Texture(marco.querySelector<HTMLImageElement>(sel)!); Object.assign(t, { generateMipmaps: false, minFilter: THREE.LinearFilter, needsUpdate: true }); return t; };
-  const dia = foto('img[src$="/dia.webp"]'), noche = foto('img[src$="/noche.webp"]'), claro = foto('img[src$="/claro.webp"]');
+export function crearViaje(u: Uniformes, marco: HTMLElement, fondo: Pick<Fondo, "lienzo" | "parte" | "pinturas">, calmo: boolean) {
+  // El fondo ya está pintado con la luz que hay, y es justo lo que se ve.
+  let pintura = fondo.pinturas();
+  const detras = new THREE.CanvasTexture(fondo.lienzo), parte = { value: new THREE.Vector4(...fondo.parte()) };
+  Object.assign(detras, { generateMipmaps: false, minFilter: THREE.LinearFilter });
   // Lo que en la página va por encima: lo escrito con tiza.
-  const c = document.createElement("canvas"), g = c.getContext("2d")!, m = caja(marco.querySelector(".cuarto__camara")!), k = 2560 / m.ancho;
-  c.width = 2560; c.height = 1440;
+  const c = document.createElement("canvas"), g = c.getContext("2d")!, todo = caja(marco.querySelector(".cuarto__camara")!), m = caja(marco.querySelector(".pizarron")!), k = 2560 / todo.ancho;
+  c.width = Math.ceil(m.ancho * k); c.height = Math.ceil(m.alto * k);
+  /** Dónde está el pizarrón, en fracciones del cuarto. */
+  const lugar = new THREE.Vector4((m.x - todo.x) / todo.ancho, (m.y - todo.y) / todo.alto, m.ancho / todo.ancho, m.alto / todo.alto);
   const encimaDe = (e: Element) => { const q = caja(e); return [(q.x - m.x) * k, (q.y - m.y) * k, q.ancho * k, q.alto * k] as const; };
   g.textBaseline = "middle";
   for (const e of marco.querySelectorAll<HTMLElement>(".tiza__texto, .tiza__detalle")) {
@@ -29,18 +34,19 @@ export function crearViaje(u: Uniformes, marco: HTMLElement, calmo: boolean) {
 
   const nuevo = () => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
   const vivo = nuevo(), estela = [nuevo(), nuevo()], un = { value: 0 };
-  const uniforms = { ...u, dia: { value: dia }, fondoNoche: { value: noche }, fondoClaro: { value: claro }, encima: { value: encima }, vivo: { value: vivo.texture }, previo: { value: null as THREE.Texture | null }, t: un, fuerza: { value: 0 }, mueve: { value: calmo ? 0 : 1 } };
+  const uniforms = { ...u, detras: { value: detras }, parte, encima: { value: encima }, pizarron: { value: lugar }, vivo: { value: vivo.texture }, previo: { value: null as THREE.Texture | null }, t: un, fuerza: { value: 0 }, mueve: { value: calmo ? 0 : 1 } };
   const material = (fragmentShader: string, unif: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: unif, vertexShader: "void main(){ gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader });
   const mezcla = material(`${COMUN}
-      uniform sampler2D dia, fondoNoche, fondoClaro, encima, vivo, previo; uniform float t, fuerza, mueve;
+      uniform sampler2D detras, encima, vivo, previo; uniform vec4 parte, pizarron; uniform float t, fuerza, mueve;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
       float ns(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
       vec3 arco(float x){ return .5 + .5 * cos(6.2832 * (x + vec3(0., .33, .67))); }
       vec3 cuarto(vec2 s){ // s: lugar en la pantalla, con y hacia arriba
         s = 1. - abs(1. - abs(s)); // en los bordes se espeja
-         vec2 q = vista.xy + vec2(s.x, 1. - s.y) * vista.zw, i = vec2(q.x, 1. - q.y);
-        vec3 c = mix(texture2D(dia, i).rgb, texture2D(fondoNoche, i).rgb * (1. - .32 * tapada), noche); c = mix(c, texture2D(fondoClaro, i).rgb * brillo * (1. - .4 * tapada), noche * claro);
-        vec4 v = texture2D(vivo, s), e = texture2D(encima, i); e.a *= mix(1., .55, penumbra);
+        vec2 q = vista.xy + vec2(s.x, 1. - s.y) * vista.zw;
+        vec2 f = parte.xy + vec2(s.x, 1. - s.y) * parte.zw, z = (q - pizarron.xy) / pizarron.zw;
+        vec3 c = texture2D(detras, vec2(f.x, 1. - f.y)).rgb;
+        vec4 v = texture2D(vivo, s), e = texture2D(encima, vec2(z.x, 1. - z.y)) * step(0., min(min(z.x, z.y), min(1. - z.x, 1. - z.y))); e.a *= mix(1., .55, penumbra);
         c = mix(c, e.rgb * mix(1., .6, penumbra), e.a); return v.rgb + c * (1. - v.a);
       }
       vec3 girar(vec3 c, float a){ const vec3 k = vec3(.57735); return c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1. - cos(a)); }
@@ -91,6 +97,7 @@ export function crearViaje(u: Uniformes, marco: HTMLElement, calmo: boolean) {
     },
     medir() { for (const t of [vivo, ...estela]) if (t.width !== u.res.value.x || t.height !== u.res.value.y) t.setSize(u.res.value.x, u.res.value.y); },
     dibujar(r: THREE.WebGLRenderer) {
+      if (pintura !== fondo.pinturas()) { pintura = fondo.pinturas(); detras.needsUpdate = true; parte.value.set(...fondo.parte()); }
       if (primero) { primero = false; const f = uniforms.fuerza.value; uniforms.fuerza.value = 0; uniforms.previo.value = estela[1].texture; pasada(r, mezcla, estela[0]); uniforms.fuerza.value = f; }
       uniforms.previo.value = estela[0].texture;
       pasada(r, mezcla, estela[1]);
@@ -98,7 +105,7 @@ export function crearViaje(u: Uniformes, marco: HTMLElement, calmo: boolean) {
       pasada(r, copiar, null);
       estela.reverse();
     },
-    destruir() { for (const x of [dia, noche, claro, encima, vivo, ...estela, mezcla, copiar]) x.dispose(); },
+    destruir() { for (const x of [detras, encima, vivo, ...estela, mezcla, copiar]) x.dispose(); },
   };
 }
 export type Viaje = ReturnType<typeof crearViaje>;

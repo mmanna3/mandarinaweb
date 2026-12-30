@@ -19,6 +19,11 @@ function enLaImagen(px: number, py: number) {
 const [O, X, Y] = [enLaImagen(LIBRE.x, LIBRE.y), enLaImagen(LIBRE.x + LIBRE.ancho, LIBRE.y), enLaImagen(LIBRE.x, LIBRE.y + LIBRE.alto)];
 const MATRIZ = [(X[0] - O[0]) / LIBRE.ancho, (X[1] - O[1]) / LIBRE.ancho, (Y[0] - O[0]) / LIBRE.alto, (Y[1] - O[1]) / LIBRE.alto, ...O].map((n) => n.toFixed(4)).join(" ");
 
+/** El pedazo de imagen donde está escrito: del tamaño del cuarto, en el iPhone serían 31 MB para unas palabras. */
+const ESQUINAS = [O, X, Y, [X[0] + Y[0] - O[0], X[1] + Y[1] - O[1]]], AIRE = 12;
+const [IZQ, ARRIBA] = [0, 1].map((i) => Math.floor(Math.min(...ESQUINAS.map((p) => p[i])) - AIRE)), [ANCHA, ALTA] = [IZQ, ARRIBA].map((desde, i) => Math.ceil(Math.max(...ESQUINAS.map((p) => p[i])) + AIRE) - desde);
+const LUGAR = { left: `${(IZQ / ANCHO) * 100}%`, top: `${(ARRIBA / ALTO) * 100}%`, width: `${(ANCHA / ANCHO) * 100}%`, height: `${(ALTA / ALTO) * 100}%` };
+
 /** Lo que ocupa una letra a lo ancho y un renglón a lo alto, en partes del tamaño. */
 const LETRA = 0.37, RENGLON = 0.8, TOPE = 230;
 
@@ -40,7 +45,7 @@ export function acomodar(titulo: string) {
 export function TituloCuaderno({ titulo }: { titulo: string }) {
   const { renglones, tamanio } = acomodar(titulo);
   return (
-    <svg className="titulo-cuaderno" viewBox={`0 0 ${ANCHO} ${ALTO}`} preserveAspectRatio="none" aria-hidden="true">
+    <svg className="titulo-cuaderno" style={LUGAR} viewBox={`${IZQ} ${ARRIBA} ${ANCHA} ${ALTA}`} preserveAspectRatio="none" aria-hidden="true">
       <g key={titulo} transform={`matrix(${MATRIZ})`} fontSize={tamanio}>
         {renglones.map((r, i) => <text key={i} y={tamanio * (0.74 + i * RENGLON)}>{r}</text>)}
       </g>

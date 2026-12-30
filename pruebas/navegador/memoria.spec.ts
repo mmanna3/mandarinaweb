@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { entrar as abrir, expect, mirar, musica, seguir, test } from "./ayuda";
+import { canciones, entrar as abrir, expect, mirar, musica, seguir, test } from "./ayuda";
 import { contarPlaca } from "./contarMemoria";
 
 // Un paseo por lo que hace cualquiera, contando cuánta memoria pide cada cosa (ver "Memoria" en el README).
@@ -7,18 +7,18 @@ import { contarPlaca } from "./contarMemoria";
 test.use({ viewport: { width: 390, height: 700 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
 
 /**
- * Los topes, en MB: lo que se midió el 29 de diciembre de 2026 y un poco más. Si algo se pasa, primero ver qué pesa (la tabla lo dice);
+ * Los topes, en MB: lo que se midió el 30 de diciembre de 2026 y un poco más. Si algo se pasa, primero ver qué pesa (la tabla lo dice);
  * subir el tope es lo último, y se explica en el commit.
  */
 const TOPES = {
-  /** Con la landing adelante: 50. */
-  landing: 58,
-  /** Lo más que se llega a pedir en todo el paseo: 130. */
-  pico: 143,
+  /** Con la landing adelante: 35. */
+  landing: 42,
+  /** Lo más que se llega a pedir en todo el paseo: 104. */
+  pico: 115,
   /** Lo que ocupa el programa: 15. */
   programa: 22,
-  /** Lo que se baja sin contar la música, sin comprimir: 8,3. */
-  bajado: 9.5,
+  /** Lo que se baja sin contar la música, sin comprimir: 7,7. */
+  bajado: 9,
 };
 
 const LENTO = { timeout: process.env.CI ? 90_000 : 20_000 };
@@ -26,6 +26,8 @@ const tranquila = (page: Page) => expect.poll(async () => { const m = await mira
 
 test("@memoria un paseo por el cuarto no se pasa del tope, y lo que se abre se suelta al cerrar", async ({ page }) => {
   await contarPlaca(page);
+  // Que no cambie el tema en el medio: en GitHub el paseo dura unos tres minutos, y cada disco suma lo suyo.
+  await canciones(page, "*", 900);
   const cdp = await page.context().newCDPSession(page), pasos: { paso: string; placa: number; pico: number; programa: number; bajado: number; pesan: string[] }[] = [];
   /** Anota cómo está todo, cuando la placa dejó de pedir y soltar. */
   const anotar = async (paso: string) => {
@@ -75,6 +77,9 @@ test("@memoria un paseo por el cuarto no se pasa del tope, y lo que se abre se s
     await page.evaluate(() => window.gajos.ganar("mate"));
     await expect(page.getByRole("button", { name: "Tocá para seguir" })).toBeVisible(LENTO);
     await anotar("un gajo");
+    // Atrás se mueve algo: el cuarto no se dibuja, que ahí serían las dos escenas juntas.
+    await page.evaluate(async () => { window.cuarto.cortinas(); await new Promise((r) => setTimeout(r, 1500)); window.cuarto.cortinas(); });
+    await anotar("el gajo, y las cortinas");
     await seguir(page, "Volcar el mate");
     await page.waitForTimeout(1000);
     const despues = await anotar("después del gajo");

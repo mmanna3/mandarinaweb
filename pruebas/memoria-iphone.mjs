@@ -2,20 +2,20 @@
  * Mide cuánta memoria usa Safari de verdad en un iPhone simulado, paso a paso. Corre de noche en GitHub (nocturna.yml) si ese día hubo cambios.
  *
  *   npm run memoria:iphone                      compila, crea un simulador, mide y lo borra (unos dos minutos)
+ *   npm run memoria:iphone -- --capas           además, qué capas pesan más en cada momento (capas.py)
  *   node pruebas/memoria-iphone.mjs CARPETA     mide otra versión ya compilada con PRUEBAS=1
  *
- * Solo en una Mac con Xcode. Suma lo que usan la página, la placa de video y las capas (`footprint`, de macOS): lo que lleva a un iPhone a cerrar
- * la página. No ve las texturas del cuarto, que en el simulador las guarda otro programa: esas las cuenta
- * `npm run memoria`. El número baila de una vez a otra, por eso el tope es holgado.
+ * Solo en una Mac con Xcode. Suma lo que usan la página, la placa de video y las capas: lo que lleva a un iPhone a cerrar la página.
+ * Qué es cada cosa, y cuánto dio cada vez: docs/memoria.md.
  */
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 
-/** Lo más que puede llegar a usar en cualquier momento, en MB. El 30 de diciembre de 2026 dio entre 520 y 527, y las capas bailan unos 50. */
-const TOPE = +(process.env.TOPE ?? 650);
-const RAIZ = path.resolve(import.meta.dirname, "..", process.argv[2] ?? ".pruebas"), VENCE = 30_000;
+/** Lo más que puede llegar a usar en cualquier momento, en MB. El 30 de diciembre de 2026 dio 378, con un gajo; baila unos 40. */
+const TOPE = +(process.env.TOPE ?? 450);
+const RAIZ = path.resolve(import.meta.dirname, "..", process.argv.slice(2).find((a) => !a.startsWith("--")) ?? ".pruebas"), VENCE = 30_000;
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 const correr = (que, args, resto = {}) => execFileSync(que, args, { encoding: "utf8", maxBuffer: 1 << 28, ...resto });
 const simctl = (...args) => correr("xcrun", ["simctl", ...args]).trim();
@@ -55,17 +55,18 @@ const hasta = async (js) => {
 // ───── Cuánto usa ─────
 const MB = { B: 1e-6, KB: 1e-3, MB: 1, GB: 1e3 };
 /**
- * Lo de este simulador, en MB: la página, la placa y las capas (cada pedazo de pantalla que Safari guarda ya dibujado). `footprint` no suma las capas
- * en su total: van aparte, en IOSurface. Puede haber una página de repuesto, vacía: de cada cosa cuenta la más grande.
+ * Lo de este simulador, en MB: la página, la placa y las capas (cada pedazo de pantalla que Safari guarda ya dibujado). Las capas salen de `vmmap`,
+ * que dice cuáles están en uso (PURGE=N): `footprint` muestra las otras, las que el sistema ya puede tirar. Puede haber una página de repuesto,
+ * vacía: de cada cosa cuenta la más grande.
  */
 const memoria = (udid) => {
   const m = { pagina: 0, placa: 0, capas: 0 };
   for (const l of correr("ps", ["-axo", "pid=,comm="]).split("\n")) {
     const [, pid, cual] = l.trim().match(/^(\d+) .*WebKit\.(WebContent|GPU)$/) ?? [];
     if (!pid || !correr("ps", ["eww", "-p", pid]).includes(udid)) continue;
-    const f = correr("footprint", ["-p", pid]), [, n, u] = f.match(/Footprint: ([\d.]+) (\w+)/) ?? [0, 0, "B"], que = cual === "GPU" ? "placa" : "pagina";
+    const [, n, u] = correr("footprint", ["-p", pid]).match(/Footprint: ([\d.]+) (\w+)/) ?? [0, 0, "B"], que = cual === "GPU" ? "placa" : "pagina";
     m[que] = Math.max(m[que], n * MB[u]);
-    if (cual === "GPU") m.capas = Math.max(m.capas, [...(f.match(/.*IOSurface$/m)?.[0] ?? "").matchAll(/([\d.]+) ([KMG]?B)/g)].reduce((s, [, n, u]) => s + n * MB[u], 0));
+    if (cual === "GPU") m.capas = Math.max(m.capas, [...correr("vmmap", [pid], { stdio: ["ignore", "pipe", "ignore"] }).matchAll(/^IOSurface.*?\[ *([\d.]+)([KMG]).*PURGE=N/gm)].reduce((s, [, n, u]) => s + n * MB[`${u}B`], 0));
   }
   return { ...m, total: m.pagina + m.placa + m.capas };
 };
@@ -86,9 +87,13 @@ try {
     // El más alto de tres: mientras algo aparece, la memoria sube y baja.
     let m = { total: 0 };
     for (let i = 0; i < 3; i++) { const x = memoria(udid); if (x.total > m.total) m = x; await dormir(700); }
-    if (!m.pagina || !m.placa || !m.capas) throw new Error("No se encontró a Safari, o cambió lo que informa footprint");
+    if (!m.pagina || !m.placa || !m.capas) throw new Error("No se encontró a Safari, o cambió lo que informan footprint y vmmap");
     pasos.push({ paso, ...m });
     console.log(`${paso.padEnd(26)}${Math.round(m.total).toString().padStart(5)} MB   (página ${Math.round(m.pagina)}, placa ${Math.round(m.placa)}, capas ${Math.round(m.capas)})`);
+    // Recién arrancado, el inspector a veces no atiende a la primera.
+    for (let i = 0; i < 3 && process.argv.includes("--capas"); i++) {
+      try { console.log(correr("python3", [path.join(import.meta.dirname, "capas.py"), udid], { stdio: ["ignore", "pipe", "ignore"] })); break; } catch { if (i === 2) console.log("  (el inspector no contestó)"); }
+    }
   };
   // Recién creado, el teléfono tarda en acomodarse: a veces dice que no pudo abrir la página y la abre igual, más tarde.
   for (let i = 0; i < 4 && !cargas; i++) {
@@ -110,12 +115,25 @@ try {
   await pagina('document.querySelector(".objeto--letras").click()');
   await dormir(3000);
   await anotar("las letras");
+  await pagina('document.querySelector(".hoja").click()');
+  await dormir(2500);
+  await anotar("una letra");
   const cerrar = 'dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))';
+  await pagina(cerrar);
+  await dormir(1000);
   await pagina(cerrar);
   await dormir(1500);
   await pagina('document.querySelector(".objeto--discoteca").click()');
   await dormir(3000);
-  await anotar("los discos, de cerca");
+  await anotar("el tocadiscos, de cerca");
+  await pagina('[...document.querySelectorAll(".reproductor button")].find((b) => b.textContent === "Escuchar otra").click()');
+  await dormir(2500);
+  await anotar("todas las tapas");
+  await pagina('document.querySelector(".suelta").click()');
+  await dormir(2500);
+  await anotar("un disco");
+  await pagina(cerrar);
+  await dormir(1000);
   await pagina(cerrar);
   await dormir(2000);
   await pagina('gajos.ganar("mate")');

@@ -65,6 +65,8 @@ export const LETRAS: Letra[] = Object.entries(archivos)
 
 export const tieneLetra = (cancion: string) => LETRAS.some((l) => l.cancion === cancion);
 export const tapa = (d: Disco) => `/tapas/${d.id}.jpg`;
+/** La misma, en 360 puntos (`arte/tapas.mjs`): la que alcanza cuando se ve chica en un teléfono. */
+export const tapaChica = (d: Disco) => `/tapas/chicas/${d.id}.webp`;
 export const anio = (fecha: string) => fecha.slice(0, 4);
 /** Segundos → "2:56". */
 export const minutos = (seg: number) => { const s = Math.max(0, Math.round(seg)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };

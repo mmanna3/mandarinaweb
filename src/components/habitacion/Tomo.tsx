@@ -22,6 +22,9 @@ function buscar(hojas: Hoja[], de: number, va = 0): Lugar {
   return lugar;
 }
 
+/** Lo que tarda una hoja en darse vuelta (`.tomo__hoja`), y un poco más. En milésimas. */
+const GIRO = 1050;
+
 interface Props {
   hojas: Hoja[];
   nombre: string;
@@ -36,6 +39,9 @@ interface Props {
 /** Un libro que se hojea. La hoja 0 es la tapa. */
 export function Tomo({ hojas, nombre, desde, cerrar, onCerrar, pie }: Props) {
   const { k, tipo } = useLectura(), [lugar, setLugar] = useState<Lugar>(() => (desde === undefined ? { vueltas: 0, derecha: true } : buscar(hojas, desde)));
+  // Solo están armadas las páginas que se ven y, mientras una hoja gira, las que destapa: en el iPhone cada página son 7 MB, y el libro tiene decenas.
+  const [venia, setVenia] = useState(lugar.vueltas), primera = Math.min(venia, lugar.vueltas), tope = Math.max(venia, lugar.vueltas);
+  useEffect(() => { const t = setTimeout(() => setVenia(lugar.vueltas), GIRO); return () => clearTimeout(t); }, [lugar.vueltas]);
   const { vueltas, derecha } = lugar, ultima = hojas.length + (hojas[hojas.length - 1][1] ? 1 : 0), actual = vueltas ? paginaEn(hojas, lugar) : undefined;
   // Al cambiar la letra cambian las páginas: se sigue en la misma parte del texto.
   const [antes, setAntes] = useState(hojas), [cambios, setCambios] = useState(0);
@@ -43,7 +49,7 @@ export function Tomo({ hojas, nombre, desde, cerrar, onCerrar, pie }: Props) {
     setAntes(hojas);
     setCambios(cambios + 1);
     const p = vueltas ? paginaEn(antes, lugar) : undefined;
-    if (p) setLugar(buscar(hojas, p.de, p.va));
+    if (p) { const l = buscar(hojas, p.de, p.va); setLugar(l); setVenia(l.vueltas); }
   }
   const pasar = useCallback((n: number) => setLugar(({ vueltas: v, derecha: d }) => {
     if (parada() && n > 0 && !d && v <= hojas.length) return { vueltas: v, derecha: true };
@@ -65,11 +71,11 @@ export function Tomo({ hojas, nombre, desde, cerrar, onCerrar, pie }: Props) {
         <div className="tomo__contratapa" />
         {/* La hoja `i` se da vuelta sobre el lomo; las que ya pasaron quedan apiladas a la izquierda. */}
         {[null, ...hojas].map((hoja, i) => {
-          const pasada = i < vueltas, cerca = Math.abs(i - vueltas) < 3; // las demás están tapadas
+          const pasada = i < vueltas, frente = i >= primera && i <= tope, dorso = i < tope && (i >= primera - 1 || !i); // la tapa abierta asoma por los bordes
           return (
             <div key={i} className={`tomo__hoja${i ? "" : " tomo__hoja--tapa"}${pasada ? " esta-pasada" : ""}`} style={{ "--z": pasada ? i : 500 - i } as CSSProperties} onClick={() => pasar(pasada ? -1 : 1)}>
-              <div className="tomo__cara" aria-hidden={i !== vueltas}>{hoja ? cerca && <Cara pagina={hoja[0]} /> : <img src="/libros/escritos.webp" alt="" />}</div>
-              <div className="tomo__cara tomo__cara--atras" aria-hidden={i !== vueltas - 1}>{hoja && cerca && <Cara pagina={hoja[1]} />}</div>
+              {frente && <div className="tomo__cara" aria-hidden={i !== vueltas}>{hoja ? <Cara pagina={hoja[0]} /> : <img src="/libros/escritos.webp" alt="" />}</div>}
+              {dorso && <div className="tomo__cara tomo__cara--atras" aria-hidden={i !== vueltas - 1}>{hoja && <Cara pagina={hoja[1]} />}</div>}
             </div>
           );
         })}

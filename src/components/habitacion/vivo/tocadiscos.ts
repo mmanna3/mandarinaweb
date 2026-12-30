@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { TOCADISCOS } from "./medidas.js";
 import { juntar, pintar, tubo } from "./piezas";
-import { crearMaterial, type Uniformes } from "./sombreado";
+import { crearMaterial, soltarCopia, type Uniformes } from "./sombreado";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const { x, y, z, escala: E, disco: C, radio: R, eje: EJE, brazo: BRAZO } = TOCADISCOS;
@@ -25,10 +25,11 @@ const haciaDonde = (() => {
 /** La cara del disco: los surcos, el brillo y la tapa en la etiqueta. */
 function cara() {
   const L = 1024, c = document.createElement("canvas"), g = c.getContext("2d")!, t = new THREE.CanvasTexture(c);
-  c.width = c.height = L;
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 16;
   const dibujar = (img?: HTMLImageElement) => {
+    c.width = c.height = L; // se achica cada vez que llega a la placa
+    soltarCopia(t);
     const m = L / 2, circulo = (r: number) => { g.beginPath(); g.arc(m, m, r * m, 0, 7); };
     g.fillStyle = "#15100d"; g.fillRect(0, 0, L, L);
     for (let r = 0.44, n = 0; r < 0.97; r += 0.0125, n++) { circulo(r); g.strokeStyle = n % 9 === 4 ? "#0b0705" : n % 2 ? "#2c211a" : "#3d2e24"; g.lineWidth = n % 9 === 4 ? 9 : 2.4; g.stroke(); }
@@ -41,7 +42,6 @@ function cara() {
     circulo(0.026); g.fillStyle = "#1c120b"; g.fill();
     t.needsUpdate = true;
   };
-  dibujar();
   return { t, dibujar };
 }
 

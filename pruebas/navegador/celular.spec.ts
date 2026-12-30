@@ -314,9 +314,25 @@ test("si la visita anterior se cerró de golpe, esta va más liviana; irse bien 
   await expect.poll(salud).toBe(1);
 });
 
-test("en el cuarto hay pocas capas enteras: en el iPhone cada una son 31 MB", async ({ page }) => {
+test("en el cuarto no hay nada del tamaño del cuarto: en el iPhone cada capa entera son 31 MB", async ({ page }) => {
   await llegar(page);
-  await expect(page.locator(".cuarto.con-fondo")).toHaveCount(1);
+  await expect(page.locator(".cuarto__img")).toHaveCount(0);
   const enteras = await page.locator(".cuarto__camara").evaluate((c) => [...c.querySelectorAll("*")].filter((e) => { const b = e.getBoundingClientRect(), t = c.getBoundingClientRect(); return b.width > t.width * 0.6 && b.height > t.height * 0.6 && getComputedStyle(e).visibility !== "hidden"; }).map((e) => e.getAttribute("class")));
-  expect(enteras).toEqual(["cuarto__fondo", "titulo-cuaderno"]);
+  expect(enteras).toEqual([]);
+  // El fondo es un lienzo de una pantalla, no de las casi cuatro que mide el cuarto.
+  const [ancho, pantalla] = await page.locator(".cuarto__fondo").evaluate((c) => [c.getBoundingClientRect().width, innerWidth]);
+  expect(ancho).toBeLessThan(pantalla * 1.05);
+});
+
+test("el diagnóstico se ve apenas se abre la página, encima de la landing, y también adentro", async ({ page }) => {
+  await page.goto("/?diagnostico");
+  /** Que esté en la página no alcanza: tiene que ser lo de más adelante. */
+  const seVe = () => page.locator(".diagnostico").evaluate((d: HTMLElement) => { d.style.pointerEvents = "auto"; const { x, y, width: w, height: h } = d.getBoundingClientRect(), arriba = document.elementFromPoint(x + w / 2, y + h / 2); d.style.pointerEvents = ""; return arriba === d && y >= 0 && y + h <= innerHeight; });
+  await expect(page.locator(".diagnostico")).toContainText("versión");
+  await expect(page.locator(".landing")).toBeVisible();
+  expect(await seVe()).toBe(true);
+  await page.getByRole("button", { name: "Entrar a la habitación" }).tap();
+  await expect(page.locator(".landing")).toHaveCount(0);
+  await expect(page.locator(".diagnostico")).toContainText("cuarto: anda", { timeout: 40_000 });
+  expect(await seVe()).toBe(true);
 });

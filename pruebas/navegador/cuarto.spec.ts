@@ -107,3 +107,10 @@ test("acariciar a Pochi no pixela el cuarto, aunque el teléfono vaya a 30 cuadr
   await page.mouse.up();
   expect(await puntos()).toBe(nitido);
 });
+
+test("llegar con el teclado a algo que asoma por abajo no corre el cuarto", async ({ page }) => {
+  await entrar(page);
+  await page.locator(".objeto--letras").evaluate((b: HTMLElement) => b.focus());
+  const falta = await page.locator(".cuarto__fondo").evaluate((c) => { const { left, top, right, bottom } = c.getBoundingClientRect(); return Math.max(left, top, innerWidth - right, innerHeight - bottom); });
+  expect(falta, "el fondo llega a los cuatro bordes").toBeLessThan(1);
+});

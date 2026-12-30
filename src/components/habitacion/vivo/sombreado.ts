@@ -12,12 +12,22 @@ async function datos(url: string) {
 
 /** Cuando la imagen ya está en la placa, se suelta la copia que queda en la memoria: en el teléfono son decenas de MB. Si la placa se pierde, el cuarto se arma de nuevo entero. */
 export function soltarCopia<T extends THREE.Texture>(t: T) {
-  t.onUpdate = () => { const i = t.image as ImageBitmap | HTMLCanvasElement; t.onUpdate = null; if ("close" in i) i.close(); else i.width = i.height = 0; };
+  t.onUpdate = () => { const i = t.image as ImageBitmap | HTMLCanvasElement | HTMLImageElement; t.onUpdate = null; if ("close" in i) i.close(); else if (i instanceof HTMLImageElement) i.removeAttribute("src"); else i.width = i.height = 0; };
   return t;
 }
 
-async function profundidad(url: string) {
-  const t = soltarCopia(new THREE.Texture(await datos(url)));
+/** Un punto de cada dos, sin mezclarlos: son datos. En un teléfono la imagen sigue teniendo tantos puntos como la pantalla, y ocupa la cuarta parte. */
+export function aLaMitad(img: ImageBitmap | HTMLImageElement) {
+  const c = document.createElement("canvas"), g = c.getContext("2d", { alpha: false })!;
+  c.width = img.width >> 1; c.height = img.height >> 1;
+  g.imageSmoothingEnabled = false;
+  g.drawImage(img, 0, 0, c.width, c.height);
+  if ("close" in img) img.close();
+  return c;
+}
+
+async function profundidad(url: string, mitad = false) {
+  const img = await datos(url), t = soltarCopia(new THREE.Texture<ImageBitmap | HTMLCanvasElement>(mitad ? aLaMitad(img) : img));
   Object.assign(t, { format: THREE.RGFormat, flipY: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, needsUpdate: true });
   return t;
 }
@@ -39,12 +49,13 @@ async function luz(url: string) {
       }
   const t = new THREE.Data3DTexture(d, nx, ny, nz * 6);
   Object.assign(t, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, unpackAlignment: 1, needsUpdate: true });
+  c.width = c.height = 0;
   return t;
 }
 
-export async function crearUniformes() {
+export async function crearUniformes(chico = false) {
   const base = "/habitacion/";
-  const [dia, noche, claro, prof, profDet] = await Promise.all([luz(base + "luz-dia.webp"), luz(base + "luz-noche.webp"), luz(base + "luz-claro.webp"), profundidad(base + "prof.webp"), profundidad(base + "detalle-prof.webp")]);
+  const [dia, noche, claro, prof, profDet] = await Promise.all([luz(base + "luz-dia.webp"), luz(base + "luz-noche.webp"), luz(base + "luz-claro.webp"), profundidad(base + "prof.webp"), profundidad(base + "detalle-prof.webp", chico)]);
   return {
     tDia: { value: dia },
     tNoche: { value: noche },

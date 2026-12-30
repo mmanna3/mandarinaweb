@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { DISCOS, anio, minutos, tapa, tieneLetra, type Disco } from "./datos";
+import { DISCOS, anio, minutos, tapa, tapaChica, tieneLetra, type Disco } from "./datos";
 import { caja } from "./pantalla";
 import { sacarVinilo } from "./vivo/sonidos";
 import type { Desde } from "./vivo/tocadiscos";
@@ -53,7 +53,7 @@ export function Discoteca({ inicial, puesto, onCerrar, onLetra, onEscuchar }: Pr
           return (
             <button key={d.id} type="button" className={`suelta${d.temas.length > 1 ? " suelta--larga" : ""}`} style={{ "--ax": x, "--ay": y, "--px": px, "--py": py, "--giro": `${giro}deg`, "--i": i } as CSSProperties} onClick={() => setElegido(d)} aria-label={`Ver ${d.titulo}, ${anio(d.fecha)}`}>
               <span className="suelta__flota">
-                <img ref={(el) => { if (el) tapas.current.set(d.id, el); }} src={tapa(d)} alt="" draggable={false} />
+                <img ref={(el) => { if (el) tapas.current.set(d.id, el); }} srcSet={`${tapaChica(d)} 360w, ${tapa(d)} 640w`} sizes="(orientation: portrait) 27vw, 17.5vw" src={tapa(d)} alt="" draggable={false} />
                 <span className="suelta__titulo">{d.titulo}</span>
               </span>
             </button>
@@ -105,7 +105,7 @@ function Estuche({ disco, puesto, origen, onCerrar, onLetra, onEscuchar }: Estuc
       <button type="button" className="cerrar" onClick={onCerrar} aria-label="Ver los otros discos">×</button>
       <div className="estuche__disco">
         <div ref={vinilo} className="vinilo" aria-hidden="true"><img src={tapa(disco)} alt="" draggable={false} /></div>
-        <div ref={sobre} className="sobre"><img src={tapa(disco)} alt={`Tapa de ${disco.titulo}`} draggable={false} /></div>
+        <div ref={sobre} className="sobre"><img style={{ background: `url(${tapaChica(disco)}) center / cover` }} src={tapa(disco)} alt={`Tapa de ${disco.titulo}`} draggable={false} /></div>
       </div>
       <div className="estuche__ficha">
         <h2>{disco.titulo} <small>{anio(disco.fecha)}</small></h2>

@@ -33,7 +33,7 @@ Astro 5, React 19, Tailwind 4, three.js y Rapier (física).
 | Quiero… | Dónde |
 | --- | --- |
 | Cambiar el pizarrón (shows, links) | `src/data/pizarron.ts`. Con `fecha`, el show se tacha solo al día siguiente |
-| Sumar un disco o un tema | `src/data/discos.json`, la tapa en `public/tapas/<id del álbum en Spotify>.jpg` y [el audio](#música) |
+| Sumar un disco o un tema | `src/data/discos.json`, la tapa en `public/tapas/<id del álbum en Spotify>.jpg` (después, `node arte/tapas.mjs` hace la chica) y [el audio](#música) |
 | Que un disco tenga "Ver video" | El campo `video` del tema, en `discos.json` |
 | Sumar una letra | `src/data/letras/<cancion>.txt` |
 | Cambiar los libros | `src/data/libros.json` y `public/libros/` |
@@ -190,6 +190,7 @@ src/
       cuarto.ts                el motor: mouse, física, estado, dibujo de cada cuadro
       medidas.js               medidas y lugares; las usa también arte/
       nitidez.ts               con cuántos puntos se dibuja, según si el equipo da abasto
+      fondo.ts                 pinta el fondo, con la luz que hay
       sombreado.ts             junta el fondo con lo que se mueve
       tinta.ts                 la línea de tinta de las escenas sueltas (frasco, gajo, guillotina)
       cielo.ts, ventana.ts     el ciclo del día, el vidrio y las cortinas
@@ -235,6 +236,8 @@ npm run render                     # todas
 npm run foto                       # la imagen que se ve mientras carga y la de compartir (con npm run dev corriendo en la raíz)
 ```
 
+Después, `node arte/recortes.mjs` (desde la raíz) saca de `dia` lo que se ilumina al señalarlo.
+
 Si cambia un mueble hay que rehacer todas las capas: si queda una vieja, el cuarto salta al cambiar la luz.
 
 `arte/probar.mjs` abre la web en Chrome y la maneja desde un script, para probar o sacar capturas:
@@ -269,15 +272,20 @@ await nav.close();
 
 **Memoria.** El iPhone no avisa cuando se queda sin memoria: cierra la página, la recarga y, si pasa seguido, muestra "Ocurrió un problema varias veces en…".
 
-- **Nada invisible del tamaño del cuarto.** En Safari, cada cosa que se anima, se filtra o queda encima de una así es una capa aparte, y una del cuarto entero pesa 31 MB aunque esté vacía. Lo que brilla o se mueve ocupa solo su lugar (`.resalte`, `.tele__brillo`, `.cuerdas--guitarra`), y apagado lleva `visibility: hidden`. Hay una prueba que las cuenta.
+- **Nada invisible del tamaño del cuarto.** En Safari, cada cosa que se anima, se filtra o queda encima de una así es una capa aparte, y una del cuarto entero pesa 31 MB aunque esté vacía. Lo que brilla o se mueve ocupa solo su lugar (`.resalte`, `.tele__brillo`, `.cuerdas--guitarra`), y apagado lleva `visibility: hidden`. Hay una prueba que las busca.
+- **El fondo es un lienzo del tamaño de la pantalla** (`fondo.ts`), no imágenes en la página. Pinta solo la parte que se mira, y tiene abierta solo la imagen de la luz que hay: cada una son 14 MB.
+- **De un libro están armadas solo las páginas que se ven** (`Tomo.tsx`), y mientras una hoja gira, las que destapa.
+- **Lo que se ve chico en el celular se baja chico**: las tapas de los discos, todas juntas, salen de `public/tapas/chicas/`.
+- **Las animaciones de entrada llevan `backwards`, no `both`**: con `both` la capa queda para siempre.
 - **Los desenfoques van en `.mirador`**, que mide lo que la pantalla, y no en `.cuarto`.
 - **Las imágenes que ya están en la placa de video se sueltan** (`soltarCopia`, en `sombreado.ts`). Por eso, si el teléfono le saca la placa a la página, el cuarto se arma de nuevo entero (`otraVez`, en `Habitacion.tsx`).
-- **Una sola escena 3D por vez.** Con la landing, un gajo, el porro o la guillotina adelante, el cuarto suelta lo que usa para dibujarse (`soltarDibujo`, en `cuarto.ts`): en la pantalla queda la última imagen, y al volver se arma solo. Una escena nueva que lo tape tiene que avisarle (`otraEscena`, en `Habitacion.tsx`).
+- **Lo que no se ve se suelta.** Con la landing, un gajo, las letras, los discos o cualquier otra cosa adelante, el cuarto suelta lo que usa para dibujarse (`soltarDibujo`, en `cuarto.ts`): en la pantalla queda la última imagen, y al volver se arma solo. La excepción es el reproductor, que deja ver el disco girando (`otraEscena`, en `Habitacion.tsx`).
 - **En el celular**, los bordes se suavizan la mitad (`muestras`, en `nitidez.ts`) y los lomos de los libros van en una imagen más chica. No se nota.
 - **Si la visita anterior se cerró de golpe**, el cuarto va más liviano durante un día; si vuelve a pasar, queda la foto, que se desliza igual (`salud.ts`).
 - **Cómo se cuida:**
   - `npm run memoria`, en cada push. Recorre el cuarto como un visitante y cuenta lo que se le pide a la placa de video. Da siempre lo mismo, así que un aumento es culpa del cambio. Si se pasa de los topes (`TOPES`, en `memoria.spec.ts`), no se publica; la tabla dice qué pesa más.
   - `npm run memoria:iphone`, de noche si hubo cambios (`nocturna.yml`). Mide lo que usa Safari en un iPhone 13 simulado: la página y las capas, que la otra no ve. El número baila, así que el tope es holgado. Solo avisa.
+  - Cómo medir a mano, cómo encontrar lo que pesa y cuánto dio cada vez: [docs/memoria.md](docs/memoria.md).
 - **Para ver qué pasa en un teléfono ajeno**, abrir `/?diagnostico` y sacar una captura: dice la versión, si hay 3D y las últimas fallas. No manda nada a ningún lado.
 
 Primero está la landing, en el celular y en la compu, blanca y casi vacía: lo mismo que dice el pizarrón (`data/pizarron.ts`), las redes y la puertita para entrar al cuarto (`Puerta.tsx`; las reglas, en `usePuerta.ts`). La puerta tiene el contorno de la mandarina, con sus hojas, y adentro está negro. El único color es el reflejo que la cruza y la mandarina, que sale cada 15 segundos (los tiempos, en `puerta.css`). Al tocarla, la vista se mete por la puerta (`cruzar`), y aparece el cuarto; en el celular, frente a la música. Ese toque es el que deja sonar la canción. Desde adentro se vuelve a abrir con `/#pizarron`.

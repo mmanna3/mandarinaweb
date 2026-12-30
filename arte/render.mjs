@@ -68,12 +68,12 @@ try {
       if (k) return pag.close();
       await writeFile(join(salida, 'puntos.json'), JSON.stringify(puntos));
       await exacto(await pag.evaluate(() => window.profundidad(1920, 1080)), 'prof');
-      for (const m of ['discoteca', 'hojas', 'tele']) {
-        // Blanco → opaco: queda como máscara CSS para iluminar solo ese objeto.
-        const { data, info } = await sharp(aBuffer(await pag.evaluate((x) => window.mascara(x), m))).resize(1280).blur(0.6).greyscale().raw().toBuffer({ resolveWithObject: true });
+      for (const m of [['discoteca', 'discoteca'], ['hojas', 'letras'], ['tele', 'tele']]) {
+        // Blanco → opaco: la silueta con la que arte/recortes.mjs recorta ese objeto, para iluminarlo.
+        const { data, info } = await sharp(aBuffer(await pag.evaluate((x) => window.mascara(x), m[0]))).resize(1280).blur(0.6).greyscale().raw().toBuffer({ resolveWithObject: true });
         const canales = data.length / (info.width * info.height), rgba = Buffer.alloc(info.width * info.height * 4, 255);
         for (let i = 0; i < info.width * info.height; i++) rgba[i * 4 + 3] = data[i * canales];
-        await sharp(rgba, { raw: { width: info.width, height: info.height, channels: 4 } }).webp({ quality: 70 }).toFile(join(web, `mascara-${m}.webp`));
+        await sharp(rgba, { raw: { width: info.width, height: info.height, channels: 4 } }).webp({ quality: 70 }).toFile(new URL(`./siluetas/${m[1]}.webp`, import.meta.url).pathname);
       }
       await pag.close();
     }));

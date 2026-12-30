@@ -1,6 +1,6 @@
 import { existsSync, readdirSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { DISCOS, LETRAS, anio, tapa } from "../../src/components/habitacion/datos";
+import { DISCOS, LETRAS, anio, tapa, tapaChica } from "../../src/components/habitacion/datos";
 import { FOTOS } from "../../src/components/habitacion/Foto";
 import { VINILOS } from "../../src/components/habitacion/vivo/vinilos";
 import { FRASCOS } from "../../src/components/habitacion/vivo/medidas.js";
@@ -31,7 +31,7 @@ describe("discos", () => {
     for (const t of temas) { expect(publico(`/musica/${t.audio}.m4a`), t.titulo).toBe(true); expect(t.youtube, t.titulo).toMatch(/^[\w-]{11}$/); }
     expect(readdirSync(new URL("../../public/musica", import.meta.url)).filter((f) => !f.startsWith(".")).sort()).toEqual([...new Set(temas.map((t) => `${t.audio}.m4a`))].sort());
   });
-  test("cada disco tiene su tapa", () => expect(DISCOS.filter((d) => !publico(tapa(d))).map((d) => d.titulo)).toEqual([]));
+  test("cada disco tiene su tapa, y la chica (node arte/tapas.mjs)", () => expect(DISCOS.filter((d) => !publico(tapa(d)) || !publico(tapaChica(d))).map((d) => d.titulo)).toEqual([]));
   test("los temas que usa la habitación siguen existiendo", () => {
     for (const cancion of ["cancion-para-desayunar", "frases-y-fresas"]) expect(temas.some((t) => t.cancion === cancion), cancion).toBe(true);
   });
