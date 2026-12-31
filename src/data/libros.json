@@ -23,12 +23,17 @@
   {"id":"malestar","titulo":"El malestar en la cultura","autor":"Sigmund Freud","estante":3,"grosor":0.0364,"alto":0.246,"ancho":0.161,"color":"#98a78c"},
   {"id":"carpio","titulo":"Principios de filosofía","autor":"Adolfo Carpio","estante":3,"grosor":0.058,"alto":0.258,"ancho":0.173,"color":"#1fa583"},
   {"id":"verdad","titulo":"Sobre verdad y mentira en sentido extramoral","autor":"Friedrich Nietzsche","estante":3,"grosor":0.034,"alto":0.246,"ancho":0.144,"color":"#f4cb5a"},
+  {"id":"paris","titulo":"París era una fiesta","autor":"Ernest Hemingway","estante":3,"grosor":0.0362,"alto":0.246,"ancho":0.164,"color":"#2f6687"},
+  {"id":"hemingway","titulo":"Cuentos","autor":"Ernest Hemingway","estante":3,"grosor":0.0585,"alto":0.258,"ancho":0.167,"color":"#857a5c"},
+  {"id":"viento","titulo":"El nombre del viento","autor":"Patrick Rothfuss","estante":3,"grosor":0.064,"alto":0.28,"ancho":0.184,"color":"#23261a"},
+  {"id":"temor","titulo":"El temor de un hombre sabio","autor":"Patrick Rothfuss","estante":3,"grosor":0.0711,"alto":0.28,"ancho":0.184,"color":"#5a2618"},
   {"id":"manifiesto","titulo":"El Manifiesto Comunista","autor":"Marx y Engels","estante":2,"grosor":0.0306,"alto":0.235,"ancho":0.157,"color":"#cc2d24"},
   {"id":"capital1","titulo":"El Capital, tomo I","autor":"Karl Marx","estante":2,"grosor":0.0752,"alto":0.28,"ancho":0.171,"color":"#e1702d"},
   {"id":"capital2","titulo":"El Capital, tomo II","autor":"Karl Marx","estante":2,"grosor":0.0585,"alto":0.28,"ancho":0.185,"color":"#cb451e"},
   {"id":"capital3","titulo":"El Capital, tomo III","autor":"Karl Marx","estante":2,"grosor":0.0752,"alto":0.28,"ancho":0.178,"color":"#e1b840"},
   {"id":"comunidad","titulo":"La comunidad organizada","autor":"Juan Domingo Perón","estante":2,"grosor":0.0334,"alto":0.246,"ancho":0.163,"color":"#37494a"},
   {"id":"conduccion","titulo":"Conducción política","autor":"Juan Domingo Perón","estante":2,"grosor":0.0446,"alto":0.246,"ancho":0.163,"color":"#7e2617"},
+  {"id":"sinceramente","titulo":"Sinceramente","autor":"Cristina Fernández de Kirchner","estante":2,"grosor":0.0474,"alto":0.258,"ancho":0.17,"color":"#2c3a8c"},
   {"id":"ficciones","titulo":"Ficciones","autor":"Jorge Luis Borges","estante":2,"grosor":0.0362,"alto":0.246,"ancho":0.163,"color":"#738aa3"},
   {"id":"1984","titulo":"1984","autor":"George Orwell","estante":2,"grosor":0.0418,"alto":0.246,"ancho":0.177,"color":"#c73627"},
   {"id":"rebelion","titulo":"Rebelión en la granja","autor":"George Orwell","estante":2,"grosor":0.0334,"alto":0.246,"ancho":0.16,"color":"#c2c0b1"},
@@ -70,5 +75,7 @@
   {"id":"rituales","titulo":"Rituales cotidianos","autor":"Mason Currey","estante":0,"grosor":0.048,"alto":0.258,"ancho":0.164,"color":"#1c161c"},
   {"id":"sapiens","titulo":"De animales a dioses","autor":"Yuval Noah Harari","estante":0,"grosor":0.066,"alto":0.28,"ancho":0.196,"color":"#ae9973"},
   {"id":"dylan","titulo":"Crónicas, volumen 1","autor":"Bob Dylan","estante":0,"grosor":0.048,"alto":0.258,"ancho":0.175,"color":"#c3b597"},
-  {"id":"cohen","titulo":"El juego favorito","autor":"Leonard Cohen","estante":0,"grosor":0.044,"alto":0.252,"ancho":0.166,"color":"#f1efe9"}
+  {"id":"cohen","titulo":"El juego favorito","autor":"Leonard Cohen","estante":0,"grosor":0.044,"alto":0.252,"ancho":0.166,"color":"#f1efe9"},
+  {"id":"ceremonias","titulo":"Las ceremonias","autor":"Marcos Aramburu","estante":0,"grosor":0.034,"alto":0.246,"ancho":0.188,"color":"#3c4fd6"},
+  {"id":"drogas","titulo":"Un libro sobre drogas","autor":"El Gato y La Caja","estante":0,"grosor":0.05,"alto":0.258,"ancho":0.184,"color":"#ece9e2"}
 ]

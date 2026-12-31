@@ -5,6 +5,7 @@ import { Discoteca } from "./Discoteca";
 import { Escritos } from "./Escritos";
 import { FOTOS, Foto } from "./Foto";
 import { Reinicio } from "./Reinicio";
+import { CEPAS } from "../../data/cepas";
 import { Frasco } from "./Frasco";
 import { Humo } from "./Humo";
 import { Letras } from "./Letras";
@@ -48,7 +49,7 @@ const resplandor = (c: HTMLCanvasElement | null) => {
 const SE_VE = "Un living de noche, con luz cálida: un ventanal con cortinas, un sillón verde, un tocadiscos con vinilos, una biblioteca llena, una tele vieja, plantas, un teclado Casio, Pochi, una gata blanca y negra, echada en el sillón, un pizarrón, tres fotitos de la banda, un cuadro de Los Beatles y una guitarra criolla en la pared, un celular apoyado al lado del tocadiscos, y hojas de cuaderno, una birome, un mate, mandarinas y un cenicero con un porro prendido en el piso.";
 /** Cuántas veces se prueba armar el cuarto en 3D, y cuánto se espera entre una y otra (milésimas). */
 const INTENTOS = 3, ESPERA = 1200;
-const INICIAL: Estado = { sobre: null, mano: null, acercado: false, instrumento: false, noche: false, viajando: false, agarrando: false, fuego: false, sinLampara: false, celuRoto: false, presenta: false, senal: null, consejo: false };
+const INICIAL: Estado = { sobre: null, mano: null, acercado: false, instrumento: false, noche: false, viajando: false, dibujado: false, agarrando: false, fuego: false, sinLampara: false, celuRoto: false, presenta: false, senal: null, consejo: false };
 const FRESAS = DISCOS.flatMap((d) => d.temas).find((t) => t.cancion === "frases-y-fresas")!;
 
 export default function Habitacion() {
@@ -229,7 +230,7 @@ export default function Habitacion() {
       <h1 className="solo-lectores">Mandarina Extrema</h1>
 
       <div className="mirador">
-      <div ref={marco} className={`cuarto${listo ? " esta-vivo" : ""}`} inert={lugar !== "cuarto" || !!premio}>
+      <div ref={marco} className={`cuarto${listo ? " esta-vivo" : ""}`} inert={lugar !== "cuarto" || !!premio || estado.dibujado}>
         <div ref={camara} className="cuarto__camara">
         {!listo && <img className="cuarto__img" src="/habitacion/habitacion.webp" alt={SE_VE} width={2560} height={1440} />}
         <canvas key={`fondo${intento}`} ref={detras} className="cuarto__fondo" role="img" aria-label={SE_VE} aria-hidden={!listo} />
@@ -331,7 +332,7 @@ export default function Habitacion() {
       {lugar === "discoteca" && <Discoteca inicial={album} puesto={actual?.id} onCerrar={alejarse} onLetra={abrirLetras} onEscuchar={escuchar} />}
       {lugar === "reproductor" && <Reproductor musica={musica} onCerrar={alejarse} onOtra={() => abrirDiscoteca()} onTema={(d, i) => motor?.reproducir(d.temas, i)} />}
       {lugar === "foto" && <Foto inicial={foto} onCerrar={volver} />}
-      {lugar === "frasco" && <Frasco cepa={cepa} onCerrar={volver} onFumado={() => { volver(); setHumareda((n) => n + 1); vivo.current?.viajar(); gajos.fumo(); }} />}
+      {lugar === "frasco" && <Frasco cepa={cepa} onCerrar={volver} onFumado={() => { volver(); setHumareda((n) => n + 1); vivo.current?.viajar(CEPAS[cepa].tipo === "índica"); gajos.fumo(); }} />}
       {lugar === "guillotina" && <Guillotina cortados={cortados} onCorte={(n) => vivo.current?.cortar(n)} onCancion={() => { if (actual?.id !== FRESAS.id || !sonando) motor?.reproducir([FRESAS]); }} onCerrar={volver} />}
       {lugar === "bollo" && bollo && <Bollo {...bollo} onArrugar={() => vivo.current?.arrugar()} onCerrar={volver} />}
       {lugar === "celular" && <Celular desde={celu} roto={estado.celuRoto} onCerrar={volver} />}

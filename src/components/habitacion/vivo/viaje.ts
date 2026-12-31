@@ -5,11 +5,40 @@ import { COMUN, type Uniformes } from "./sombreado";
 
 export const DURA_VIAJE = 10;
 
-/**
- * La habitación derretida: vuelve a dibujar todo (fondo, lo que se mueve y lo que va encima) deformado y con otros colores.
- * Usa la profundidad del cuarto para que las olas de color corran por las cosas y no por la pantalla.
- */
-export function crearViaje(u: Uniformes, marco: HTMLElement, fondo: Pick<Fondo, "lienzo" | "parte" | "pinturas">, calmo: boolean) {
+/** Lee la copia del cuarto (`copiaDelCuarto`). */
+export const GLSL_CUARTO = `${COMUN}
+      uniform sampler2D detras, encima, vivo; uniform vec4 parte, pizarron;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+      float ns(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+      vec2 enPizarron(vec2 s){ return ((vista.xy + vec2(s.x, 1. - s.y) * vista.zw) - pizarron.xy) / pizarron.zw; }
+      vec4 tiza(vec2 s){ vec2 z = enPizarron(s); return texture2D(encima, vec2(z.x, 1. - z.y)) * step(0., min(min(z.x, z.y), min(1. - z.x, 1. - z.y))); }
+      vec4 capa(vec2 s){ return texture2D(vivo, s); }
+      vec3 fondoEn(vec2 s){ vec2 f = parte.xy + vec2(s.x, 1. - s.y) * parte.zw; return texture2D(detras, vec2(f.x, 1. - f.y)).rgb; }
+      vec3 sinTiza(vec2 s){ s = 1. - abs(1. - abs(s)); vec4 v = capa(s); return v.rgb + fondoEn(s) * (1. - v.a); }
+      vec3 cuarto(vec2 s){ // s: lugar en la pantalla, con y hacia arriba
+        s = 1. - abs(1. - abs(s)); // en los bordes se espeja
+        vec4 v = capa(s), e = tiza(s); e.a *= mix(1., .55, penumbra);
+        return v.rgb + mix(fondoEn(s), e.rgb * mix(1., .6, penumbra), e.a) * (1. - v.a);
+      }`;
+
+type Detras = Pick<Fondo, "lienzo" | "parte" | "pinturas">;
+/** Un efecto que cambia todo el cuarto por unos segundos después de fumar. */
+export interface Viaje {
+  /** Acá se dibuja lo que se mueve, en lugar de en la pantalla. */
+  vivo: THREE.WebGLRenderTarget;
+  /** Avanza. Devuelve falso cuando ya pasó. */
+  paso(dt: number): boolean;
+  medir(): void;
+  dibujar(r: THREE.WebGLRenderer): void;
+  /** Ya tiene el cuarto copiado: mientras tanto no hace falta moverlo ni dibujarlo. */
+  congela(): boolean;
+  /** Milisegundos hasta el próximo dibujo; con 0, el cuadro que sigue. */
+  ritmo(): number;
+  destruir(): void;
+}
+
+/** El cuarto entero en una textura para cada cosa: el fondo, lo que se mueve y lo escrito con tiza. */
+export function copiaDelCuarto(u: Uniformes, marco: HTMLElement, fondo: Detras) {
   // El fondo ya está pintado con la luz que hay, y es justo lo que se ve.
   let pintura = fondo.pinturas();
   const detras = new THREE.CanvasTexture(fondo.lienzo), parte = { value: new THREE.Vector4(...fondo.parte()) };
@@ -32,23 +61,33 @@ export function crearViaje(u: Uniformes, marco: HTMLElement, fondo: Pick<Fondo, 
   const encima = new THREE.CanvasTexture(c);
   Object.assign(encima, { generateMipmaps: false, minFilter: THREE.LinearFilter });
 
+  const vivo = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }), cuadro = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), escena = new THREE.Scene().add(cuadro), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  cuadro.frustumCulled = false;
+  return {
+    vivo,
+    uniforms: { ...u, detras: { value: detras }, parte, encima: { value: encima }, pizarron: { value: lugar }, vivo: { value: vivo.texture } },
+    material: (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms, vertexShader: "void main(){ gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader }),
+    pasada: (r: THREE.WebGLRenderer, x: THREE.Material, destino: THREE.WebGLRenderTarget | null) => { cuadro.material = x; r.setRenderTarget(destino); r.render(escena, cam); },
+    /** Si el fondo se volvió a pintar, lo copia. */
+    alDia: () => { if (pintura !== fondo.pinturas()) { pintura = fondo.pinturas(); detras.needsUpdate = true; parte.value.set(...fondo.parte()); } },
+    /** Le da a cada uno el tamaño de la pantalla. Dice si cambió. */
+    medir: (...otros: THREE.WebGLRenderTarget[]) => { const { x, y } = u.res.value; let cambio = false; for (const t of [vivo, ...otros]) if (t.width !== x || t.height !== y) { t.setSize(x, y); cambio = true; } return cambio; },
+    destruir: () => { for (const x of [detras, encima, vivo]) x.dispose(); cuadro.geometry.dispose(); },
+  };
+}
+
+/**
+ * La habitación derretida: vuelve a dibujar todo (fondo, lo que se mueve y lo que va encima) deformado y con otros colores.
+ * Usa la profundidad del cuarto para que las olas de color corran por las cosas y no por la pantalla.
+ */
+export function crearViaje(u: Uniformes, marco: HTMLElement, fondo: Detras, calmo: boolean): Viaje {
+  const copia = copiaDelCuarto(u, marco, fondo), { vivo, material, pasada } = copia;
   const nuevo = () => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
-  const vivo = nuevo(), estela = [nuevo(), nuevo()], un = { value: 0 };
-  const uniforms = { ...u, detras: { value: detras }, parte, encima: { value: encima }, pizarron: { value: lugar }, vivo: { value: vivo.texture }, previo: { value: null as THREE.Texture | null }, t: un, fuerza: { value: 0 }, mueve: { value: calmo ? 0 : 1 } };
-  const material = (fragmentShader: string, unif: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: unif, vertexShader: "void main(){ gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader });
-  const mezcla = material(`${COMUN}
-      uniform sampler2D detras, encima, vivo, previo; uniform vec4 parte, pizarron; uniform float t, fuerza, mueve;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
-      float ns(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+  const estela = [nuevo(), nuevo()], un = { value: 0 };
+  const uniforms = { ...copia.uniforms, previo: { value: null as THREE.Texture | null }, t: un, fuerza: { value: 0 }, mueve: { value: calmo ? 0 : 1 } };
+  const mezcla = material(`${GLSL_CUARTO}
+      uniform sampler2D previo; uniform float t, fuerza, mueve;
       vec3 arco(float x){ return .5 + .5 * cos(6.2832 * (x + vec3(0., .33, .67))); }
-      vec3 cuarto(vec2 s){ // s: lugar en la pantalla, con y hacia arriba
-        s = 1. - abs(1. - abs(s)); // en los bordes se espeja
-        vec2 q = vista.xy + vec2(s.x, 1. - s.y) * vista.zw;
-        vec2 f = parte.xy + vec2(s.x, 1. - s.y) * parte.zw, z = (q - pizarron.xy) / pizarron.zw;
-        vec3 c = texture2D(detras, vec2(f.x, 1. - f.y)).rgb;
-        vec4 v = texture2D(vivo, s), e = texture2D(encima, vec2(z.x, 1. - z.y)) * step(0., min(min(z.x, z.y), min(1. - z.x, 1. - z.y))); e.a *= mix(1., .55, penumbra);
-        c = mix(c, e.rgb * mix(1., .6, penumbra), e.a); return v.rgb + c * (1. - v.a);
-      }
       vec3 girar(vec3 c, float a){ const vec3 k = vec3(.57735); return c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1. - cos(a)); }
       void main(){
         vec2 s = gl_FragCoord.xy / res, a = vec2(res.x / res.y, 1.), p = s; float F = fuerza * mueve;
@@ -82,9 +121,6 @@ export function crearViaje(u: Uniformes, marco: HTMLElement, fondo: Pick<Fondo, 
         gl_FragColor = vec4(clamp(o, 0., 1.), 1.);
       }`, uniforms);
   const copiar = material("uniform sampler2D t; uniform vec2 res; void main(){ gl_FragColor = texture2D(t, gl_FragCoord.xy / res); }", { t: { value: null }, res: u.res });
-  const cuadro = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mezcla as THREE.Material), escena = new THREE.Scene().add(cuadro), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  cuadro.frustumCulled = false;
-  const pasada = (r: THREE.WebGLRenderer, x: THREE.Material, destino: THREE.WebGLRenderTarget | null) => { cuadro.material = x; r.setRenderTarget(destino); r.render(escena, cam); };
   let primero = true;
   return {
     vivo,
@@ -95,9 +131,11 @@ export function crearViaje(u: Uniformes, marco: HTMLElement, fondo: Pick<Fondo, 
       uniforms.fuerza.value = s(0, 1.6) * (1 - s(DURA_VIAJE - 1.9, DURA_VIAJE));
       return un.value < DURA_VIAJE;
     },
-    medir() { for (const t of [vivo, ...estela]) if (t.width !== u.res.value.x || t.height !== u.res.value.y) t.setSize(u.res.value.x, u.res.value.y); },
+    medir() { copia.medir(...estela); },
+    congela: () => false,
+    ritmo: () => 0,
     dibujar(r: THREE.WebGLRenderer) {
-      if (pintura !== fondo.pinturas()) { pintura = fondo.pinturas(); detras.needsUpdate = true; parte.value.set(...fondo.parte()); }
+      copia.alDia();
       if (primero) { primero = false; const f = uniforms.fuerza.value; uniforms.fuerza.value = 0; uniforms.previo.value = estela[1].texture; pasada(r, mezcla, estela[0]); uniforms.fuerza.value = f; }
       uniforms.previo.value = estela[0].texture;
       pasada(r, mezcla, estela[1]);
@@ -105,7 +143,6 @@ export function crearViaje(u: Uniformes, marco: HTMLElement, fondo: Pick<Fondo, 
       pasada(r, copiar, null);
       estela.reverse();
     },
-    destruir() { for (const x of [detras, encima, vivo, ...estela, mezcla, copiar]) x.dispose(); },
+    destruir() { copia.destruir(); for (const x of [...estela, mezcla, copiar]) x.dispose(); },
   };
 }
-export type Viaje = ReturnType<typeof crearViaje>;

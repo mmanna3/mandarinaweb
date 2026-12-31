@@ -78,5 +78,27 @@ await dormir(1800);
 await pagina.locator(".objeto--discoteca")[celu ? "tap" : "click"]({ force: true });
 await dormir(3000);
 await medir("reproductor");
+await boton("Volver a la habitación");
+await dormir(1800);
+await boton("Ver el frasco de Purple Kush");
+await dormir(3000);
+await medir("frasco");
+await boton("Fumar");
+await dormir(6500);
+await medir("porro, esperando la mano");
+{ // girando la tapa de a poco, sin llegar a terminar
+  const c = await pagina.context().newCDPSession(pagina); let i = 0;
+  const mano = setInterval(() => { const x = 195 + 9 * Math.sin(i++ / 6); void c.send("Input.dispatchMouseEvent", { type: i === 1 ? "mousePressed" : "mouseMoved", x, y: 410, button: "left", buttons: 1, clickCount: 1 }); }, 33);
+  await medir("porro, picando");
+  clearInterval(mano);
+}
+await boton("Dejar el porro");
+await dormir(1800);
+if (await pagina.evaluate(() => !!window.cuarto)) for (const [n, dibujado] of [["después de la sativa", false], ["después de la índica", true]]) {
+  await pagina.evaluate((d) => window.cuarto.viajar(d), dibujado);
+  await dormir(2000);
+  await medir(n);
+  await dormir(6000);
+}
 await servidor.close();
 process.exit(0);

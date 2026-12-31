@@ -9,7 +9,7 @@ Ideas anotadas, sin orden de importancia. Antes de programar una idea abierta, s
 - **Gajo de la guitarra ("Tocar El Sensei"):** es muy difícil.
 - **Vino:** agregarlo. ¿Solo de noche?
 - **Cuadro de los Beatles:** que pase algo con él.
-- **Porro:** pulir la animación. ¿El segundo, solo líneas?
+- **Porro:** probar en un celular de verdad cómo se siente armarlo (girar, enrolar, la chispa y la llama). Por ahora se probó en la compu.
 - **Cartelito "Dejá el dedo apoyado y llevátelo":** un poco más claro. ¿Repetirlo más?
 - **¿Más explicativo?** Por ahora, no.
 

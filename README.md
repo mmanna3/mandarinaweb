@@ -120,7 +120,7 @@ Para ver la mandarina completa: `gajos.borrar()` y después `gajos.ganar(…)` c
 musica.ir(170)     // adelanta la canción a ese segundo
 cuarto.mirar()     // estado interno: posiciones, fuego, Pochi, etc.
 cuarto.ordenar()   // lo mismo que "Empezar de nuevo": también borra los gajos
-cuarto.viajar()    // el viaje de 10 segundos
+cuarto.viajar()    // el viaje de 10 segundos de la sativa; con true, el de la índica
 ```
 
 ## Tests
@@ -147,7 +147,7 @@ Son los logros. Cada uno da un gajo, y con todos se arma la mandarina.
 | Cortar las cabezas de la serpiente | cortando la cabeza de los tres muñecos con la guillotina; se puede seguir otro día |
 
 - La web **no da pistas** de cómo se ganan. Con al menos un gajo, el contador se puede tocar: abre la lista de los ganados y la mandarina como va. Los que faltan no se nombran.
-- Un porro empezado no se puede saltear ni cerrar.
+- Un porro se puede dejar mientras se arma, y no cuenta. Una vez prendido, no se puede saltear ni cerrar.
 - Se guardan en el navegador (`localStorage`, clave `mandarina:gajos:v1`). **"Empezar de nuevo" (la flecha circular, que pregunta antes) los vuelve a cero**, junto con los porros fumados y el día en curso.
 - La pantalla de gajo conseguido no se cierra sola: espera un clic.
 - La animación espera a que la persona esté mirando la pestaña, y a que no esté fumando, en pleno viaje ni arrastrando algo. Si se cierra la página antes, sale en la próxima visita.
@@ -197,7 +197,8 @@ src/
       pochi.ts, chicas.ts      la gata y las chicas de "Canción para desayunar"
       tocadiscos.ts            el disco que gira, el brazo y el cambio de disco
       regadera.ts              regar la planta y el agua que queda
-      fumar.ts, viaje.ts       armar el porro y lo que viene después
+      fumar.ts                 armar el porro
+      viaje.ts, dibujado.ts    lo que viene después: con la sativa el cuarto se derrite, con la índica queda en líneas
       munecos.ts, guillotina.ts  los muñecos del estante y su primer plano
       gajo.ts                  la animación de gajo conseguido
       sonidos.ts, guitarra.ts   los sonidos del cuarto, sin archivos de audio
@@ -214,7 +215,8 @@ Reglas del cuarto que conviene no romper:
 - **La planta** se riega tocándola, y solo Pochi le arranca hojas. A la segunda regada se ve agua sobre la tierra; a la tercera rebalsa y apaga el fuego. Cada casi dos minutos sin regar chupa una regada.
 - **Lo que hace falta para seguir jugando** (`CLAVES`, en `cuarto.ts`: mate, porro, los bollos, lámpara, celular y el libro de escritos) no se puede perder: pasa por encima del sillón y, si termina donde ningún clic llega, vuelve a su lugar. Si se suma un objeto así, va en esa lista.
 - **El mate va al fuego**: si hay fuego y nadie lo tiene, aparece al lado, a la vista, y brilla y se sacude hasta que lo agarren (`ofrecerMate`, en `cuarto.ts`). Cuando el fuego se apaga, si no lo tocaron vuelve a su lugar.
-- **Armar el porro** (`MANOS`, en `vivo/fumar.ts`): se pica girando el picador, se enrola deslizando y se prende tocando el encendedor. Si la persona no hace nada, sigue solo. El papel, el encendedor, el picador, la forma y lo que pasa cambian cada vez (`armado.ts`).
+- **Lo que viene después de fumar** depende del frasco (`tipo`, en `src/data/cepas.ts`) y dura diez segundos. Con la sativa el cuarto se derrite. Con la índica queda dibujado en líneas negras sobre papel, trazo por trazo, y al final el color vuelve por manchas: mientras tanto no se puede tocar nada, y el cuarto se dibuja una sola vez.
+- **Armar el porro** (`MANOS`, en `vivo/fumar.ts`) lo hace la persona, y sin eso no avanza: gira la tapa del picador (en ronda o de lado a lado), enrola para arriba y para abajo y cierra hacia arriba, desliza la ruedita y lleva la llama a la punta hasta que agarra. El encendedor se mueve arrastrando desde cualquier parte de la pantalla, para que el dedo no lo tape. Al empezar cada parte, lo que hay que mover se mueve un poquito y salen las flechitas; el cartel aparece solo si no hizo nada por un par de segundos. Mientras espera casi no dibuja, y a los catorce segundos deja de dibujar del todo hasta que la tocan. El papel, el encendedor, el color del picador, la forma y lo que pasa cambian cada vez (`armado.ts`).
 - **Leer**: con el celular parado, las letras se leen como el libro de escritos, una página por vez, y al terminar una canción sigue la otra. Mientras hay un texto abierto, arriba está el botón Aa: cinco tamaños, a mano o de imprenta. Se guarda en `mandarina:lectura:v1`.
 - **Pochi con las chicas**: la primera caricia le gusta, la segunda termina en mordisco o rasguñón, y después es al azar. No cuenta para el gajo.
 - **La lluvia de frutillas**: con "Temporada de frutillas" cae en la ventana la frutilla de la tapa (`cielo.ts`; el recorte lo hace `arte/frutilla.mjs`). Mientras se ve, la ventana se redibuja más seguido; con otro tema no gasta nada.

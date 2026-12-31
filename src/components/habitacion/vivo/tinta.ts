@@ -13,7 +13,7 @@ export function crearTinta(r: THREE.WebGLRenderer, escena: THREE.Scene) {
     const n = ++id, vidrio = x.userData.contorno;
     cambios.push({ o: x, m: x.material, t: x.userData.sinTinta || (x as unknown as THREE.InstancedMesh).isInstancedMesh ? null : new THREE.ShaderMaterial({ side: vidrio ? THREE.BackSide : THREE.DoubleSide, blending: THREE.NoBlending, uniforms: { id: { value: new THREE.Vector2(((n * 97) % 255 + 1) / 255, ((n * 31) % 199 + 1) / 255) } },
       vertexShader: "varying vec3 n; void main(){ n = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-      fragmentShader: "uniform vec2 id; varying vec3 n; void main(){ vec3 m = normalize(n) * (gl_FrontFacing ? 1. : -1.); gl_FragColor = vec4(id, m.x * .5 + .5, m.y * .5 + .5); }" }) });
+      fragmentShader: `uniform vec2 id; varying vec3 n; void main(){ vec3 m = normalize(n) * (gl_FrontFacing ? 1. : -1.); gl_FragColor = ${x.userData.siluetaSola ? "vec4(id, .5, .5)" : "vec4(id, m.x * .5 + .5, m.y * .5 + .5)"}; }` }) });
   });
   const cuadro = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { tColor: { value: tColor.texture }, tTrazos: { value: tTrazos.texture }, res: { value: res }, esc: { value: 1 } }, vertexShader: "void main(){ gl_Position = vec4(position.xy, 0., 1.); }",
     fragmentShader: `uniform sampler2D tColor, tTrazos; uniform vec2 res; uniform float esc; ${REVELADO}

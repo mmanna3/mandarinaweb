@@ -20,8 +20,11 @@ function lienzo(w: number, h: number, dibujar: (g: CanvasRenderingContext2D) => 
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
-/** Un cogollo de largo 1, parado: cálices en espiral, hojitas, pistilos enrulados y resina. */
-export function cogollo({ calices, hojita, pistilo, gordo }: Cepa, semilla: number) {
+/**
+ * Un cogollo de largo 1, parado: cálices en espiral, hojitas, pistilos enrulados y resina.
+ * `chico`: para los que van juntos en el frasco. Es redondito e irregular, y usa diez veces menos triángulos.
+ */
+export function cogollo({ calices, hojita, pistilo, gordo }: Cepa, semilla: number, chico = false) {
   s = semilla;
   const partes: THREE.BufferGeometry[] = [], q = new THREE.Quaternion(), c = new THREE.Color(), luz = new THREE.Color("#fff6cf");
   const sumar = (g0: THREE.BufferGeometry, color: string, claro: (v: THREE.Vector3) => number, de: THREE.Vector3, hacia: THREE.Vector3) => {
@@ -31,23 +34,25 @@ export function cogollo({ calices, hojita, pistilo, gordo }: Cepa, semilla: numb
     g.setAttribute("color", new THREE.BufferAttribute(a, 3)); g.deleteAttribute("uv");
     partes.push(g.applyQuaternion(q.setFromUnitVectors(ARRIBA, hacia)).translate(de.x, de.y, de.z));
   };
-  const N = 104;
+  // El cuerpo de los chicos: así, entre cáliz y cáliz, no se ve a través.
+  if (chico) sumar(new THREE.IcosahedronGeometry(1, 1).scale(0.33 * gordo, 0.46, 0.33 * gordo), calices[2], () => -0.15, V(), ARRIBA);
+  const N = chico ? 46 : 104, caras = chico ? 6 : 9, torcido = chico ? azar(6) : 0;
   for (let i = 0; i < N; i++) {
-    const t = (i + 0.5) / N, a = i * 2.4 + azar(-0.25, 0.25), r = 0.31 * gordo * Math.sin(Math.PI * (0.1 + t * 0.86)) ** 0.75;
-    const p = V(Math.cos(a) * r, (t - 0.5) * 0.94, Math.sin(a) * r), d = p.clone().setY(p.y * 0.35 + 0.3).normalize(), l = azar(0.066, 0.1);
+    const t = (i + 0.5) / N, a = i * 2.4 + azar(-0.25, 0.25), r = 0.31 * gordo * Math.sin(Math.PI * (0.1 + t * 0.86)) ** 0.75 * (chico ? 1.15 + 0.22 * Math.sin(a + torcido) + azar(-0.1, 0.1) : 1);
+    const p = V(Math.cos(a) * r, (t - 0.5) * 0.94, Math.sin(a) * r), d = p.clone().setY(p.y * 0.35 + 0.3).normalize(), l = chico ? azar(0.1, 0.135) : azar(0.066, 0.1);
     // Cáliz: una gota con la punta para afuera.
-    sumar(new THREE.LatheGeometry([[0, -0.6], [0.55, -0.4], [0.74, 0.05], [0.52, 0.7], [0.2, 1.35], [0, 2]].map(([x, y]) => new THREE.Vector2(x * l, y * l)), 9), elegir(calices), (v) => 0.4 + (v.y / l) * 0.42, p, d);
+    sumar(new THREE.LatheGeometry((chico ? [[0.8, -0.3], [0.86, 0.15], [0.5, 0.75], [0, 1.25]] : [[0, -0.6], [0.55, -0.4], [0.74, 0.05], [0.52, 0.7], [0.2, 1.35], [0, 2]]).map(([x, y]) => new THREE.Vector2(x * l, y * l)), caras), elegir(calices), (v) => 0.4 + (v.y / l) * 0.42, p, d);
     if (i % 6 === 2) {
       const h = new THREE.ConeGeometry(l * 0.7, l * 3.6, 5, 4).scale(1, 1, 0.16).translate(0, l * 1.6, 0), hp = h.attributes.position;
       for (let k = 0; k < hp.count; k++) hp.setZ(k, hp.getZ(k) - (hp.getY(k) / l) ** 2 * l * 0.09);
       h.computeVertexNormals();
       sumar(h, hojita, (v) => 0.35 + (v.y / l) * 0.2, p.clone().multiplyScalar(0.94), d.clone().add(V(azar(-0.4, 0.4), azar(-0.5, 0.1), azar(-0.4, 0.4))).normalize());
     }
-    if (i % 3 === 0) for (let k = 0; k < 2; k++) {
-      const x = azar(-0.05, 0.05), y = azar(0.09, 0.15), z = azar(-0.05, 0.05), g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(), V(x * 0.3, y * 0.6, z), V(x * 1.5, y, z * 1.4), V(x * 2.4, y * 0.86, z * 0.4)]), 7, 0.0085, 4);
+    if (i % 3 === 0) for (let k = 0; k < (chico ? 1 : 2); k++) {
+      const x = azar(-0.05, 0.05), y = azar(0.09, 0.15), z = azar(-0.05, 0.05), g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(), V(x * 0.3, y * 0.6, z), V(x * 1.5, y, z * 1.4), V(x * 2.4, y * 0.86, z * 0.4)]), chico ? 4 : 7, chico ? 0.014 : 0.0085, chico ? 3 : 4);
       sumar(g, pistilo, () => 0.85, p.clone().addScaledVector(d, l * 0.75), d);
     }
-    for (let k = 0; k < 3; k++) { const e = d.clone().add(V(azar(-0.9, 0.9), azar(-0.9, 0.9), azar(-0.9, 0.9))).normalize(); sumar(new THREE.OctahedronGeometry(azar(0.004, 0.0085), 0), "#fffbe6", () => 1.5, p.clone().addScaledVector(e, l * 0.84), d); }
+    if (!chico) for (let k = 0; k < 3; k++) { const e = d.clone().add(V(azar(-0.9, 0.9), azar(-0.9, 0.9), azar(-0.9, 0.9))).normalize(); sumar(new THREE.OctahedronGeometry(azar(0.004, 0.0085), 0), "#fffbe6", () => 1.5, p.clone().addScaledVector(e, l * 0.84), d); }
   }
   return mergeGeometries(partes)!;
 }
@@ -74,15 +79,17 @@ const rotulo = ({ nombre, tipo, papel, tinta }: Cepa) => lienzo(1024, 560, (g) =
 
 /** Frasco de vidrio lleno. Devuelve también la tapa, para poder abrirlo. */
 export function crearFrasco({ r, alto }: { r: number; alto: number }, cepa: Cepa) {
-  const grupo = new THREE.Group(), tapa = new THREE.Group(), cuerpo = alto * 0.84, flor = materialFlor(), variantes = [11, 29, 53, 87].map((n) => cogollo(cepa, n));
+  const grupo = new THREE.Group(), tapa = new THREE.Group(), cuerpo = alto * 0.84, variantes = [11, 29, 53, 87, 131].map((n) => cogollo(cepa, n, true));
   grupo.add(tapa);
   s = 71;
-  const largo = r * 1.12;
-  for (let y = largo * 0.44, f = 0; y < cuerpo * 0.8; y += largo * 0.56, f++) for (let i = 0; i < 6; i++) {
-    const a = (i + (f % 2) / 2) * 1.047 + azar(-0.15, 0.15), l = largo * azar(0.88, 1.12), d = r * 0.95 - l * 0.6, m = malla(variantes[(i + f * 3) % 4], flor, Math.cos(a) * d, y + azar(-0.05, 0.05) * r, Math.sin(a) * d);
-    m.rotation.set(azar(-0.8, 0.8), azar(6), azar(-0.8, 0.8)); m.scale.setScalar(l); m.userData.siluetaSola = true; grupo.add(m);
-  }
-  grupo.add(cilindro(r * 0.45, r * 0.45, cuerpo * 0.7, mat(cepa.hojita, 1), cuerpo * 0.37));
+  // Muchos cogollitos sueltos: cada uno con su tono, acostado para cualquier lado, y lo oscuro del fondo entre uno y otro.
+  const tinte = new THREE.Color(cepa.calices[1]); tinte.multiplyScalar(1 / Math.max(tinte.r, tinte.g, tinte.b)).lerp(new THREE.Color("#fff"), 0.55); // el vidrio les come el color
+  const tonos = [0.85, 1.15, 1.5, 1.8].map((k) => { const m = materialFlor(); m.color.copy(tinte).multiplyScalar(k); return m; }), paso = r * 0.4;
+  const poner = (d: number, a: number, y: number, l: number) => { const m = malla(elegir(variantes), elegir(tonos), Math.cos(a) * d, y, Math.sin(a) * d); m.rotation.set(azar(6), azar(6), azar(6)); m.scale.setScalar(l); m.userData.siluetaSola = true; grupo.add(m); };
+  for (let y = r * 0.26, f = 0; y < cuerpo * 0.8; y += paso, f++) for (let i = 0; i < 9; i++) { const l = r * azar(0.46, 0.6); poner(r * 0.93 - l * 0.5, (i + (f % 2) / 2) * 0.698 + azar(-0.12, 0.12), y + azar(-0.07, 0.07) * r, l); }
+  // Los de arriba, que se ven al abrirlo.
+  for (let i = 0; i < 6; i++) poner(i ? r * 0.36 : 0, i * 1.257, cuerpo * 0.8 + azar(-0.06, 0.08) * r, r * azar(0.5, 0.6));
+  grupo.add(cilindro(r * 0.6, r * 0.6, cuerpo * 0.74, mat(`#${new THREE.Color(cepa.hojita).multiplyScalar(0.05).getHexString()}`, 1), cuerpo * 0.39));
   const g = r * 0.05, perfil = (d: number) => [[0, d], [r * 0.86 - d, d], [r * 0.97 - d, r * 0.06 + d], [r - d, r * 0.16 + d], [r - d, cuerpo - r * 0.4], [r * 0.95 - d, cuerpo - r * 0.24], [r * 0.83 - d, cuerpo - r * 0.12], [r * 0.8 - d, cuerpo - r * 0.06], [r * 0.8 - d, cuerpo]];
   const vidrio = torno(perfil(0), mat("#dfe8c8", 0.15, { transparent: true, opacity: 0.12, depthWrite: false, side: THREE.FrontSide }));
   vidrio.castShadow = false; vidrio.userData.contorno = true; grupo.add(vidrio);

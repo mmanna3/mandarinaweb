@@ -20,6 +20,7 @@ import { crearMunecos } from "./munecos";
 import { crearCielo } from "./cielo";
 import { punto as enPagina } from "../pantalla";
 import { crearVidrios } from "./ventana";
+import { crearDibujado } from "./dibujado";
 import { crearViaje, type Viaje } from "./viaje";
 import { conDedos, crearNitidez, muestras } from "./nitidez";
 import { crearGuia, type Que, type Senal } from "./guia";
@@ -107,6 +108,8 @@ export interface Estado {
   noche: boolean;
   /** Está el cuarto derretido. */
   viajando: boolean;
+  /** El cuarto está en líneas: no se puede tocar nada. */
+  dibujado: boolean;
   /** Hay algo agarrado con el mouse. */
   agarrando: boolean;
   /** Lo que se le está señalando a quien no toca nada. `cenicero`: el porro está en su lugar, y brillan juntos. */
@@ -602,7 +605,7 @@ export async function crearCuarto({ marco, camara, lienzo, detras, cuerdas, onEs
     // Solo se lee el título de los libros y los discos.
     const t = !fuego.hay() && !enMano && !agarre && !tocando && sobre?.ficha ? sobre : null;
     const xy = t ? enPantalla(t.malla.position.clone().add(V(0, (t.libro ? t.libro.alto / 2 : 0.04) + (t.clase === "vinilo" ? 0.17 : 0), t.estado === "guardado" && t.libro ? t.libro.ancho / 2 : 0))) : [0, 0], n = t?.ficha;
-    const e: Estado = { sobre: n ? { titulo: n.titulo, autor: n.autor, x: Math.round(limitar(xy[0], Math.min(150, vw / 2), Math.max(vw / 2, vw - 190))), y: Math.round(xy[1]) } : null, mano: deLibro(enMano), acercado, instrumento: acercado && (foco === "guitarra" || foco === "teclado"), noche: !alumbra(), viajando: !!viaje, agarrando: !!agarre, fuego: fuego.hay(), sinLampara: lamparaRota, celuRoto, presenta: !!entrada && entrada.paso > 1, senal: null, consejo };
+    const e: Estado = { sobre: n ? { titulo: n.titulo, autor: n.autor, x: Math.round(limitar(xy[0], Math.min(150, vw / 2), Math.max(vw / 2, vw - 190))), y: Math.round(xy[1]) } : null, mano: deLibro(enMano), acercado, instrumento: acercado && (foco === "guitarra" || foco === "teclado"), noche: !alumbra(), viajando: !!viaje, dibujado: !!viaje && enLineas, agarrando: !!agarre, fuego: fuego.hay(), sinLampara: lamparaRota, celuRoto, presenta: !!entrada && entrada.paso > 1, senal: null, consejo };
     const g = guia.actual();
     if (g) e.senal = { que: g.que, cenicero: g.que === "porro" && !lejos(porro), lados: paseo.lados() };
     const s = JSON.stringify(e);
@@ -1446,7 +1449,7 @@ export async function crearCuarto({ marco, camara, lienzo, detras, cuerdas, onEs
     } else c.z = Math.max(0, c.z - dt / 70);
   };
 
-  let viaje: Viaje | null = null;
+  let viaje: Viaje | null = null, enLineas = false;
   const terminarViaje = () => { viaje?.destruir(); viaje = null; marco.classList.remove("viajando"); };
   /** `dibujos`, `pintado` y `sombreadas` son para las pruebas del consumo: cuántas veces se dibujó, cuántas pantallas enteras suma y cuántas veces se rehicieron las sombras. */
   let sombrasListas = false, dibujos = 0, pintado = 0, sombreadas = 0;
@@ -1576,6 +1579,17 @@ export async function crearCuarto({ marco, camara, lienzo, detras, cuerdas, onEs
     // Al volver de algo que lo tapaba, el fondo tarda un instante en abrirse: moverse antes dejaría los bordes vacíos.
     if (vuelve) { if (!fondo.abierto(u.noche.value, u.claro.value)) return; vuelve = false; antes = ahora - 16; }
     if (ahora - antes < 10 && dibujos) { pedir(); return; } // en las pantallas de 120 cuadros por segundo alcanza con 60
+    if (viaje?.congela() && !suelto) {
+      const sigue = viaje.paso(limitar((ahora - antes) / 1000, 0.001, ATRASO));
+      antes = ahora;
+      if (sigue) {
+        viaje.dibujar(r); avisar();
+        const falta = viaje.ritmo();
+        if (falta > 0) espera = window.setTimeout(() => { espera = 0; pedir(); }, falta); else pedir();
+        return;
+      }
+      terminarViaje(); seMovia = true; antes = ahora - 16;
+    }
     const quieto = reposo, brilla = senaladas(guia.actual()?.que);
     // Con pocos cuadros por segundo se avanza en varios trancos antes de dibujar: si no, el cuarto iría en cámara lenta.
     const real = limitar((ahora - antes) / 1000, 0.001, ATRASO), trancos = Math.ceil(real / (quieto ? 0.13 : TRANCO)), dt = real / trancos;
@@ -1722,7 +1736,7 @@ export async function crearCuarto({ marco, camara, lienzo, detras, cuerdas, onEs
     /** La landing tapa el cuarto, o deja de taparlo. */
     tapar: (si: boolean) => { if (dormido === si) return; dormido = si; if (!si) { despertar(); return; } cancelAnimationFrame(pedido); clearTimeout(espera); pedido = espera = 0; soltarDibujo(); fondo.descansar(); sonarLluvia(0); },
     /** Adelante hay otra escena (un gajo, el porro, la guillotina), o se fue. */
-    atras: (si: boolean) => { if (atras === si) return; atras = si; vuelve = !si; suelto = false; despertar(); },
+    atras: (si: boolean) => { if (atras === si) return; if (si && enLineas) terminarViaje(); atras = si; vuelve = !si; suelto = false; despertar(); },
     /** Al entrar: saca el primer disco de su estuche y lo pone. Avisa cuando quedó apoyado. */
     presentar,
     surcos: tocadiscos.surcos,
@@ -1740,7 +1754,8 @@ export async function crearCuarto({ marco, camara, lienzo, detras, cuerdas, onEs
     /** El bollo se vuelve a arrugar. */
     arrugar: () => arrugado(0.35),
     /** Diez segundos con la habitación derretida. */
-    viajar: () => { terminarViaje(); acercado = false; vista.k = 0; paseo.frenar(); encuadrar(); viaje = crearViaje(u, marco, fondo, calmo); marco.classList.add("viajando"); despertar(); avisar(); },
+    /** Lo que viene después de fumar: el cuarto se derrite o, `dibujado`, queda en líneas. */
+    viajar: (dibujado = false) => { terminarViaje(); enLineas = dibujado; acercado = false; vista.k = 0; paseo.frenar(); encuadrar(); viaje = (dibujado ? crearDibujado : crearViaje)(u, marco, fondo, calmo); marco.classList.add("viajando"); despertar(); avisar(); },
     /** Cuántos muñecos quedaron sin cabeza. */
     cortar: (n: number) => { cortados = limitar(n, 0, 3); munecos.dejar(cortados); if (cortados === 3) lograr("serpiente"); guardarEstado(); despertar(); avisar(); },
     cortados: () => cortados,

@@ -92,11 +92,13 @@ test("un día completo despierto da gajo", async ({ page }) => {
   await seguir(page, "Estar despierto un día completo");
 });
 
-test("fumar dos porros da gajo, y no se puede saltear", async ({ page }) => {
+test("fumar dos porros da gajo, y una vez prendido no se puede dejar", async ({ page }) => {
   await entrar(page);
   await page.evaluate(() => window.gajos.fumar()); // el primero, de otra visita
   await page.getByRole("button", { name: "Ver el frasco de Purple Kush" }).press("Enter");
   await page.getByRole("button", { name: "Fumar" }).click();
+  await page.evaluate(() => window.fumada.ir(14.5));
+  await expect(page.getByRole("button", { name: "Dejar el porro" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.locator(".frasco.fumando")).toBeVisible();
   await enChiquito(page, async () => {
@@ -108,31 +110,134 @@ test("fumar dos porros da gajo, y no se puede saltear", async ({ page }) => {
   await seguir(page, "Fumar 2 porros");
 });
 
-test("el porro se arma con la mano: se pica, se enrola y se prende", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("mandarina:armados:v1", "3")); // al cuarto, el encendedor falla la primera
+/** Qué tan claro es lo que se ve del cuarto, de 0 a 255: el papel es mucho más claro que el cuarto. */
+const claridad = async (page: Page) => {
+  const foto = (await page.locator(".cuarto__vivo").screenshot({ scale: "css" })).toString("base64");
+  return page.evaluate(async (foto) => {
+    const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${foto}`)).blob()), c = new OffscreenCanvas(64, 64), g = c.getContext("2d")!;
+    g.drawImage(i, 0, 0, 64, 64);
+    const d = g.getImageData(0, 0, 64, 64).data; let suma = 0;
+    for (let k = 0; k < d.length; k += 4) suma += 0.3 * d[k] + 0.59 * d[k + 1] + 0.11 * d[k + 2];
+    return suma / (d.length / 4);
+  }, foto);
+};
+
+test("con la índica el cuarto queda en líneas, sin volver a dibujarse ni poder tocarse, y después vuelve", async ({ page }) => {
+  await entrar(page);
+  expect(await claridad(page)).toBeLessThan(140);
+  await page.evaluate(() => window.cuarto.viajar(true));
+  await expect(page.locator(".cuarto")).toHaveAttribute("inert", "");
+  await page.waitForTimeout(5000);
+  const { dibujos } = await mirar(page);
+  expect(await claridad(page)).toBeGreaterThan(180);
+  await page.waitForTimeout(1000);
+  expect((await mirar(page)).dibujos).toBe(dibujos); // el cuarto está quieto: solo tiembla el trazo
+  await expect.poll(async () => (await mirar(page)).viaje, { timeout: 20_000 }).toBe(false);
+  await expect(page.locator(".cuarto")).not.toHaveAttribute("inert", "");
+  await expect.poll(() => claridad(page)).toBeLessThan(140);
+});
+
+test("si la pantalla cambia de tamaño mientras está en líneas, se vuelve a dibujar", async ({ page }) => {
+  await entrar(page);
+  await page.evaluate(() => window.cuarto.viajar(true));
+  await page.waitForTimeout(2000);
+  const { dibujos } = await mirar(page);
+  await page.setViewportSize({ width: 390, height: 760 });
+  await expect.poll(async () => (await mirar(page)).dibujos).toBeGreaterThan(dibujos);
+  expect((await mirar(page)).viaje).toBe(true);
+  await expect.poll(async () => (await mirar(page)).viaje, { timeout: 20_000 }).toBe(false);
+});
+
+/** Abre el frasco y empieza a armar. */
+const armar = async (page: Page) => {
   await entrar(page);
   await page.getByRole("button", { name: "Ver el frasco de Purple Kush" }).press("Enter");
   await page.getByRole("button", { name: "Fumar" }).click();
-  const segundo = () => page.evaluate(() => window.fumada.segundo()), guia = (q: string) => page.locator(`.frasco__guia--${q}`);
-  const { width: w, height: h } = page.viewportSize()!;
-  await page.evaluate(() => window.fumada.ir(3));
+};
+const segundo = (page: Page) => page.evaluate(() => window.fumada.segundo());
+
+test("el porro se arma con la mano: se pica, se enrola, se saca la chispa y se acerca la llama", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("mandarina:armados:v1", "3")); // al cuarto, el encendedor falla la primera
+  await armar(page);
+  const guia = (q: string) => page.locator(`.frasco__guia--${q}`), donde = () => page.evaluate(() => window.fumada.donde());
+  /** Arrastra de a poco hasta que el tiempo llegue a `hasta`. */
+  const mover = async (camino: (i: number) => [number, number], hasta: number) => {
+    await page.mouse.move(...camino(0)); await page.mouse.down();
+    for (let i = 1; i < 400 && (await segundo(page)) < hasta; i++) { await page.mouse.move(...camino(i)); await page.waitForTimeout(20); }
+    await page.mouse.up();
+    expect(await segundo(page)).toBeGreaterThanOrEqual(hasta);
+  };
+  await page.evaluate(() => window.fumada.ir(3.1));
   await expect(guia("picar")).toBeVisible();
-  await page.mouse.move(w / 2, h / 2);
-  await page.mouse.down();
-  for (let i = 0; i < 40 && (await segundo()) < 4.8; i++) { await page.mouse.move(w / 2 + (i % 2 ? 90 : 0), h / 2, { steps: 4 }); await page.waitForTimeout(30); }
-  expect(await segundo()).toBeGreaterThanOrEqual(4.8);
-  await page.mouse.up();
-  await expect(guia("picar")).toHaveCount(0);
+  // Si no hace nada, espera: primero las flechitas y después el cartel.
+  await expect(page.locator(".frasco__cartel")).toHaveText("girá la tapa");
+  expect(await segundo(page)).toBeCloseTo(3.2, 5);
+  const tapa = await donde();
+  await mover((i) => [tapa.x + Math.sin(i / 3) * 70, tapa.y + Math.cos(i / 3) * 45], 4.8);
+  await expect(page.locator(".frasco__cartel")).toHaveCount(0);
+
   await page.evaluate(() => window.fumada.ir(8.5));
   await expect(guia("enrolar")).toBeVisible();
-  for (let i = 0; i < 20 && (await segundo()) < 10.2; i++) await page.keyboard.press("ArrowDown");
-  await expect(guia("enrolar")).toHaveCount(0);
+  const papel = await donde();
+  await mover((i) => [papel.x, papel.y + Math.sin(i / 2) * 60], 10.2);
+
   await page.evaluate(() => window.fumada.ir(12.6));
-  await expect(guia("prender")).toBeVisible();
-  // La primera vez solo salta la chispa.
-  await page.evaluate(() => { for (const n of [1, 2]) { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" })); if (n === 1) Object.assign(window, { trasLaPrimera: window.fumada.segundo() }); } });
-  expect(await page.evaluate(() => (window as unknown as { trasLaPrimera: number }).trasLaPrimera)).toBeLessThan(12.74);
-  await expect(guia("prender")).toHaveCount(0);
+  await expect(guia("chispa")).toBeVisible();
+  const deslizar = async () => { await page.mouse.move(200, 200); await page.mouse.down(); await page.mouse.move(200, 240, { steps: 4 }); await page.mouse.up(); };
+  await deslizar();
+  expect(await segundo(page)).toBeLessThan(12.74); // la primera vez solo salta la chispa
+  await deslizar();
+  await expect(guia("acercar")).toBeVisible();
+  // Lejos de la punta no prende. El encendedor se lleva desde cualquier lado.
+  await page.waitForTimeout(400);
+  expect(await segundo(page)).toBeCloseTo(13.1, 5);
+  const { largo, giro } = await donde(), a = (giro * Math.PI) / 180, paso = largo / 0.8 / 12;
+  await mover((i) => [200 + Math.cos(a) * paso * Math.min(i, 12), 300 + Math.sin(a) * paso * Math.min(i, 12)], 14.3);
+  await expect(page.getByRole("button", { name: "Dejar el porro" })).toHaveCount(0);
+});
+
+test("el porro también se arma con el teclado", async ({ page }) => {
+  await armar(page);
+  const apretar = async (teclas: string[], desde: number, hasta: number) => {
+    await page.evaluate((s) => window.fumada.ir(s), desde);
+    await expect(page.locator(".frasco__guia")).toBeVisible();
+    for (let i = 0; i < 90 && (await segundo(page)) < hasta; i++) { await page.keyboard.press(teclas[i % teclas.length]); await page.waitForTimeout(30); }
+    expect(await segundo(page)).toBeGreaterThanOrEqual(hasta);
+  };
+  await apretar(["ArrowRight"], 3.1, 4.8);
+  await apretar(["ArrowDown", "ArrowUp"], 8.5, 10.2);
+  await apretar(["Enter"], 12.6, 12.74);
+  await expect(page.locator(".frasco__guia--acercar")).toBeVisible();
+  for (const t of ["ArrowLeft", "ArrowUp"]) for (let i = 0; i < 4; i++) await page.keyboard.press(t);
+  await expect.poll(() => segundo(page)).toBeGreaterThanOrEqual(14.3);
+});
+
+test("la tapa del picador aplasta al cogollo: nunca lo atraviesa", async ({ page }) => {
+  await armar(page);
+  for (const s of [2.55, 2.65, 2.75, 2.85, 2.95]) {
+    const asoma = await page.evaluate((s) => new Promise<number>((listo) => { window.fumada.ir(s); const n = window.fumada.dibujos(), ver = () => (window.fumada.dibujos() > n ? listo(window.fumada.asoma()) : requestAnimationFrame(ver)); ver(); }), s);
+    expect(asoma, `en el segundo ${s}`).toBeLessThan(0);
+  }
+});
+
+test("mientras espera, el porro casi no se dibuja", async ({ page }) => {
+  await armar(page);
+  await page.evaluate(() => window.fumada.ir(3.1));
+  await expect(page.locator(".frasco__cartel")).toBeVisible();
+  await page.waitForTimeout(16_000); // ya se cansó de insinuar el gesto
+  const antes = await page.evaluate(() => window.fumada.dibujos());
+  await page.waitForTimeout(2000);
+  expect(await page.evaluate(() => window.fumada.dibujos()) - antes).toBeLessThan(3);
+  // Y apenas la tocan, sigue.
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => page.evaluate(() => window.fumada.dibujos())).toBeGreaterThan(antes + 3);
+});
+
+test("un porro sin prender se puede dejar, y no cuenta", async ({ page }) => {
+  await armar(page);
+  await page.getByRole("button", { name: "Dejar el porro" }).click();
+  await expect(page.locator(".frasco")).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mandarina:gajos:v1") ?? "{}").porros ?? 0)).toBe(0);
 });
 
 test("con los nueve, la mandarina está completa", async ({ page }) => {

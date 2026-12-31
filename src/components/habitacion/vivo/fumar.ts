@@ -19,17 +19,29 @@ const APOYO = 0.02;
 /** Cuándo arranca cada parte, en segundos. */
 const PASOS: [number, string][] = [[0, "Un cogollito…"], [2.6, "Picando"], [5.7, "Al papel"], [8.4, "Enrolando"], [11.7, "Fuego"], [14.8, ""]];
 /**
- * Las tres partes que hace la persona: entre `a` y `b` el tiempo avanza con lo que ella mueve. Si no hace nada, sigue solo.
- * `pide`: cuánto hay que mover el dedo, en píxeles. Con 0 alcanza con tocar.
+ * Lo que hace la persona: entre `a` y `b` el tiempo avanza solo con lo que ella mueve. Sin eso, no sigue.
+ * Los números se pueden cambiar jugando: `vueltas` y `pide` (píxeles) dicen cuánto hay que mover.
  */
-export type Gesto = "picar" | "enrolar" | "prender";
-const MANOS: { que: Gesto; a: number; b: number; pide: number }[] = [{ que: "picar", a: 3.2, b: 4.8, pide: 420 }, { que: "enrolar", a: 8.6, b: 10.2, pide: 300 }, { que: "prender", a: 12.7, b: 12.74, pide: 0 }];
-/** Segundos sin tocar nada hasta que sigue solo. */
-const PACIENCIA = 2.4, APURO = 1.12;
+export type Gesto = "picar" | "enrolar" | "cerrar" | "chispa" | "acercar";
+const MANOS: { que: Gesto; a: number; b: number; pide: number }[] = [
+  { que: "picar", a: 3.2, b: 4.8, pide: 1000 }, { que: "enrolar", a: 8.6, b: 9.9, pide: 560 }, { que: "cerrar", a: 9.9, b: 10.2, pide: 60 },
+  { que: "chispa", a: 12.7, b: 12.74, pide: 26 }, { que: "acercar", a: 13.1, b: 14.3, pide: 0 },
+];
+/** Radianes que gira la tapa hasta terminar de picar: menos de dos vueltas. */
+const VUELTAS = 10.5;
+/** Cuánto hay que sostener la llama en la punta, en segundos, y a qué distancia ya la toca. */
+const SOSTENER = 1.5, ALCANCE = 0.23;
+/** Dónde espera el encendedor, apoyado en la mesa, contado desde la punta. */
+const ESPERA = [0.36, -0.5] as const;
+/** Quieto un rato vuelven las flechitas y, si sigue sin hacer nada, el cartel. En segundos. */
+const FLECHAS = 1.2, CARTEL = 2.6;
+/** Lo que se le muestra: nada mientras mueve, las flechitas, o las flechitas y el cartel. */
+export interface Pedido { que: Gesto; ayuda: 0 | 1 | 2 }
+const APURO = 1.12;
 const PITADAS = [15.1, 17, 18.9], FIN = 21;
 
-/** El frasco en primer plano y, si se fuma, todo lo que sigue. Los gestos dependen solo del tiempo. */
-export async function crearFumada({ lienzo, cepa, armado, onPaso, onGesto, onFin }: { lienzo: HTMLCanvasElement; cepa: string; armado: Armado; onPaso: (p: string) => void; /** Le toca hacer algo a la persona, o ya no. */ onGesto: (g: Gesto | null) => void; onFin: () => void }) {
+/** El frasco en primer plano y, si se fuma, todo lo que sigue. Las poses dependen del tiempo, y el tiempo, en lo que hace la persona, de su mano. */
+export async function crearFumada({ lienzo, cepa, armado, onPaso, onGesto, onPrendido, onFin }: { lienzo: HTMLCanvasElement; cepa: string; armado: Armado; onPaso: (p: string) => void; /** Le toca hacer algo a la persona, o ya no. */ onGesto: (p: Pedido | null) => void; /** Ya está prendido: no se deja más. */ onPrendido: () => void; onFin: () => void }) {
   const c = CEPAS[cepa], logo = new Image(); logo.src = "/habitacion/mandarina.webp";
   await logo.decode();
   const r = new THREE.WebGLRenderer({ canvas: lienzo, alpha: true, premultipliedAlpha: true, antialias: false });
@@ -41,7 +53,7 @@ export async function crearFumada({ lienzo, cepa, armado, onPaso, onGesto, onFin
   escena.add(new THREE.HemisphereLight("#ffdca8", "#4a2412", 1.5));
   const luz = new THREE.DirectionalLight("#ffd39a", 3.1);
   luz.position.set(3, 5.5, 4.2); luz.castShadow = true;
-  luz.shadow.mapSize.set(2048, 2048); luz.shadow.radius = 5; luz.shadow.bias = -0.0008; luz.shadow.normalBias = 0.02;
+  luz.shadow.mapSize.setScalar(lienzo.clientWidth < 600 ? 1024 : 2048); luz.shadow.radius = 5; luz.shadow.bias = -0.0008; luz.shadow.normalBias = 0.02;
   Object.assign(luz.shadow.camera, { left: -3, right: 3, top: 3, bottom: -2.6, near: 1, far: 14 });
   const contra = new THREE.DirectionalLight("#8fb0c8", 0.8); contra.position.set(-4, 2.5, -3);
   const luzLlama = new THREE.PointLight("#ff9a3c", 0, 6, 1.6);
@@ -66,9 +78,9 @@ export async function crearFumada({ lienzo, cepa, armado, onPaso, onGesto, onFin
   const f = crearFrasco({ r: 0.52, alto: 2.05 }, c), frasco = f.grupo;
   escena.add(frasco);
   frasco.position.y = APOYO;
-  const flor = malla(cogollo(c, 29), materialFlor());
+  const nido = grupo(), flor = malla(cogollo(c, 29), materialFlor(), [0, 0, 0], nido);
 
-  // El picador: dos mitades de metal con dientes; la de arriba, con la mandarina.
+  // El picador: dos mitades de metal con dientes; la de arriba, con media mandarina.
   const metal = mat(armado.metal, 0.38, { metalness: 0.5 }), oscuro = mat("#57503f", 0.6, { metalness: 0.4 }), R = 0.46;
   const moleteado = (h: number) => { const g = new THREE.CylinderGeometry(R, R, h, 96, 1, true), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (i % 2) { p.setX(i, p.getX(i) * 1.025); p.setZ(i, p.getZ(i) * 1.025); } g.computeVertexNormals(); return g; };
   const base = grupo(), tapa = grupo(), dientes = (padre: THREE.Object3D, y: number, s: number) => { for (const [n, rr] of [[6, 0.17], [11, 0.32]]) for (let i = 0; i < n; i++) malla(new THREE.ConeGeometry(0.026, 0.13, 4), metal, [Math.cos((i / n) * 6.283) * rr, y, Math.sin((i / n) * 6.283) * rr], padre).rotation.x = s < 0 ? Math.PI : 0; };
@@ -76,8 +88,19 @@ export async function crearFumada({ lienzo, cepa, armado, onPaso, onGesto, onFin
   malla(new THREE.CircleGeometry(R, 48).rotateX(-Math.PI / 2), oscuro, [0, 0.05, 0], base); malla(new THREE.RingGeometry(R * 0.9, R, 64).rotateX(-Math.PI / 2), metal, [0, 0.241, 0], base); malla(new THREE.CircleGeometry(R, 48).rotateX(Math.PI / 2), metal, [0, 0.002, 0], base);
   dientes(base, 0.11, 1);
   malla(moleteado(0.2), metal, [0, 0.1, 0], tapa); malla(new THREE.CylinderGeometry(R * 0.95, R, 0.03, 64), metal, [0, 0.21, 0], tapa); malla(new THREE.CircleGeometry(R * 0.9, 48).rotateX(Math.PI / 2), oscuro, [0, 0.05, 0], tapa); dientes(tapa, 0.0, -1);
-  const sello = textura(512, 512, (g) => { g.fillStyle = "#e8b765"; g.beginPath(); g.arc(256, 256, 250, 0, 7); g.fill(); g.strokeStyle = "#5a2b10"; g.lineWidth = 10; g.beginPath(); g.arc(256, 256, 232, 0, 7); g.stroke(); g.drawImage(logo, 79, 19, 689, 482, 66, 123, 380, 266); /* solo el dibujo, sin el margen: así queda en el medio */ });
-  malla(new THREE.CircleGeometry(R * 0.84, 64).rotateX(-Math.PI / 2), mat("#fff", 0.7, { map: sello }), [0, 0.2265, 0], tapa);
+  // Media mandarina: los gajos en ronda. No tiene arriba ni abajo, así que gire como gire se ve centrada.
+  const rodaja = textura(1024, 1024, (g) => {
+    g.fillStyle = "#e5771c"; g.fillRect(0, 0, 1024, 1024); g.fillStyle = "#f8e4b6"; g.strokeStyle = "#7a3410"; g.lineWidth = 8; g.beginPath(); g.arc(512, 512, 463, 0, 7); g.fill(); g.stroke();
+    const x = 398 * Math.cos(0.27), y = 398 * Math.sin(0.27), pulpa = g.createRadialGradient(0, 0, 60, 0, 0, 430); pulpa.addColorStop(0, "#fbb84c"); pulpa.addColorStop(1, "#ee8420");
+    for (let n = 0; n < 10; n++) {
+      g.save(); g.translate(512, 512); g.rotate((n / 10) * 6.283);
+      g.beginPath(); g.moveTo(58, 0); g.quadraticCurveTo(150, -34, x, -y); g.quadraticCurveTo(436, -86, 434, 0); g.quadraticCurveTo(436, 86, x, y); g.quadraticCurveTo(150, 34, 58, 0); g.closePath();
+      g.fillStyle = pulpa; g.fill(); g.save(); g.clip(); g.lineCap = "round"; g.lineWidth = 6;
+      for (let v = 0; v < 26; v++) { const a = azar(120, 415), b = azar(-0.24, 0.24) * a; g.strokeStyle = v % 2 ? "rgba(255,226,150,.75)" : "rgba(190,84,12,.45)"; g.beginPath(); g.moveTo(a, b); g.lineTo(a + azar(18, 40), b * 1.08); g.stroke(); }
+      g.restore(); g.lineWidth = 7; g.stroke(); g.restore();
+    }
+  });
+  malla(new THREE.CircleGeometry(R * 0.95, 64).rotateX(-Math.PI / 2), mat("#fff", 0.6, { map: rodaja }), [0, 0.2265, 0], tapa);
   const mota = new THREE.OctahedronGeometry(0.021, 0).scale(1.4, 0.6, 1);
   const migas = (n: number) => { const m = new THREE.InstancedMesh(mota, mat("#fff", 0.95), n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; const k = new THREE.Color(); for (let i = 0; i < n; i++) m.setColorAt(i, k.set(i % 9 === 0 ? c.pistilo : i % 4 === 0 ? c.hojita : c.calices[i % c.calices.length]).multiplyScalar(azar(0.6, 1.15))); return m; };
   const picado = migas(420), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
@@ -90,7 +113,7 @@ export async function crearFumada({ lienzo, cepa, armado, onPaso, onGesto, onFin
   const papel = malla(new THREE.PlaneGeometry(1, 1, NU, NV), mat("#fff", 0.9, { map: hojaTex })), pp = papel.geometry.attributes.position as THREE.BufferAttribute;
   const curvar = (k: number) => {
     for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
-      const u = i / NU, s = (j / NV - 0.5) * ANCHO, cu = mezcla(1.1, 1 / mezcla(RADIO[0], RADIO[1], u), k ** 1.6), a = s * cu, rr = 1 / cu + 0.012 * k * (j / NV);
+      const u = i / NU, s = (j / NV - 0.5) * ANCHO, cu = mezcla(1.1, 1 / mezcla(RADIO[0], RADIO[1], u), k ** 1.2), a = s * cu, rr = 1 / cu + 0.012 * k * (j / NV);
       pp.setXYZ(j * (NU + 1) + i, (u - 0.5) * LARGO, 1 / cu - rr * Math.cos(a), rr * Math.sin(a));
     }
     pp.needsUpdate = true; papel.geometry.computeVertexNormals();
@@ -157,43 +180,82 @@ export async function crearFumada({ lienzo, cepa, armado, onPaso, onGesto, onFin
   const tinta = crearTinta(r, escena);
 
   // ───── La coreografía ─────
-  let t = -1, hora = 0, giro = 0, vGiro = 0, paso = "", vivo = true, pedido = 0, antes = performance.now(), avisado = false;
+  let t = -1, hora = 0, giro = 0, vGiro = 0, paso = "", vivo = true, pedido = 0, antes = performance.now(), avisado = false, prendido = false;
   const sonados = new Set<string>(), una = (nombre: string, cuando: number, f: () => void) => { if (t >= cuando && t < cuando + 0.5 && !sonados.has(nombre)) { sonados.add(nombre); f(); } };
-  const CAMARAS: [number, number, THREE.Vector3, THREE.Vector3][] = [[0, 0, V(0.6, 1.9, 6.6), V(0.6, 0.98, 0)], [0, 1.7, V(0.1, 3.7, 5.3), V(0.05, 0.42, 0)], [5.6, 6.7, V(-0.1, 2.9, 3.9), V(0, 0.22, 0.4)], [10.8, 12, V(0.15, 1.5, 4.9), V(0.15, 0.82, 0.5)], [14.6, 16.4, V(0.1, 1.45, 4.1), V(0.02, 1.02, 0.6)]];
+  const CAMARAS: [number, number, THREE.Vector3, THREE.Vector3][] = [[0, 0, V(0.6, 1.9, 6.6), V(0.6, 0.98, 0)], [0, 1.7, V(0.1, 3.7, 5.3), V(0.05, 0.42, 0)], [5.6, 6.7, V(-0.1, 2.9, 3.9), V(0, 0.22, 0.4)], [10.8, 12, V(0.2, 1.7, 4.9), V(0.2, 1.05, 0.5)], [14.6, 16.4, V(0.1, 1.45, 4.1), V(0.02, 1.02, 0.6)]];
   const q0 = V(), q1 = V();
-  let gesto: (typeof MANOS)[number] | null = null, movio = 0, quieta = 0, mano = 0, conMano = 0, invita = 0, chispa = 0, fallo = false, dibujada = false;
+  let gesto: (typeof MANOS)[number] | null = null, ayuda: Pedido["ayuda"] = 0, desde = 0, quieta = 0, invita = 0, chispa = 0, fallo = false, dibujada = false;
+  /** Lo que falta avanzar por lo que ya movió, de 0 a 1; y cómo va cada cosa que mueve: la tapa, el papel, la ruedita, cuánto prendió. */
+  let movio = 0, mano = 0, rodado = 0, ruedita = 0, calor = 0;
+  /** El vaivén de la cámara y del frasco: se apaga solo cuando no pasa nada, así la espera no gasta batería. */
+  let bamboleo = 1, forzar = true, sinDibujar = 0, dibujos = 0;
+  /** Dónde está el encendedor, contado desde la punta del porro. */
+  const sitio = { x: ESPERA[0], y: ESPERA[1] } as { x: number; y: number };
+  const avisar = (a: Pedido["ayuda"]) => { ayuda = a; desde = 0; onGesto(gesto && { que: gesto.que, ayuda: a }); };
+  const usar = () => { quieta = 0; if (ayuda) avisar(0); };
+  const conLlama = () => t >= 12.74 && t < 14.3;
   /** Avanza el tiempo: solo, o con lo que va moviendo la persona. */
   const avanzar = (dt: number) => {
     const m = MANOS.find((x) => t >= x.a && t < x.b) ?? null;
-    if (m !== gesto) { gesto = m; quieta = 0; movio = 0; onGesto(m?.que ?? null); }
-    conMano += ((m?.que === "picar" && quieta < PACIENCIA && mano ? 1 : 0) - conMano) * Math.min(1, dt * 8);
-    invita += ((m && quieta > 0.25 && quieta < PACIENCIA ? 1 : 0) - invita) * Math.min(1, dt * 8);
+    if (m !== gesto) { gesto = m; quieta = movio = 0; avisar(m ? 1 : 0); }
+    // Al principio, y cada tanto si nadie hace nada, lo que hay que mover se mueve un poquito.
+    desde += dt; invita += ((m && ayuda && quieta < 14 && desde % 2.4 < 1.1 ? 1 : 0) - invita) * Math.min(1, dt * 8);
+    if (!agarrado) rodado *= 1 - Math.min(1, dt * 1.5);
     if (!m) { const sigue = MANOS.find((x) => x.a > t); t = Math.min(t + dt * APURO, sigue && t < sigue.a ? sigue.a : Infinity); return; }
     quieta += dt;
-    if (m.pide && movio) { const da = Math.min(movio, (m.pide / (m.b - m.a)) * dt * 2.2); movio -= da; t = Math.min(m.b, t + (da / m.pide) * (m.b - m.a)); }
-    else if (quieta > PACIENCIA) t += dt * APURO;
+    if (m.que === "acercar") {
+      const toca = Math.hypot(sitio.x, sitio.y) < ALCANCE;
+      calor = limitar(calor + (toca ? dt : -dt / 2) / SOSTENER);
+      if (toca) { usar(); sitio.x *= 1 - Math.min(1, dt * 1.5); sitio.y *= 1 - Math.min(1, dt * 1.5); }
+      t = m.a + calor * (m.b - m.a);
+    } else if (movio) { const da = Math.min(movio, (dt * 2.2) / (m.b - m.a)); movio -= da; t = Math.min(m.b, t + da * (m.b - m.a)); if (m.b - t < 0.002) t = m.b; }
+    if (gesto && ayuda < 1 && quieta > FLECHAS) avisar(1);
+    if (gesto && ayuda < 2 && quieta > CARTEL) avisar(2);
   };
-  /** Movió el dedo, o tocó. */
-  const hacer = (px: number, toco = false) => {
-    if (!gesto) return;
-    if (gesto.pide) { if (px) { movio = Math.min(movio + Math.abs(px), 90); quieta = 0; if (gesto.que === "picar") mano += px * 0.011; } return; }
-    if (!toco) return;
-    if (armado.sorpresa === "chispa" && !fallo) { fallo = true; chispa = 1; quieta = 0; sonido.encendedor(); return; }
-    t = gesto.b;
+  /** Dónde cae en la pantalla un punto de la escena, en píxeles. */
+  const enPantalla = (p: THREE.Vector3): [number, number] => { p.project(cam); return [((p.x + 1) / 2) * lienzo.clientWidth, ((1 - p.y) / 2) * lienzo.clientHeight]; };
+  /** Cuánto gira la tapa si el dedo pasa por (x, y): en ronda lo sigue; de lado a lado, también. */
+  const girarTapa = (x: number, y: number, dx: number, dy: number) => {
+    const { x: X, z: Z } = base.position, [cx, cy] = enPantalla(V(X, 0.47, Z)), radio = enPantalla(V(X + R, 0.47, Z))[0] - cx, chato = Math.max(0.3, (enPantalla(V(X, 0.47, Z + R))[1] - cy) / radio);
+    const rx = x - cx, ry = (y - cy) / chato, lejos = Math.max(Math.hypot(rx, ry), radio * 0.6), ronda = (ry * dx - (rx * dy) / chato) / lejos ** 2, lado = (dx / Math.max(lejos, radio)) * (ry < -radio * 0.4 ? -1 : 1);
+    return Math.abs(ronda) > Math.abs(lado) * 0.5 ? ronda : lado;
+  };
+  const empujar = (cuanto: number) => { movio = Math.min(0.3, movio + cuanto); usar(); };
+  const sacarChispa = () => {
+    if (armado.sorpresa === "chispa" && !fallo) { fallo = true; chispa = 1; ruedita = movio = 0; usar(); sonido.encendedor(); return; }
+    t = gesto!.b;
+  };
+  /** Movió el dedo de (x - dx, y - dy) a (x, y). */
+  const hacer = (x: number, y: number, dx: number, dy: number) => {
+    if (conLlama()) {
+      // El encendedor acompaña al dedo desde cualquier lado, sin saltar a donde toca: así la llama siempre se ve.
+      const porPx = (2 * cam.position.distanceTo(encendedor.position) * Math.tan((cam.fov * Math.PI) / 360)) / lienzo.clientHeight;
+      sitio.x = limitar(sitio.x + dx * porPx, -0.5, 0.62); sitio.y = limitar(sitio.y - dy * porPx, ESPERA[1], 0.5); usar(); return;
+    }
+    if (!gesto || !(dx || dy)) return;
+    const { que, pide } = gesto, largo = Math.abs(dy) > Math.abs(dx) ? dy : dx;
+    if (que === "picar") { const g = limitar(girarTapa(x, y, dx, dy), -0.8, 0.8); mano += g; empujar(Math.max(Math.abs(g) / VUELTAS, Math.hypot(dx, dy) / pide)); }
+    else if (que === "enrolar" || que === "cerrar") {
+      rodado = limitar(rodado + largo / 60, -1, 1);
+      if (que === "enrolar") empujar(Math.abs(largo) / pide); else if (largo < 0) empujar(-largo / pide); // la última pasada, hacia arriba
+    } else if (que === "chispa") { ruedita += Math.abs(dy); usar(); if (ruedita >= pide) sacarChispa(); }
   };
   const poses = (dt: number) => {
     const T = Math.max(0, t);
     cam.position.copy(CAMARAS[0][2]); q0.copy(CAMARAS[0][3]);
     for (const [a, b, p, m] of CAMARAS.slice(1)) { const k = entre(T, a, b); cam.position.lerp(p, k); q0.lerp(m, k); }
     // En pantallas angostas se aleja para que entre todo.
-    const lejos = Math.max(1, 1.5 / cam.aspect); cam.position.sub(q0).multiplyScalar(lejos).add(q0);
-    cam.position.x += Math.sin(hora * 0.5) * 0.03; cam.position.y += Math.sin(hora * 0.37) * 0.02;
+    // Para picar vuelve a acercarse: el picador entra solo, y así hay dónde poner el dedo.
+    const angosta = Math.max(1, 1.5 / cam.aspect), pica = angosta > 1.3 ? entre(T, 2.2, 3.1) * (1 - entre(T, 4.9, 5.7)) : 0, lejos = mezcla(angosta, angosta * 0.52, pica);
+    cam.position.sub(q0); q0.lerp(q1.set(0.35, 0.25, 0.15), pica); cam.position.add(q0);
+    cam.position.sub(q0).multiplyScalar(lejos).add(q0);
+    cam.position.x += Math.sin(hora * 0.5) * 0.03 * bamboleo; cam.position.y += Math.sin(hora * 0.37) * 0.02 * bamboleo;
     cam.lookAt(q0); cam.updateMatrixWorld();
 
     // Frasco
     const s = entre(T, 0, 1.2);
     frasco.position.set(mezcla(-0.35, -1.75, s), APOYO, mezcla(0, -0.6, s)); frasco.scale.setScalar(mezcla(1, 0.78, s));
-    frasco.rotation.y = giro + 0.12 + Math.sin(hora * 0.6) * 0.05 * (1 - s);
+    frasco.rotation.y = giro + 0.12 + Math.sin(hora * 0.6) * 0.05 * (1 - s) * bamboleo;
     const lt = entre(T, 0.1, 0.7), lb = entre(T, 0.6, 1.5);
     f.tapa.position.set(mezcla(0, 1.15, lb), f.cuerpo + 0.8 * lt - (f.cuerpo + 0.72) * lb ** 1.6, mezcla(0, 0.85, lb)); f.tapa.rotation.z = -0.35 * lt * (1 - lb);
     // Pochi: la mano asoma, tantea la tapa y la tira de la mesa.
@@ -210,20 +272,23 @@ export async function crearFumada({ lienzo, cepa, armado, onPaso, onGesto, onFin
     flor.rotation.set(cae * 1.45, hora * 0.8 * (1 - cae) + 1, cae * 0.5); flor.scale.setScalar(0.62); flor.visible = t >= 0.7 && T < 3;
 
     // Picador
-    const entra = entre(T, 0.2, 1.3), tuerce = entre(T, 2.95, 3.2) * (1 - entre(T, 4.8, 5.05)), ang = (mezcla(Math.sin((T - 3) * 5.4) * 0.95, mano, conMano) + (gesto?.que === "picar" ? Math.sin(hora * 7) * 0.13 * invita : 0)) * tuerce, vibra = tuerce * Math.sin(hora * 60) * 0.004;
+    const entra = entre(T, 0.2, 1.3), invitado = gesto?.que === "picar" ? Math.sin(hora * 7) * 0.2 * invita : 0, vibra = gesto?.que === "picar" && movio ? Math.sin(hora * 60) * 0.004 : 0;
     const alza = entre(T, 6, 6.6), va = entre(T, 6.6, 8), sev = entre(T, 8, 8.8);
     base.visible = tapa.visible = t >= 0;
-    base.position.set(mezcla(mezcla(mezcla(3.8, 0.35, entra), -0.85, alza), 0.75, va) + sev * 1.0 + vibra, alza * 0.72 * (1 - sev), mezcla(mezcla(0.15, 0.5, alza), 0.35, sev));
-    base.rotation.set(0, -ang * 0.35, 0); base.rotation.z = -1.95 * alza * (1 - sev); base.rotation.x = Math.sin(hora * 30) * 0.05 * va * (1 - sev);
+    base.position.set(mezcla(mezcla(mezcla(3.8, 0.35, entra), -0.85, alza), 0.75, va) + sev * 1.0 + vibra, alza * 0.72 * (1 - sev), mezcla(mezcla(0.15, 0.5, alza), 0.35, sev)); base.position.x += 0.3 * entre(T, 10.8, 11.6); // le deja lugar al encendedor
+   
+    base.rotation.set(0, 0, 0); base.rotation.z = -1.95 * alza * (1 - sev); base.rotation.x = Math.sin(hora * 30) * 0.05 * va * (1 - sev);
     const pone = entre(T, 2.3, 2.9), saca = entre(T, 5.05, 5.7), arr = pone * (1 - saca);
     tapa.position.set(mezcla(mezcla(4.9, 1.5, entra), base.position.x, arr) + saca * 0.15, mezcla(0, 0.245, arr) + Math.sin(Math.PI * (pone < 1 ? pone : saca)) * 0.55, mezcla(-0.45, 0.15, arr) - saca * 0.35);
-    tapa.rotation.y = 0.3 + ang + saca;
+    // La tapa lo aplasta contra el fondo al bajar: nunca queda asomado por encima.
+    const encimado = 1 - limitar((Math.abs(tapa.position.x - base.position.x) - 0.45) / 0.35), aplasta = mezcla(1, limitar((tapa.position.y - 0.04) / 0.52, 0.2, 1), encimado); nido.scale.y = aplasta; nido.position.y = 0.08 * (1 - aplasta);
+    tapa.rotation.y = 0.3 + mano + invitado + saca;
     picado.visible = T > 3; picado.scale.setScalar(1); picado.count = Math.round(420 * (1 - entre(T, 6.6, 8)));
 
     // Papel y relleno
-    const llega = entre(T, 5.4, 6.2), k = entre(T, 8.4, 10.3), vaiven = Math.sin((T - 8.4) * 6.5) * entre(T, 8.6, 9.2) * (1 - entre(T, 10, 10.6)), hecho = T > 10.3;
-    papel.visible = t >= 0 && !hecho; curvar(k);
-    papel.position.set(0, 0.012 + (gesto?.que === "enrolar" ? Math.abs(Math.sin(hora * 5)) * 0.05 * invita : 0), mezcla(2.6, 0.55, llega) + vaiven * 0.09); papel.rotation.x = vaiven * 0.75 * k;
+    const llega = entre(T, 5.4, 6.2), k = limitar((T - 8.4) / 1.9), invitaPapel = gesto?.que === "enrolar" ? Math.sin(hora * 6) * 0.55 * invita : gesto?.que === "cerrar" ? -Math.abs(Math.sin(hora * 5)) * 0.6 * invita : 0, vaiven = (rodado + invitaPapel) * (1 - entre(T, 10.2, 10.7)), hecho = T > 10.3;
+    papel.visible = T > 5.4 && !hecho; curvar(k);
+    papel.position.set(0, 0.012, mezcla(6.4, 0.55, llega) + vaiven * 0.16); papel.rotation.x = vaiven * 0.75 * k;
     if (k > 0) papel.position.y += Math.abs(vaiven) * 0.02;
     relleno.visible = T > 6.5 && k < 0.93;
     if (relleno.visible) {
@@ -240,7 +305,7 @@ export async function crearFumada({ lienzo, cepa, armado, onPaso, onGesto, onFin
     const sube = entre(T, 10.8, 11.9), prende = entre(T, 13.2, 14.3), pit = Math.max(...PITADAS.map((p) => campana(T, p, p + 1.15)));
     const gastado = PITADAS.reduce((x, p) => x + entre(T, p, p + 1.3) * 0.3, 0) + prende * 0.04 + entre(T, 14.3, 21) * 0.08, largo = LARGO - gastado;
     porro.visible = hecho;
-    porro.position.set(-LARGO / 2 - 0.02 * sube, mezcla(0.1, 1.02, sube), mezcla(0.55 + vaiven * 0.09, 0.6, sube)); porro.rotation.set(vaiven * 0.75, 0, 0.16 * sube + Math.sin(hora * 1.1) * 0.012 * sube);
+    porro.position.set(-LARGO / 2 - 0.02 * sube, mezcla(0.1, 1.02, sube) + 0.42 * sube * (1 - entre(T, 14.4, 15.6)), mezcla(0.55 + vaiven * 0.16, 0.6, sube)); porro.rotation.set(vaiven * 0.75, 0, 0.16 * sube + Math.sin(hora * 1.1) * 0.012 * sube);
     cuerpoP.scale.x = largo; costura.scale.x = largo; costura.rotation.z = 0; puntita.visible = prende < 0.55; puntita.scale.set(entre(T, 10.3, 10.8) * (1 - prende), 1, 1); puntita.rotation.x = (1 - entre(T, 10.3, 10.9)) * 5;
     const ce = prende * 0.05 + (gastado - prende * 0.04) * 0.36;
     quemado.visible = brasa.visible = ceniza.visible = prende > 0.05;
@@ -252,13 +317,14 @@ export async function crearFumada({ lienzo, cepa, armado, onPaso, onGesto, onFin
     porro.updateMatrixWorld();
     punta.set(LARGO + 0.08, 0, 0).applyMatrix4(porro.matrixWorld);
     encendedor.visible = viene > 0 && seVa < 1;
-    encendedor.position.set(punta.x + 0.07 + (1 - viene) * 0.9 + seVa * 1.4, punta.y - 1.36 - (1 - viene) * 1.6 - seVa * 1.5, punta.z + 0.02); encendedor.rotation.set(0, -0.12, (1 - viene) * -0.4 - seVa * 0.4 + (gesto?.que === "prender" ? Math.sin(hora * 16) * 0.035 * invita : 0));
+    const tironcito = gesto?.que === "acercar" ? (0.5 - 0.5 * Math.cos(hora * 6)) * 0.2 * invita : 0; // un amague hacia la punta
+    encendedor.position.set(punta.x + 0.07 + sitio.x * (1 - tironcito) + (1 - viene) * 1.6 + seVa * 1.4, punta.y - 1.24 + sitio.y * (1 - tironcito) - seVa * 1.5, punta.z + 0.02); encendedor.rotation.set(0, -0.12, (1 - viene) * -0.4 - seVa * 0.4 + (gesto?.que === "chispa" ? Math.sin(hora * 16) * 0.05 * invita : 0));
     chispa = Math.max(0, chispa - dt * 3.4);
-    rueda.rotation.z = -entre(T, 12.75, 12.95) * 3 - chispa * 2; boton.position.y = 0.88 - 0.03 * entre(T, 12.8, 12.95) * (1 - entre(T, 14.25, 14.4));
+    rueda.rotation.z = -entre(T, 12.75, 12.95) * 3 - chispa * 2 - ruedita * 0.06; boton.position.y = 0.88 - 0.03 * entre(T, 12.8, 12.95) * (1 - entre(T, 14.25, 14.4));
     const fuego = entre(T, 12.92, 13.08) * (1 - entre(T, 14.25, 14.4));
     encendedor.updateMatrixWorld(); llama.position.set(-0.07, 1.02, 0).applyMatrix4(encendedor.matrixWorld); llama.quaternion.copy(cam.quaternion); llama.visible = fuego > 0 || chispa > 0.55;
     (llama.material as THREE.ShaderMaterial).uniforms.k.value = Math.max(fuego, chispa > 0.55 ? 0.35 : 0); (llama.material as THREE.ShaderMaterial).uniforms.hora.value = hora;
-    luzLlama.position.copy(punta).add(V(0.05, 0.05, 0.35)); luzLlama.intensity = fuego * (3.2 + 0.4 * Math.sin(hora * 23)) + pit * 1.4;
+    luzLlama.position.copy(fuego ? llama.position : punta).add(V(0.05, 0.05, 0.35)); luzLlama.intensity = fuego * (3.2 + 0.4 * Math.sin(hora * 23)) + pit * 1.4;
 
     // Humo
     if (prende > 0.3) {
@@ -285,20 +351,27 @@ export async function crearFumada({ lienzo, cepa, armado, onPaso, onGesto, onFin
     const dt = limitar((ahora - antes) / 1000, 0.001, 0.4); antes = ahora; hora += dt;
     if (t >= 0) avanzar(dt);
     giro += vGiro * dt; if (!agarrado) { vGiro *= 1 - Math.min(1, dt * 3); giro += (0 - giro) * Math.min(1, dt * (t >= 0 ? 3 : 0.5)); }
-    poses(dt);
-    for (const h of humos) { h.edad += dt; const k = h.edad / h.dura; h.m.visible = k < 1; if (k >= 1) continue; h.m.position.addScaledVector(h.v, dt); h.v.multiplyScalar(1 - dt * 0.5); h.m.scale.setScalar(h.tam + h.crece * h.edad); h.m.material.opacity = h.op * Math.min(1, k * 7) * (1 - k) ** 1.2; }
+    // Mientras espera a la persona, treinta cuadros por segundo alcanzan; y si no se mueve nada, no dibuja.
+    const espera = t < 0 ? !agarrado && Math.abs(vGiro) < 0.01 && Math.abs(giro) < 0.004 && hora > 3 : !!gesto && !movio && quieta > 0.15 && !conLlama();
+    bamboleo += ((espera ? 0 : 1) - bamboleo) * Math.min(1, dt * 2.5); if (espera && bamboleo < 0.02) bamboleo = 0;
+    sinDibujar += dt;
+    if (!forzar && ((espera && !bamboleo && invita < 0.01 && !chispa && Math.abs(rodado) < 0.01) || ((espera || gesto?.que === "acercar" && quieta > 0.15) && sinDibujar < 0.03))) return;
+    const va = sinDibujar; forzar = false; sinDibujar = 0; dibujos++;
+    poses(va);
+    for (const h of humos) { h.edad += va; const k = h.edad / h.dura; h.m.visible = k < 1; if (k >= 1) continue; h.m.position.addScaledVector(h.v, va); h.v.multiplyScalar(1 - va * 0.5); h.m.scale.setScalar(h.tam + h.crece * h.edad); h.m.material.opacity = h.op * Math.min(1, k * 7) * (1 - k) ** 1.2; }
     tinta.dibujar(cam);
     r.autoClear = false; r.render(aire, cam); r.autoClear = true;
     if (t >= 0) { const p = PASOS.filter(([a]) => t >= a).at(-1)![1]; if (p !== paso) onPaso((paso = p)); }
+    if (t >= 14.3 && !prendido) { prendido = true; onPrendido(); }
     if (t > FIN && !avisado) { avisado = true; onFin(); }
   };
   const medir = () => {
     const { clientWidth: w, clientHeight: h } = lienzo, dpr = Math.min(devicePixelRatio || 1, 2);
-    r.setPixelRatio(dpr); r.setSize(w, h, false); tinta.medir(); cam.aspect = w / h; cam.updateProjectionMatrix();
+    r.setPixelRatio(dpr); r.setSize(w, h, false); tinta.medir(); cam.aspect = w / h; cam.updateProjectionMatrix(); forzar = true;
   };
   let agarrado = false, xAntes = 0, yAntes = 0;
-  const abajo = (e: PointerEvent) => { if (e.button) return; agarrado = true; [xAntes, yAntes] = punto(e); lienzo.setPointerCapture(e.pointerId); hacer(0, true); };
-  const mover = (e: PointerEvent) => { if (!agarrado) return; const [x, y] = punto(e), dx = x - xAntes, dy = y - yAntes; [xAntes, yAntes] = [x, y]; if (t >= 0) { hacer(gesto?.que === "enrolar" && Math.abs(dy) > Math.abs(dx) ? dy : dx); return; } giro += dx * 0.009; vGiro = dx * 0.36; };
+  const abajo = (e: PointerEvent) => { if (e.button) return; agarrado = true; [xAntes, yAntes] = punto(e); lienzo.setPointerCapture(e.pointerId); };
+  const mover = (e: PointerEvent) => { if (!agarrado) return; const [x, y] = punto(e), dx = x - xAntes, dy = y - yAntes; [xAntes, yAntes] = [x, y]; if (t >= 0) { hacer(x, y, dx, dy); return; } giro += dx * 0.009; vGiro = dx * 0.36; };
   const arriba = () => { agarrado = false; };
   lienzo.addEventListener("pointerdown", abajo); lienzo.addEventListener("pointermove", mover); lienzo.addEventListener("pointerup", arriba); lienzo.addEventListener("pointercancel", arriba);
   const ro = new ResizeObserver(medir); ro.observe(lienzo);
@@ -306,13 +379,32 @@ export async function crearFumada({ lienzo, cepa, armado, onPaso, onGesto, onFin
   pedido = requestAnimationFrame(cuadroA);
   return {
     fumar: () => { if (t < 0) { t = 0; vGiro = 0; } },
-    /** Con el teclado: cada flecha empuja un poco, y Enter o la barra prenden. */
-    tecla: (e: KeyboardEvent) => { if (t < 0 || !gesto) return; if (e.key.startsWith("Arrow")) { hacer(e.key === "ArrowLeft" || e.key === "ArrowUp" ? -70 : 70); e.preventDefault(); } else if ((e.key === "Enter" || e.key === " ") && !e.repeat) { hacer(0, true); e.preventDefault(); } },
+    /** Con el teclado: las flechas mueven, y Enter o la barra sacan la chispa. */
+    tecla: (e: KeyboardEvent) => {
+      if (t < 0 || !gesto) return;
+      const flecha = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.key], enter = e.key === "Enter" || e.key === " ";
+      if (!flecha && !enter) return;
+      e.preventDefault();
+      if (enter) { if (gesto.que === "chispa" && !e.repeat) sacarChispa(); }
+      else if (gesto.que === "picar") { const g = (flecha[0] || flecha[1]) * 0.8; mano += g; empujar(0.8 / VUELTAS); }
+      else if (conLlama()) { sitio.x = limitar(sitio.x + flecha[0] * 0.09, -0.5, 0.62); sitio.y = limitar(sitio.y - flecha[1] * 0.09, ESPERA[1], 0.5); usar(); }
+      else hacer(0, 0, flecha[0] * 70, flecha[1] * 70);
+    },
     /** Para las pruebas: ir a un segundo dado. */
-    ir: (x: number) => { t = x; },
+    ir: (x: number) => { t = x; forzar = true; },
     segundo: () => t,
-    /** Dónde está en la pantalla lo que hay que tocar, en %. */
-    donde: () => { const p = gesto?.que === "picar" ? V(base.position.x, 0.5, base.position.z) : gesto?.que === "enrolar" ? V(0, 0.1, 0.55) : encendedor.position.clone().add(V(0, 0.6, 0)); p.project(cam); return [(p.x + 1) * 50, (1 - p.y) * 50]; },
+    /** Cuántas veces se dibujó. */
+    dibujos: () => dibujos,
+    /** Cuánto pasa el cogollo por encima de la tapa del picador: menos de cero, está debajo. */
+    asoma: () => (flor.visible ? new THREE.Box3().setFromObject(flor, true).max.y - tapa.position.y - 0.21 : -1),
+    /** Dónde van las flechitas, en píxeles. Para acercar, a mitad de camino entre la llama y la punta, y apuntando a ella. */
+    donde: () => {
+      if (gesto?.que === "picar") { const [x, y] = enPantalla(V(base.position.x, 0.47, base.position.z)); return { x, y, largo: (enPantalla(V(base.position.x + R, 0.47, base.position.z))[0] - x) * 2.5, giro: 0 }; }
+      if (gesto?.que === "enrolar" || gesto?.que === "cerrar") { const [x, y] = enPantalla(V(0, 0.15, 0.55)); return { x, y, largo: 130, giro: 0 }; }
+      const [x, y] = enPantalla(encendedor.localToWorld(V(-0.07, 1.24, 0)));
+      if (gesto?.que === "chispa") return { x: x + 44, y, largo: 74, giro: 0 };
+      const [a, b] = enPantalla(porro.localToWorld(V(LARGO, 0, 0))); return { x: (x + a) / 2, y: (y + b) / 2, largo: Math.max(46, Math.hypot(a - x, b - y) * 0.8), giro: (Math.atan2(b - y, a - x) * 180) / Math.PI };
+    },
     destruir: () => {
       if (!vivo) return; vivo = false;
       cancelAnimationFrame(pedido); ro.disconnect();

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CEPAS } from "../../data/cepas";
-import type { Fumada, Gesto } from "./vivo/fumar";
+import type { Fumada, Gesto, Pedido } from "./vivo/fumar";
 import { armado, contarArmado, cuantosArmados } from "./armado";
 
 interface Props {
@@ -10,14 +10,26 @@ interface Props {
   onFumado: () => void;
 }
 
+/** El cartel, si las flechitas no alcanzaron. */
+const CARTELES: Record<Gesto, string> = { picar: "girá la tapa", enrolar: "enrolá: arriba y abajo", cerrar: "ahora, hacia arriba", chispa: "deslizá la ruedita", acercar: "llevá la llama a la punta" };
+const FLECHAS: Record<Gesto, string> = {
+  picar: "M-46 -4A46 21 0 1 0 30 -16M30-16l9 11M30-16l14-3",
+  enrolar: "M0-36V36M0-36l-10 12M0-36l10 12M0 36l-10-12M0 36l10-12",
+  cerrar: "M0 36V-36M0-36l-10 12M0-36l10 12",
+  chispa: "M0-34V34M0 34l-14-16M0 34l14-16",
+  acercar: "M-40 0H40M40 0l-16-13M40 0l-16 13",
+};
+
 /** Un frasco en primer plano. Se puede girar, y fumar lo que tiene adentro. */
 export function Frasco({ cepa, onCerrar, onFumado }: Props) {
   const lienzo = useRef<HTMLCanvasElement>(null), fumada = useRef<Fumada>(null), fin = useRef(onFumado);
   const [listo, setListo] = useState(false);
   const [paso, setPaso] = useState<string | null>(null);
   const [humo, setHumo] = useState(false);
-  /** Lo que le toca hacer a la persona, y en qué parte de la pantalla (en %). */
-  const [guia, setGuia] = useState<{ que: Gesto; x: number; y: number } | null>(null);
+  /** Lo que le toca hacer a la persona, y dónde van las flechitas. */
+  const [guia, setGuia] = useState<(Pedido & ReturnType<Fumada["donde"]>) | null>(null);
+  /** Una vez prendido no se corta; mientras se arma, se puede dejar. */
+  const [prendido, setPrendido] = useState(false);
   const { nombre, tipo, nota } = CEPAS[cepa];
   fin.current = onFumado;
 
@@ -31,7 +43,7 @@ export function Frasco({ cepa, onCerrar, onFumado }: Props) {
   useEffect(() => {
     let cancelado = false;
     import("./vivo/fumar")
-      .then(({ crearFumada }) => (cancelado ? null : crearFumada({ lienzo: lienzo.current!, cepa, armado: armado(cuantosArmados()), onPaso: setPaso, onGesto: (que) => { const d = que && fumada.current?.donde(); setGuia(que && d ? { que, x: d[0], y: d[1] } : null); }, onFin: () => setHumo(true) })))
+      .then(({ crearFumada }) => (cancelado ? null : crearFumada({ lienzo: lienzo.current!, cepa, armado: armado(cuantosArmados()), onPaso: setPaso, onGesto: (p) => setGuia(p && fumada.current ? { ...p, ...fumada.current.donde() } : null), onPrendido: () => setPrendido(true), onFin: () => setHumo(true) })))
       .then((f) => {
         if (!f) return;
         if (cancelado) return f.destruir();
@@ -43,17 +55,11 @@ export function Frasco({ cepa, onCerrar, onFumado }: Props) {
     return () => { cancelado = true; fumada.current?.destruir(); fumada.current = null; };
   }, [cepa]);
 
-  // Una vez que se empieza a fumar no se puede saltear ni cerrar: las teclas sirven para armar.
   useEffect(() => {
-    if (paso !== null) {
-      const armar = (e: KeyboardEvent) => fumada.current?.tecla(e);
-      window.addEventListener("keydown", armar);
-      return () => window.removeEventListener("keydown", armar);
-    }
-    const tecla = (e: KeyboardEvent) => e.key === "Escape" && onCerrar();
+    const tecla = (e: KeyboardEvent) => { if (e.key !== "Escape") { if (!(e.target instanceof HTMLButtonElement)) fumada.current?.tecla(e); } else if (!prendido) onCerrar(); };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [paso, onCerrar]);
+  }, [prendido, onCerrar]);
 
   return (
     <div className={`frasco${listo ? " esta-listo" : ""}${paso !== null ? " fumando" : ""}`} data-toca={!!guia} role="dialog" aria-modal="true" aria-label={`Frasco de ${nombre}`}>
@@ -67,15 +73,17 @@ export function Frasco({ cepa, onCerrar, onFumado }: Props) {
           <button type="button" className="frasco__guardar" onClick={onCerrar}>Volver a guardarlo</button>
         </section>
       ) : (
-        <p className="solo-lectores" role="status" key={paso} hidden={!paso}>{paso}</p>
+        <>
+          <p className="solo-lectores" role="status">{guia ? CARTELES[guia.que] : paso}</p>
+          {!prendido && <button type="button" className="cerrar" onClick={onCerrar} aria-label="Dejar el porro">×</button>}
+        </>
       )}
-      {guia && (
-        <svg key={guia.que} className={`frasco__guia frasco__guia--${guia.que}`} style={{ left: `${guia.x}%`, top: `${guia.y}%` }} viewBox="-50 -50 100 100" aria-hidden="true">
-          {guia.que === "picar" && <path d="M-40 6A42 17 0 0 0 40 6M-40 6l-3 14M-40 6l13 5M40 6l3 14M40 6l-13 5" />}
-          {guia.que === "enrolar" && <path d="M0-34V34M0-34l-9 11M0-34l9 11M0 34l-9-11M0 34l9-11" />}
-          {guia.que === "prender" && <><circle r="13" /><circle r="25" /></>}
+      {!!guia?.ayuda && (
+        <svg key={guia.que} className={`frasco__guia frasco__guia--${guia.que}`} style={{ left: guia.x, top: guia.y, width: guia.largo, rotate: `${guia.giro}deg` }} viewBox="-50 -50 100 100" aria-hidden="true">
+          <path d={FLECHAS[guia.que]} />
         </svg>
       )}
+      {guia?.ayuda === 2 && <p className="frasco__cartel" aria-hidden="true">{CARTELES[guia.que]}</p>}
       <div className="frasco__humo" data-lleno={humo} aria-hidden="true" />
     </div>
   );
