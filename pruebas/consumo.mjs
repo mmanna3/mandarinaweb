@@ -98,7 +98,7 @@ if (await pagina.evaluate(() => !!window.cuarto)) for (const [n, dibujado] of [[
   await pagina.evaluate((d) => window.cuarto.viajar(d), dibujado);
   await dormir(2000);
   await medir(n);
-  await dormir(6000);
+  await dormir(12000);
 }
 await servidor.close();
 process.exit(0);

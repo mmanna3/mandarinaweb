@@ -77,6 +77,37 @@ test("arrastrar mueve la vista; con el dedo apoyado, se lleva la cosa", async ({
   await expect.poll(async () => (await cosa(page, "celu")).p[0]).toBeLessThan(antes.p[0] - 0.1);
 });
 
+test("después de tocar el tocadiscos no queda el cartel de Escuchar", async ({ page }) => {
+  await llegar(page);
+  const cartel = page.locator(".objeto--discoteca .cartelito");
+  await page.locator(".objeto--discoteca").tap();
+  await expect(page.locator(".habitacion")).toHaveClass(/en-reproductor/);
+  await page.waitForTimeout(500);
+  await expect(cartel).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".habitacion")).toHaveClass(/en-cuarto/);
+});
+
+for (const [cepa, indica] of [["sativa", false], ["índica", true]] as const) test(`después de fumar ${cepa} se vuelve a la vista principal, y se puede pasear`, async ({ page }) => {
+  await llegar(page);
+  const d = await dedos(page);
+  await d.arrastrar([330, 150], [130, 150]);
+  await parada(page).toBeCloseTo(BIBLIOTECA, 3);
+  await page.evaluate((i) => window.cuarto.viajar(i), indica);
+  await parada(page).toBeCloseTo(MUSICA, 3);
+  await page.waitForTimeout(500);
+  await d.arrastrar([100, 150], [330, 150]);
+  await parada(page).toBeCloseTo(VENTANA, 3);
+  const ya = await mirar(page);
+  expect(ya.viaje).toBe(true);
+  if (indica) { // en líneas no se toca nada
+    await page.touchscreen.tap(...ya.xyPochi);
+    expect((await mirar(page)).ocupada).toBe(false);
+  }
+  await expect.poll(async () => (await mirar(page)).viaje, { timeout: process.env.CI ? 150_000 : 30_000 }).toBe(false);
+  await parada(page).toBeCloseTo(VENTANA, 3);
+});
+
 test("hacia arriba, una cosa se agarra sin esperar", async ({ page }) => {
   await llegar(page);
   const d = await dedos(page), antes = await cosa(page, "bollo4");

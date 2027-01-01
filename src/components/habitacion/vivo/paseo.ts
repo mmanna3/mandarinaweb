@@ -40,6 +40,10 @@ export function crearPaseo(inicio = 0.5) {
     lados,
     /** Se corre apenas hacia donde hay más cuarto, y vuelve: así se ve que sigue. */
     asomar() { const [a, b] = lados(); if (!meta && (a || b)) asoma = { de: cx, lado: b ? 1 : -1, t: 0 }; },
+    /** Vuelve de una a donde se empieza a mirar, con el tamaño normal. */
+    volver() { meta = asoma = null; vx = vy = 0; z = cy = 1; cx = cercana(0.5); ajustar(); },
+    /** Se está moviendo sola: va a una parada o sigue con el envión. */
+    anda: () => !!(meta || asoma || vx || vy),
     /** Va a la parada que sigue hacia ese lado. */
     ir(lado: number) { const p = paradas(), x = lado > 0 ? p.find((q) => q > cx + 0.01) : p.findLast((q) => q < cx - 0.01); asoma = null; vx = vy = 0; if (x !== undefined) meta = { x, y: cy, z: 1, v: 0, fuerza: IMAN / 2 }; },
     medir(a: number, b: number, c: number, d: number, dedos: boolean) {

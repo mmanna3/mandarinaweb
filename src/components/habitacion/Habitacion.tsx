@@ -230,8 +230,9 @@ export default function Habitacion() {
       <h1 className="solo-lectores">Mandarina Extrema</h1>
 
       <div className="mirador">
-      <div ref={marco} className={`cuarto${listo ? " esta-vivo" : ""}`} inert={lugar !== "cuarto" || !!premio || estado.dibujado}>
-        <div ref={camara} className="cuarto__camara">
+      <div ref={marco} className={`cuarto${listo ? " esta-vivo" : ""}`} inert={lugar !== "cuarto" || !!premio}>
+        {/* En líneas no se toca nada, pero el marco sigue recibiendo el dedo que desliza la vista. */}
+        <div ref={camara} className="cuarto__camara" inert={estado.dibujado}>
         {!listo && <img className="cuarto__img" src="/habitacion/habitacion.webp" alt={SE_VE} width={2560} height={1440} />}
         <canvas key={`fondo${intento}`} ref={detras} className="cuarto__fondo" role="img" aria-label={SE_VE} aria-hidden={!listo} />
         {!listo && <svg className="estrellas" viewBox="0 0 1440 810" aria-hidden="true">

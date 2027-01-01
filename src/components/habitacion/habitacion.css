@@ -224,7 +224,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .objeto--discoteca { left: 47.9%; top: 45.6%; width: 14.3%; height: 9.4%; }
 .objeto--foto { width: 1.9%; height: 4%; border-radius: 3px; }
 .objeto--celular { left: 62%; top: 44.8%; width: 3%; height: 8%; }
-.objeto--foto:hover { box-shadow: 0 0 0 0.12cqw #ffe9b0, 0 0 1.2cqw rgba(255, 225, 150, 0.7); }
+@media (hover: hover) { .objeto--foto:hover { box-shadow: 0 0 0 0.12cqw #ffe9b0, 0 0 1.2cqw rgba(255, 225, 150, 0.7); } }
 .objeto--letras { left: 34%; top: 83.5%; width: 37.5%; height: 14.5%; }
 .objeto--tele { left: 8.8%; top: 69%; width: 12.6%; height: 27%; }
 
@@ -235,7 +235,9 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .resalte--discoteca, .reflejo--tocadiscos { --x: 47.5; --y: 46; --w: 12; --h: 9.5; --recorte: url("/habitacion/recorte-discoteca.webp"); }
 .resalte--letras, .reflejo--letras { --x: 33; --y: 85; --w: 38.5; --h: 13.5; --recorte: url("/habitacion/recorte-letras.webp"); }
 .resalte--tele { --x: 8.2; --y: 60; --w: 14; --h: 37; --recorte: url("/habitacion/recorte-tele.webp"); }
-.objeto:hover + .resalte, .objeto:focus-visible + .resalte { opacity: 1; visibility: visible; }
+.objeto:focus-visible + .resalte { opacity: 1; visibility: visible; }
+/* Solo con mouse: en el celular, lo último que se tocó queda como si el dedo siguiera encima, y el cartel no se iba. */
+@media (hover: hover) { .objeto:hover + .resalte { opacity: 1; visibility: visible; } }
 
 /* El reflejo que cruza lo que se señala, como el de la puertita de la landing. Pasa una vez y no queda nada andando. */
 .reflejo { overflow: hidden; }
@@ -269,7 +271,8 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
   transition: opacity 0.25s, visibility 0.25s, transform 0.4s var(--salida);
   pointer-events: none;
 }
-.objeto:hover .cartelito, .objeto:focus-visible .cartelito { opacity: 1; visibility: visible; transform: translate(-50%, -60%) rotate(-2deg); }
+.objeto:focus-visible .cartelito { opacity: 1; visibility: visible; transform: translate(-50%, -60%) rotate(-2deg); }
+@media (hover: hover) { .objeto:hover .cartelito { opacity: 1; visibility: visible; transform: translate(-50%, -60%) rotate(-2deg); } }
 
 
 /* Libros y orden. */
@@ -456,8 +459,8 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .boton-papel--claro { background: #efdfb6; color: #3a1f10; rotate: 0.7deg; }
 .boton-papel--suelto { background: none; box-shadow: none; color: #f0c778; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; rotate: 0deg; }
 
-/* De cerca, el cartel y el brillo de lo que se toca quedarían enormes. */
-.acercado .cartelito, .acercado .resalte { visibility: hidden; }
+/* De cerca, el cartel y el brillo de lo que se toca quedarían enormes. Con `.objeto`, para ganarle al mouse encima. */
+.cuarto.acercado .objeto .cartelito, .cuarto.acercado .objeto + .resalte { visibility: hidden; }
 
 .reinicio { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; background: rgba(24, 12, 5, 0.62); animation: aparecer 0.3s; }
 .reinicio__papel { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 22px; width: min(440px, calc(86 * var(--vw))); padding: 30px 24px 32px; background: #f0e4c6; color: #3a1f10; rotate: -1.2deg; box-shadow: 0 30px 70px rgba(10, 4, 0, 0.7); font: 400 30px/1 var(--font-birome), cursive; animation: subir 0.4s var(--salida); }

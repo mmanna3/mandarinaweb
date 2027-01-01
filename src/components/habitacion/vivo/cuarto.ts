@@ -1192,7 +1192,7 @@ export async function crearCuarto({ marco, camara, lienzo, detras, cuerdas, onEs
         return;
       }
     }
-    const punto = lugar(e), h = conDedo ? buscarDedo(e, punto) : buscar(punto);
+    const punto = lugar(e), h: ReturnType<typeof buscar> = soloMirar() ? { biblio: false } : conDedo ? buscarDedo(e, punto) : buscar(punto);
     guia.interrumpir(Object.values(h).some((x) => x) || !!(e.target as Element).closest?.(".objeto, a"));
     despertar();
     if (enMano && h.m !== enMano) { // con un libro en la mano, tocar un lugar es dejarlo ahí
@@ -1211,7 +1211,7 @@ export async function crearCuarto({ marco, camara, lienzo, detras, cuerdas, onEs
   };
   const mover = (e: PointerEvent) => {
     if (inactivo()) return;
-    if (moverVista(e)) return;
+    if (moverVista(e) || soloMirar()) return;
     const punto = lugar(e);
     if (e.pointerType !== "touch" || (toque && !toque.libre)) paneoY = limitar((enPagina(e)[1] / vh - 0.15) / 0.7, 0, 1);
     if (acercado) despertar();
@@ -1289,6 +1289,8 @@ export async function crearCuarto({ marco, camara, lienzo, detras, cuerdas, onEs
   const tecla = (e: KeyboardEvent) => { if (e.key !== "Escape" || inactivo()) return; if (enMano) devolver(enMano); else if (acercado) alejar(); despertar(); avisar(); };
   const rueda = (e: WheelEvent) => { if (!acercado) return; paneoY = limitar(paneoY + e.deltaY / 900, 0, 1); despertar(); };
   const inactivo = () => marco.hasAttribute("inert");
+  /** En líneas no se toca nada: solo se desliza la vista. */
+  const soloMirar = () => !!viaje && enLineas;
 
   // ───── Cuadro a cuadro ─────
   let espera = 0, seMovia = false, pedido = 0, antes = 0, resto = 0, vivo = true;
@@ -1450,6 +1452,8 @@ export async function crearCuarto({ marco, camara, lienzo, detras, cuerdas, onEs
   };
 
   let viaje: Viaje | null = null, enLineas = false;
+  /** La vista está como en el último cuadro, y no va a ningún lado. */
+  const vistaQuieta = () => { const q = paseo.recorte(); return !paseo.anda() && !inclina && q.x === base.x && q.y === base.y && q.w === base.w; };
   const terminarViaje = () => { viaje?.destruir(); viaje = null; marco.classList.remove("viajando"); };
   /** `dibujos`, `pintado` y `sombreadas` son para las pruebas del consumo: cuántas veces se dibujó, cuántas pantallas enteras suma y cuántas veces se rehicieron las sombras. */
   let sombrasListas = false, dibujos = 0, pintado = 0, sombreadas = 0;
@@ -1579,7 +1583,7 @@ export async function crearCuarto({ marco, camara, lienzo, detras, cuerdas, onEs
     // Al volver de algo que lo tapaba, el fondo tarda un instante en abrirse: moverse antes dejaría los bordes vacíos.
     if (vuelve) { if (!fondo.abierto(u.noche.value, u.claro.value)) return; vuelve = false; antes = ahora - 16; }
     if (ahora - antes < 10 && dibujos) { pedir(); return; } // en las pantallas de 120 cuadros por segundo alcanza con 60
-    if (viaje?.congela() && !suelto) {
+    if (viaje?.congela() && !suelto && vistaQuieta()) {
       const sigue = viaje.paso(limitar((ahora - antes) / 1000, 0.001, ATRASO));
       antes = ahora;
       if (sigue) {
@@ -1754,8 +1758,8 @@ export async function crearCuarto({ marco, camara, lienzo, detras, cuerdas, onEs
     /** El bollo se vuelve a arrugar. */
     arrugar: () => arrugado(0.35),
     /** Diez segundos con la habitación derretida. */
-    /** Lo que viene después de fumar: el cuarto se derrite o, `dibujado`, queda en líneas. */
-    viajar: (dibujado = false) => { terminarViaje(); enLineas = dibujado; acercado = false; vista.k = 0; paseo.frenar(); encuadrar(); viaje = (dibujado ? crearDibujado : crearViaje)(u, marco, fondo, calmo); marco.classList.add("viajando"); despertar(); avisar(); },
+    /** Lo que viene después de fumar: el cuarto se derrite o, `dibujado`, queda en líneas. Empieza en la vista principal, y desde ahí se puede pasear. */
+    viajar: (dibujado = false) => { terminarViaje(); enLineas = dibujado; acercado = false; vista.k = asomo = 0; lento = false; paseo.volver(); inclina = 0; centroAntes = paseo.centro()[0]; encuadrar(); viaje = (dibujado ? crearDibujado : crearViaje)(u, marco, fondo, calmo); marco.classList.add("viajando"); despertar(); avisar(); },
     /** Cuántos muñecos quedaron sin cabeza. */
     cortar: (n: number) => { cortados = limitar(n, 0, 3); munecos.dejar(cortados); if (cortados === 3) lograr("serpiente"); guardarEstado(); despertar(); avisar(); },
     cortados: () => cortados,

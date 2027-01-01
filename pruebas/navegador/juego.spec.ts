@@ -126,14 +126,14 @@ test("con la índica el cuarto queda en líneas, sin volver a dibujarse ni poder
   await entrar(page);
   expect(await claridad(page)).toBeLessThan(140);
   await page.evaluate(() => window.cuarto.viajar(true));
-  await expect(page.locator(".cuarto")).toHaveAttribute("inert", "");
+  await expect(page.locator(".cuarto__camara")).toHaveAttribute("inert", "");
   await page.waitForTimeout(5000);
   const { dibujos } = await mirar(page);
   expect(await claridad(page)).toBeGreaterThan(180);
   await page.waitForTimeout(1000);
   expect((await mirar(page)).dibujos).toBe(dibujos); // el cuarto está quieto: solo tiembla el trazo
-  await expect.poll(async () => (await mirar(page)).viaje, { timeout: 20_000 }).toBe(false);
-  await expect(page.locator(".cuarto")).not.toHaveAttribute("inert", "");
+  await expect.poll(async () => (await mirar(page)).viaje, { timeout: process.env.CI ? 150_000 : 30_000 }).toBe(false);
+  await expect(page.locator(".cuarto__camara")).not.toHaveAttribute("inert", "");
   await expect.poll(() => claridad(page)).toBeLessThan(140);
 });
 
@@ -145,7 +145,7 @@ test("si la pantalla cambia de tamaño mientras está en líneas, se vuelve a di
   await page.setViewportSize({ width: 390, height: 760 });
   await expect.poll(async () => (await mirar(page)).dibujos).toBeGreaterThan(dibujos);
   expect((await mirar(page)).viaje).toBe(true);
-  await expect.poll(async () => (await mirar(page)).viaje, { timeout: 20_000 }).toBe(false);
+  await expect.poll(async () => (await mirar(page)).viaje, { timeout: process.env.CI ? 150_000 : 30_000 }).toBe(false);
 });
 
 /** Abre el frasco y empieza a armar. */
@@ -201,7 +201,9 @@ test("el porro también se arma con el teclado", async ({ page }) => {
   const apretar = async (teclas: string[], desde: number, hasta: number) => {
     await page.evaluate((s) => window.fumada.ir(s), desde);
     await expect(page.locator(".frasco__guia")).toBeVisible();
-    for (let i = 0; i < 90 && (await segundo(page)) < hasta; i++) { await page.keyboard.press(teclas[i % teclas.length]); await page.waitForTimeout(30); }
+    // Por tiempo y no por cantidad: en GitHub se dibujan pocos cuadros por segundo, y cada uno avanza solo un poco.
+    const tope = Date.now() + 60_000;
+    for (let i = 0; Date.now() < tope && (await segundo(page)) < hasta; i++) { await page.keyboard.press(teclas[i % teclas.length]); await page.waitForTimeout(30); }
     expect(await segundo(page)).toBeGreaterThanOrEqual(hasta);
   };
   await apretar(["ArrowRight"], 3.1, 4.8);

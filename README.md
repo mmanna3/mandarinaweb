@@ -120,7 +120,7 @@ Para ver la mandarina completa: `gajos.borrar()` y después `gajos.ganar(…)` c
 musica.ir(170)     // adelanta la canción a ese segundo
 cuarto.mirar()     // estado interno: posiciones, fuego, Pochi, etc.
 cuarto.ordenar()   // lo mismo que "Empezar de nuevo": también borra los gajos
-cuarto.viajar()    // el viaje de 10 segundos de la sativa; con true, el de la índica
+cuarto.viajar()    // el viaje de 14 segundos de la sativa; con true, el de la índica
 ```
 
 ## Tests
@@ -215,7 +215,7 @@ Reglas del cuarto que conviene no romper:
 - **La planta** se riega tocándola, y solo Pochi le arranca hojas. A la segunda regada se ve agua sobre la tierra; a la tercera rebalsa y apaga el fuego. Cada casi dos minutos sin regar chupa una regada.
 - **Lo que hace falta para seguir jugando** (`CLAVES`, en `cuarto.ts`: mate, porro, los bollos, lámpara, celular y el libro de escritos) no se puede perder: pasa por encima del sillón y, si termina donde ningún clic llega, vuelve a su lugar. Si se suma un objeto así, va en esa lista.
 - **El mate va al fuego**: si hay fuego y nadie lo tiene, aparece al lado, a la vista, y brilla y se sacude hasta que lo agarren (`ofrecerMate`, en `cuarto.ts`). Cuando el fuego se apaga, si no lo tocaron vuelve a su lugar.
-- **Lo que viene después de fumar** depende del frasco (`tipo`, en `src/data/cepas.ts`) y dura diez segundos. Con la sativa el cuarto se derrite. Con la índica queda dibujado en líneas negras sobre papel, trazo por trazo, y al final el color vuelve por manchas: mientras tanto no se puede tocar nada, y el cuarto se dibuja una sola vez.
+- **Lo que viene después de fumar** depende del frasco (`tipo`, en `src/data/cepas.ts`) y dura catorce segundos (`DURA_VIAJE`). Siempre empieza en la vista principal, y en el celular se puede deslizar el cuarto mientras dura. Con la sativa el cuarto se derrite. Con la índica queda dibujado en líneas negras sobre papel, trazo por trazo, y al final el color vuelve por manchas: mientras tanto no se puede tocar nada, solo deslizar la vista. Quieto, el cuarto se dibuja una sola vez; al deslizarlo se rehace.
 - **Armar el porro** (`MANOS`, en `vivo/fumar.ts`) lo hace la persona, y sin eso no avanza: gira la tapa del picador (en ronda o de lado a lado), enrola para arriba y para abajo y cierra hacia arriba, desliza la ruedita y lleva la llama a la punta hasta que agarra. El encendedor se mueve arrastrando desde cualquier parte de la pantalla, para que el dedo no lo tape. Al empezar cada parte, lo que hay que mover se mueve un poquito y salen las flechitas; el cartel aparece solo si no hizo nada por un par de segundos. Mientras espera casi no dibuja, y a los catorce segundos deja de dibujar del todo hasta que la tocan. El papel, el encendedor, el color del picador, la forma y lo que pasa cambian cada vez (`armado.ts`).
 - **Leer**: con el celular parado, las letras se leen como el libro de escritos, una página por vez, y al terminar una canción sigue la otra. Mientras hay un texto abierto, arriba está el botón Aa: cinco tamaños, a mano o de imprenta. Se guarda en `mandarina:lectura:v1`.
 - **Pochi con las chicas**: la primera caricia le gusta, la segunda termina en mordisco o rasguñón, y después es al azar. No cuenta para el gajo.

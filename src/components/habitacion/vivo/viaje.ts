@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { Fondo } from "./fondo";
 import { COMUN, type Uniformes } from "./sombreado";
 
-export const DURA_VIAJE = 10;
+export const DURA_VIAJE = 14;
 
 /** Lee la copia del cuarto (`copiaDelCuarto`). */
 export const GLSL_CUARTO = `${COMUN}
