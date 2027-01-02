@@ -29,7 +29,7 @@ export function Frasco({ cepa, onCerrar, onFumado }: Props) {
   /** Lo que le toca hacer a la persona, y dónde van las flechitas. */
   const [guia, setGuia] = useState<(Pedido & ReturnType<Fumada["donde"]>) | null>(null);
   /** Una vez prendido no se corta; mientras se arma, se puede dejar. */
-  const [prendido, setPrendido] = useState(false);
+  const [prendido, setPrendido] = useState(false), yaPrendido = useRef(false);
   const { nombre, tipo, nota } = CEPAS[cepa];
   fin.current = onFumado;
 
@@ -43,7 +43,7 @@ export function Frasco({ cepa, onCerrar, onFumado }: Props) {
   useEffect(() => {
     let cancelado = false;
     import("./vivo/fumar")
-      .then(({ crearFumada }) => (cancelado ? null : crearFumada({ lienzo: lienzo.current!, cepa, armado: armado(cuantosArmados()), onPaso: setPaso, onGesto: (p) => setGuia(p && fumada.current ? { ...p, ...fumada.current.donde() } : null), onPrendido: () => setPrendido(true), onFin: () => setHumo(true) })))
+      .then(({ crearFumada }) => (cancelado ? null : crearFumada({ lienzo: lienzo.current!, cepa, armado: armado(cuantosArmados()), onPaso: setPaso, onGesto: (p) => setGuia(p && fumada.current ? { ...p, ...fumada.current.donde() } : null), onPrendido: () => { yaPrendido.current = true; setPrendido(true); }, onFin: () => setHumo(true) })))
       .then((f) => {
         if (!f) return;
         if (cancelado) return f.destruir();
@@ -55,11 +55,12 @@ export function Frasco({ cepa, onCerrar, onFumado }: Props) {
     return () => { cancelado = true; fumada.current?.destruir(); fumada.current = null; };
   }, [cepa]);
 
+  // Mira `yaPrendido` y no `prendido`: en un equipo lento, Escape podía llegar antes que el cambio y cortar el porro ya prendido.
   useEffect(() => {
-    const tecla = (e: KeyboardEvent) => { if (e.key !== "Escape") { if (!(e.target instanceof HTMLButtonElement)) fumada.current?.tecla(e); } else if (!prendido) onCerrar(); };
+    const tecla = (e: KeyboardEvent) => { if (e.key !== "Escape") { if (!(e.target instanceof HTMLButtonElement)) fumada.current?.tecla(e); } else if (!yaPrendido.current) onCerrar(); };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [prendido, onCerrar]);
+  }, [onCerrar]);
 
   return (
     <div className={`frasco${listo ? " esta-listo" : ""}${paso !== null ? " fumando" : ""}`} data-toca={!!guia} role="dialog" aria-modal="true" aria-label={`Frasco de ${nombre}`}>

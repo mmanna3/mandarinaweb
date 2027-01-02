@@ -15,7 +15,8 @@ Ideas anotadas, sin orden de importancia. Antes de programar una idea abierta, s
 
 ## Backend
 
-Para dentro de poco. Los lineamientos están en [backend.md](backend.md).
+Fallas y visitas ya están programadas. Los lineamientos están en [backend.md](backend.md).
 
-- **Aviso anónimo de fallas:** enterarse cuando a alguien se le cierra la página o no le arranca el 3D. Ya está decidido que se hace, y es lo primero del backend.
-- **Estadísticas:** cuántas veces se abrió la web, en qué dispositivos y qué hizo la gente.
+- **Comprobar en un iPhone de verdad** que la cookie dure: que otro día cuente como el mismo visitante.
+- **Qué hace la gente en el cuarto:** canciones, letras, escritos, objetos y gajos.
+- **Mensajes:** que quien visita pueda dejar un comentario o recomendar un libro o un disco. Van en otra base ("Mensajes", en backend.md). Definir en qué objeto del cuarto se dejan y si se publican o solo los lee la banda.

@@ -1,6 +1,15 @@
 # Backend: lineamientos
 
-Todavía no hay nada programado. Esto es lo que tiene que cumplir cuando se haga.
+Lo decidido el 1/1/2027. Está programada la primera parte: fallas, visitas, dispositivos, lugares y quién vuelve. Falta lo que la gente hace en el cuarto.
+
+| Dónde | Qué |
+|---|---|
+| `src/components/habitacion/visita.ts` | junta el resumen y lo manda |
+| `servidor/index.ts` | lo recibe, y comprueba la palabra clave |
+| `servidor/visita.ts` | revisa lo que llega y reconoce el aparato |
+| `servidor/base.ts` | las tablas (se arman solas) y las consultas |
+| `src/pages/estadisticas.astro`, `src/components/estadisticas/` | la página |
+| `wrangler.jsonc` | lo que Cloudflare publica |
 
 ## Para qué
 
@@ -10,9 +19,9 @@ Todavía no hay nada programado. Esto es lo que tiene que cumplir cuando se haga
 ## Reglas
 
 - **El cuarto va primero.** Las estadísticas nunca compiten por la red con la música ni con las imágenes, ni demoran un cuadro.
-- **Un solo envío por visita, siempre que se pueda.** Todo se junta en memoria y sale junto al final.
+- **Pocos envíos y chicos.** Todo se junta en memoria y sale en resúmenes, nunca toque por toque.
 - **Si falla, no pasa nada.** Sin reintentos insistentes ni mensajes. Sin conexión o con el backend caído, la web anda igual.
-- **Anónimo.** Sin cookies, sin identificar a nadie, sin guardar la dirección IP ni el navegador completo. No se sabe si dos visitas son de la misma persona: se cuentan visitas, no personas.
+- **Sin datos personales.** Ni nombre, ni mail, ni dirección IP, ni el navegador completo. Lo único que une dos visitas es un código al azar guardado en el navegador (ver "Quién vuelve").
 - **Nada de terceros.** Ni Google Analytics ni parecidos.
 - **El repositorio es público:** las claves van en la configuración del servicio, nunca acá.
 
@@ -27,37 +36,79 @@ Un resumen, no una lista de cada toque. Como meta, menos de 1 KB.
 | Pantalla | ancho, alto y densidad, redondeados |
 | Cómo anduvo | 3D completo, liviano o solo la foto; cuánto tardó en cargar |
 | Cuánto duró | en tramos: menos de 1 minuto, de 1 a 5, más de 5 |
-| Qué hizo | cuántas veces abrió letras, discos, escritos; qué canciones escuchó; qué gajos ganó |
+| Música | qué canciones empezó, terminó o salteó; qué discos abrió |
+| Letras y escritos | qué letras, textos y dibujos abrió; si salió hacia YouTube |
+| Cuarto y gajos | qué objetos tocó; qué gajos empezó y ganó |
+| Lugar | país, provincia y ciudad, estimados por Cloudflare al recibir; la IP no se guarda. La ciudad es aproximada, sobre todo con datos móviles |
 | Fallas | qué pasó y en qué momento (cuarto, gajo, letras) |
 
 `salud.ts` ya detecta los cierres bruscos y guarda las últimas fallas en el teléfono: el aviso sale de ahí.
 
 ## Cuándo se manda
 
-- Al irse o al pasar a otra aplicación (`visibilitychange`), con `navigator.sendBeacon`: el navegador lo manda por su cuenta y no demora la salida.
-- En el celular se puede ir y volver varias veces. Cada envío lleva el resumen completo hasta ahí y un número al azar de esa visita, que no se guarda en el teléfono: el backend se queda con el último.
-- Si la página se cierra de golpe, no llega a avisar. La falla queda anotada y sale con el envío de la visita siguiente.
+- **Siempre, al ocultarse la página** (`visibilitychange`), con `navigator.sendBeacon`: cambiar de aplicación, bloquear el teléfono o irse. En el celular el aviso de cierre muchas veces no llega; este es el más confiable. `pagehide` queda de respaldo.
+- **Además, en momentos clave**: al entrar al cuarto, al terminar una canción y al ganar un gajo, con un mínimo de 30 segundos entre uno y otro. Si la página se corta de golpe, se pierde muy poco.
+- **Sin contar doble.** Cada envío lleva el resumen completo hasta ahí, un número de visita y un orden. El backend se queda con el de orden más alto, aunque lleguen cruzados.
+- **Una pestaña que queda abierta** no es una visita eterna: si vuelve después de 30 minutos oculta y sin música, empieza otra.
+- Una falla brusca queda anotada y sale con la visita siguiente.
+
+## Quién vuelve
+
+- Un código al azar en una cookie propia, que pone el Worker (`HttpOnly`, `Secure`, `SameSite=Lax`) y renueva en cada visita por 400 días, el máximo habitual de los navegadores.
+- Tiene que ponerla el servidor: lo que guarda la propia página, Safari lo puede borrar tras 7 días de uso sin entrar a la web. Comprobarlo en un iPhone.
+- No es un hash del dispositivo y la conexión: confunde equipos iguales y cambia con la red.
+- Cuenta navegadores, no personas: el celular y la compu de alguien son dos, y quien borra los datos o entra en modo privado parece nuevo.
+
+## La página /estadisticas
+
+- Se entra con una palabra clave. La comprueba el Worker, que no entrega ningún dato sin ella y limita los intentos. Vive como secreto en Cloudflare, **nunca en este repositorio**.
+- Sin enlaces desde la web y con `noindex`.
+- Totales por día: música, letras y escritos, objetos, gajos, dispositivos, lugares, si vuelven y fallas.
+- "No contar mis visitas desde acá" deja de contar ese navegador: para la banda.
+- "Volvieron otro día" no cuenta a quien recarga la página. Cada recarga sí es una visita.
+- Historial por visitante: cada navegador con un apodo ("Visitante 27"), cuántas veces vino, cuándo, desde qué ciudad, con qué teléfono y qué hizo. El código de la cookie no se muestra.
 
 ## Con qué
 
-A decidir. La opción natural es un Worker de Cloudflare con una base D1: el dominio ya está ahí y no suma otro proveedor. Antes de elegir, revisar los límites y precios del momento.
+Un Worker de Cloudflare con una base D1: el dominio ya está ahí y no suma otro proveedor. El plan gratis publica 100.000 pedidos y 100.000 filas escritas por día; revisarlo al empezar.
 
 Del lado del backend:
 
 - Una sola dirección que recibe el resumen, en el mismo dominio.
 - Rechaza lo que venga de otro sitio, pese demasiado o no tenga la forma esperada, y limita cuántos envíos acepta.
-- Guarda totales por día. Los resúmenes sueltos se borran a los 90 días.
+- Guarda totales por día. Los resúmenes sueltos se borran a los 90 días; de cada visitante quedan el apodo, la primera y la última visita y cuántas hizo.
+
+## Mensajes de quienes visitan (más adelante)
+
+Comentarios y recomendaciones de libros o discos irán en **otra base**, `mandarina-mensajes`, con el mismo Worker. Las estadísticas son muchas, se borran a los 90 días y se pueden perder; los mensajes son pocos y se guardan para siempre. Separadas, limpiar o restaurar una no toca la otra. Cada mensaje puede llevar el número de visitante, para saber de quién vino.
+
+## Ponerlo en marcha
+
+Una sola vez, en el panel de Cloudflare. **Sin el paso 1 la publicación falla** (la web queda como estaba):
+
+1. Storage & Databases → D1 → Create: `mandarina-estadisticas`. Su *Database ID* va en `wrangler.jsonc`; no es secreto. **Hecho.**
+2. Workers & Pages → mandarinaweb → Settings → Build: el comando de compilación tiene que ser `npm run build` y el de publicación `npx wrangler deploy`. Si al publicar se queja de permisos, sumarle *D1: Edit* al token de esa pantalla.
+3. Publicar. Después, en Settings → Variables and Secrets, sumar un *Secret* `CLAVE` con la palabra para entrar. Hasta entonces se guardan las visitas, pero no se pueden mirar.
+
+Para cambiar la palabra, se edita ese secreto: a quien ya había entrado se le vuelve a pedir.
+
+## Probarlo en la compu
+
+Con `CLAVE="la que sea"` en un archivo `.dev.vars` (git lo ignora):
+
+```sh
+npm run build && npx wrangler dev   # la web con su servidor y una base local, en http://localhost:8787
+```
+
+Con `npm run dev` y en las pruebas no se cuenta nada, salvo con `/?contar`. Un Chrome sin ventana a veces pierde el envío al irse; uno común, no.
 
 ## Por definir
 
-- Dónde se miran los números: una página privada o un resumen por mail.
-- Si conviene avisar en la landing que se cuentan visitas anónimas, y qué pide la ley.
 - Si las fallas avisan al momento o alcanza con mirarlas cada tanto.
 
 ## Orden
 
-1. El aviso de fallas.
-2. Visitas y dispositivos.
-3. Qué hace la gente en el cuarto.
+1. Fallas, visitas y dispositivos. **Hecho.**
+2. Música, letras y escritos, cuarto y gajos. De paso, el envío al terminar una canción y al ganar un gajo.
 
 Cada paso se mide con `npm run memoria` antes y después: no tiene que notarse.

@@ -6,6 +6,10 @@ playwright-report/
 # generated types
 .astro/
 
+# el servidor andando en la compu, y su palabra clave de prueba
+.wrangler/
+.dev.vars
+
 # dependencies
 node_modules/
 

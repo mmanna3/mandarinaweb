@@ -1,0 +1,16 @@
+// Lo que publica Cloudflare: la web compilada (dist/) y, para lo que no es un archivo, servidor/index.ts. Ver docs/backend.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mandarinaweb",
+  "main": "servidor/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist", "binding": "ASSETS" },
+  // El id no es secreto: sin la cuenta de Cloudflare no abre nada.
+  "d1_databases": [{ "binding": "BASE", "database_name": "mandarina-estadisticas", "database_id": "fa0b2bdc-d7e8-44c3-bee7-f86c2795bc17" }],
+  "ratelimits": [
+    { "name": "FRENO_VISITAS", "namespace_id": "4101", "simple": { "limit": 60, "period": 60 } },
+    { "name": "FRENO_CLAVE", "namespace_id": "4102", "simple": { "limit": 5, "period": 60 } }
+  ],
+  // Todas las madrugadas se guardan los totales y se borra lo viejo.
+  "triggers": { "crons": ["0 7 * * *"] }
+}

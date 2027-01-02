@@ -22,6 +22,7 @@ import { Aa } from "./Aa";
 import { Diagnostico } from "./Diagnostico";
 import { pasearFoto } from "./pasearFoto";
 import { anotar, nivelDeHoy, vigilar } from "./salud";
+import { contarVisita } from "./visita";
 import { Landing } from "./Puerta";
 import { usePuerta } from "./usePuerta";
 import type { Cuarto, Estado } from "./vivo/cuarto";
@@ -154,6 +155,12 @@ export default function Habitacion() {
   useEffect(() => { if (motor && temprano.current) { temprano.current = false; motor.tocaronAntes(); } }, [motor]);
   useEffect(() => { if (!motor || tapada) return; const t = setTimeout(motor.ambientar, listo ? 0 : 6000); return () => clearTimeout(t); }, [listo, motor, tapada]);
   useEffect(() => vivo.current?.tapar(tapada), [listo, tapada]);
+  // La cuenta de visitas (visita.ts). No cambia nada de lo que se ve.
+  const cuenta = useRef<ReturnType<typeof contarVisita>>(null), suena = useRef(false);
+  useEffect(() => { suena.current = sonando; }, [sonando]);
+  useEffect(() => { const c = cuenta.current = contarVisita(() => suena.current); return c.parar; }, []);
+  useEffect(() => { if (!puerta.tapa) cuenta.current?.entro(); }, [puerta.tapa]);
+  useEffect(() => { if (listo || quieta) cuenta.current?.cuarto(listo ? "anda" : "foto"); }, [listo, quieta]);
   const [premio, setPremio] = useState<{ logro: Logro; habia: number } | null>(null);
   // Con algo adelante (otra escena 3D, las letras, los discos), el cuarto queda quieto y suelta la memoria que usa para dibujarse: en un teléfono es lo que más pesa.
   const otraEscena = !!premio || (lugar !== "cuarto" && lugar !== "reproductor");

@@ -1,0 +1,26 @@
+---
+import { Font } from "astro:assets";
+import "../components/estadisticas/estadisticas.css";
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#1c120c" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Estadísticas · Mandarina Extrema</title>
+    <Font cssVariable="--font-birome" preload />
+    <Font cssVariable="--font-archivo" preload />
+  </head>
+  <body>
+    <main id="estadisticas"></main>
+    <noscript>Para ver las estadísticas hace falta JavaScript.</noscript>
+    <script>
+      import { empezar } from "../components/estadisticas/pagina";
+      empezar(document.getElementById("estadisticas")!);
+    </script>
+  </body>
+</html>

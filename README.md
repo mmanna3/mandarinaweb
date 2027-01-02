@@ -171,7 +171,8 @@ El cuarto se dibuja en dos partes que tienen que coincidir:
 
 ```text
 src/
-  pages/index.astro            la única página
+  pages/index.astro            la web
+  pages/estadisticas.astro     las visitas y las fallas, con palabra clave (docs/backend.md)
   data/                        todo el contenido editable
   components/habitacion/
     Habitacion.tsx             la pantalla: qué está abierto, carteles, botones
@@ -184,6 +185,7 @@ src/
     Aa.tsx, lectura.ts       el botón que agranda la letra o la cambia
     armado.ts                con qué se arma el porro cada vez
     salud.ts, Diagnostico.tsx  si a este teléfono le alcanza la memoria, y cómo mirarlo
+    visita.ts                cuenta la visita y la manda, sin molestar
     pasearFoto.ts            deslizar la foto del cuarto mientras carga el 3D, o si no puede
     pantalla.ts              dónde está el dedo y cada cosa, y si el celular está parado
     vivo/
@@ -203,6 +205,7 @@ src/
       gajo.ts                  la animación de gajo conseguido
       sonidos.ts, guitarra.ts   los sonidos del cuarto, sin archivos de audio
       rasguido.ts              qué acorde sigue y cuándo sale El Sensei
+servidor/                      recibe y guarda las visitas: lo único que no es un archivo
 pruebas/                       los tests
 docs/                          referencias, cosas por hacer y lineamientos del backend
 arte/                          genera las imágenes; no se publica
