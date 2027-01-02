@@ -36,12 +36,12 @@ export function leerVisita(texto: string): Visita | null {
 /** Una falla es "2026-12-29T21:04 qué pasó" (salud.ts). Sin fecha creíble, no va. */
 export function leerFalla(texto: string, ahora: number) {
   const cuando = Date.parse(`${texto.slice(0, 16)}Z`);
-  return cuando > ahora - GUARDA && cuando < ahora + DIA ? { cuando, que: texto.slice(17) } : null;
+  return cuando > ahora - VIEJA && cuando < ahora + DIA ? { cuando, que: texto.slice(17) } : null;
 }
 
 export const DIA = 864e5;
-/** Cuánto se guardan las visitas una por una. */
-export const GUARDA = 90 * DIA;
+/** Una falla anterior a esto no cuenta: seguramente el reloj está mal. */
+const VIEJA = 90 * DIA;
 /** El día en Argentina. */
 export const dia = (ms: number) => new Date(ms - 3 * 36e5).toISOString().slice(0, 10);
 

@@ -1,5 +1,6 @@
 import type { Estadisticas, UnaVisita } from "../../../servidor/base";
-import { cuantas, duracion, fecha, lugar, momento, NOMBRES } from "./textos";
+import { bajar, paginaSuelta, traerTodo } from "./descargar";
+import { cuantas, duracion, entera, fecha, lugar, momento, NOMBRES } from "./textos";
 
 type Datos = Estadisticas & { noContar: boolean };
 type Hijo = Node | string | null;
@@ -14,7 +15,7 @@ function h(que: string, clase = "", ...hijos: Hijo[]) {
 const pedir = (cual: string, datos?: unknown) => fetch(`/api/${cual}`, datos === undefined ? {} : { method: "POST", body: JSON.stringify(datos) });
 
 export async function empezar(raiz: HTMLElement) {
-  let dias = 30, turno = 0;
+  let dias: number | "siempre" = 30, turno = 0;
   const pantalla = (...x: Hijo[]) => raiz.replaceChildren(...x.filter((y) => y !== null));
 
   const puerta = (aviso = "") => {
@@ -43,18 +44,24 @@ export async function empezar(raiz: HTMLElement) {
 
   const dibujar = (d: Datos) => {
     const { resumen: s } = d, de = (dato: string) => d.cuentas.filter((c) => c.dato === dato), parte = (n: number, t: number) => (t ? `${Math.round((n / t) * 100)}%` : "–");
-    const periodo = h("div role=group aria-label=Período", "periodo", ...[7, 30, 90].map((n) => {
-      const b = h(`button type=button aria-pressed=${n === dias}`, "", `${n} días`);
+    const periodo = h("div role=group aria-label=Período", "periodo", ...([7, 30, 90, "siempre"] as const).map((n) => {
+      const b = h(`button type=button aria-pressed=${n === dias}`, "", n === "siempre" ? "Siempre" : `${n} días`);
       b.addEventListener("click", () => { dias = n; void cargar(); });
       return b;
     }));
     const contar = h("button type=button", "boton boton--suave", d.noContar ? "Volver a contar mis visitas" : "No contar mis visitas desde acá");
     contar.addEventListener("click", async () => { await pedir(d.noContar ? "contar" : "no-contar", {}).catch(() => null); void cargar(); });
+    const estado = h("p role=status", "nada"), nombre = (que: string) => `mandarina-estadisticas-${d.hasta}.${que}`;
+    const descarga = (texto: string, hacer: () => Promise<void>) => {
+      const b = h("button type=button", "boton boton--suave", texto) as HTMLButtonElement;
+      b.addEventListener("click", async () => { b.disabled = true; estado.textContent = "Preparando…"; estado.textContent = await hacer().then(() => "", () => "No se pudo descargar. Probá de nuevo."); b.disabled = false; });
+      return b;
+    };
     const ficha = (n: string, que: string) => h("div", "ficha", h("dt", "", que), h("dd", "", n));
     pantalla(
       h("header", "", h("h1", "", "Estadísticas"), periodo),
       h("dl", "fichas", ficha(s.visitas.toLocaleString("es-AR"), "visitas"), ficha(s.visitantes.toLocaleString("es-AR"), "navegadores distintos"), ficha(parte(s.vuelven, s.visitantes), "volvieron otro día"), ficha(parte(s.entraron, s.visitas), "entraron al cuarto"), ficha(s.fallas.toLocaleString("es-AR"), "fallas")),
-      h("section", "", h("h2", "", "Visitas por día"), porDia(d)),
+      h("section", "", h("h2", "", d.dias[0].dia.length === 7 ? "Visitas por mes" : "Visitas por día"), porDia(d)),
       h("div", "columnas",
         lista("Desde dónde", de("lugar").map((c) => [lugar(...(c.valor.split("|") as [string, string, string])), c.cuenta]), s.visitas),
         lista("Con qué", de("tipo").map((c) => [NOMBRES.tipo[c.valor] ?? c.valor, c.cuenta]), s.visitas),
@@ -64,7 +71,8 @@ export async function empezar(raiz: HTMLElement) {
         lista("Cómo anduvo el cuarto", ["anda", "foto", "cargando"].map((v) => [NOMBRES.cuarto[v], de("cuarto").find((c) => c.valor === v)?.cuenta ?? 0]), s.visitas, false)),
       h("section", "", h("h2", "", "Fallas"), d.fallas.length ? h("ul", "fallas", ...d.fallas.map((f) => h("li", "", h("b", "", f.que), h("span", "", `${momento(f.cuando)} · ${f.aparato} · Visitante ${f.visitante}`)))) : h("p", "nada", "Ninguna. Buenísimo.")),
       h("section", "", h("h2", "", "Quién vino"), d.visitantes.length ? h("div", "visitantes", ...d.visitantes.map(persona)) : h("p", "nada", "Todavía nadie.")),
-      h("footer", "", h("p", "", `Desde el principio: ${cuantas(s.siempre, "visita", "visitas")}. El detalle se guarda 90 días. Cada visitante es un navegador: el celular y la compu de alguien cuentan como dos. El lugar es aproximado.`), contar),
+      h("footer", "", h("p", "", `Desde el principio: ${cuantas(s.siempre, "visita", "visitas")}. Acá se ve del ${entera(d.desde)} al ${entera(d.hasta)}. Cada visitante es un navegador: el celular y la compu de alguien cuentan como dos. El lugar es aproximado.`),
+        h("div", "botones", descarga("Descargar esta página", async () => bajar(nombre("html"), await paginaSuelta(raiz), "text/html")), descarga("Descargar la planilla completa", async () => bajar(nombre("csv"), await traerTodo(), "text/csv")), contar), estado),
     );
   };
 
@@ -72,9 +80,9 @@ export async function empezar(raiz: HTMLElement) {
   await cargar();
 }
 
-/** Una columna por día. Con el dedo o el mouse se lee cada una; los mismos números están en la tabla. */
+/** Una columna por día, o por mes. Con el dedo o el mouse se lee cada una; los mismos números están en la tabla. */
 function porDia(d: Datos) {
-  const tope = Math.max(1, ...d.dias.map((x) => x.visitas)), dicho = h("p", "dicho"), total = `${cuantas(d.resumen.visitas, "visita", "visitas")} en ${d.dias.length} días`;
+  const tope = Math.max(1, ...d.dias.map((x) => x.visitas)), dicho = h("p", "dicho"), total = `${cuantas(d.resumen.visitas, "visita", "visitas")} en ${d.dias[0].dia.length === 7 ? cuantas(d.dias.length, "mes", "meses") : cuantas(d.dias.length, "día", "días")}`;
   const decir = (x?: Datos["dias"][number]) => (dicho.textContent = x ? `${fecha(x.dia)}: ${cuantas(x.visitas, "visita", "visitas")}, ${cuantas(x.visitantes, "navegador", "navegadores")}` : total);
   const barras = h("div aria-hidden=true", "barras", ...d.dias.map((x) => { const i = h("i"); i.style.height = `${(x.visitas / tope) * 100}%`; return h("div", "", i); }));
   const señalar = (e: PointerEvent) => {
@@ -87,8 +95,8 @@ function porDia(d: Datos) {
   barras.addEventListener("pointerleave", () => { barras.querySelector(".senalada")?.classList.remove("senalada"); decir(); });
   decir();
   const fila = (t: string, ...x: string[]) => h("tr", "", ...x.map((y) => h(t, "", y)));
-  return h("div", "por-dia", dicho, h("div", "marco", h("span aria-hidden=true", "tope", String(tope)), barras), h("div aria-hidden=true", "puntas", h("span", "", fecha(d.desde)), h("span", "", "hoy")),
-    h("details", "", h("summary", "", "Ver en una tabla"), h("table", "", h("thead", "", fila("th", "Día", "Visitas", "Navegadores")), h("tbody", "", ...[...d.dias].reverse().map((x) => fila("td", fecha(x.dia), String(x.visitas), String(x.visitantes)))))));
+  return h("div", "por-dia", dicho, h("div", "marco", h("span aria-hidden=true", "tope", String(tope)), barras), h("div aria-hidden=true", "puntas", h("span", "", fecha(d.desde)), h("span", "", fecha(d.hasta))),
+    h("details", "", h("summary", "", "Ver en una tabla"), h("table", "", h("thead", "", fila("th", d.dias[0].dia.length === 7 ? "Mes" : "Día", "Visitas", "Navegadores")), h("tbody", "", ...[...d.dias].reverse().map((x) => fila("td", fecha(x.dia), String(x.visitas), String(x.visitantes)))))));
 }
 
 const CABEN = 8;

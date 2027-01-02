@@ -1,8 +1,9 @@
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, expect, test, vi } from "vitest";
+import { planilla } from "../../src/components/estadisticas/descargar";
 import { lugar } from "../../src/components/estadisticas/textos";
 import { esOtra, falta } from "../../src/components/habitacion/visita";
-import { anotar, estadisticas, ordenar } from "../../servidor/base";
+import { anotar, estadisticas, tanda, type Tanda } from "../../servidor/base";
 import servidor from "../../servidor/index";
 import type { Base, Consulta, Entorno } from "../../servidor/tipos";
 import { aparato, dia, DIA, leerVisita, type Visita } from "../../servidor/visita";
@@ -54,15 +55,29 @@ test("una falla que el teléfono manda en cada visita se anota una vez", async (
   expect(e.fallas).toEqual([{ visitante: 1, cuando: HOY - 36e5, que: "se cerró de golpe (nivel 0)", aparato: "iOS 26 · Safari", version: "2027-01-01T12:00" }]);
   expect(e.resumen.fallas).toBe(1);
 });
-test("a los 90 días el detalle se borra y los totales quedan", async () => {
-  const c = await anotar(b, visita(1), quien(), HOY - 100 * DIA);
-  await anotar(b, visita(2), quien(c), HOY);
-  await ordenar(b, HOY);
-  await ordenar(b, HOY);
-  const e = await estadisticas(b, 90, HOY);
-  expect(e.resumen).toMatchObject({ visitas: 1, siempre: 2, vuelven: 1 });
-  expect((await b.prepare("SELECT valor FROM totales WHERE dato = 'lugar'").all()).results).toEqual([{ valor: "AR|Buenos Aires|La Plata" }]);
-  expect((await b.prepare("SELECT COUNT(*) AS n FROM visitas").first<{ n: number }>())!.n).toBe(1);
+test("nada se borra: desde siempre se ve todo, y si son muchos días va por mes", async () => {
+  expect((await estadisticas(b, "siempre", HOY)).dias).toEqual([{ dia: "2027-01-01", visitas: 0, visitantes: 0 }]);
+  const c = await anotar(b, visita(1), quien(), HOY - 400 * DIA);
+  await anotar(b, visita(2), quien(c), HOY - DIA);
+  await anotar(b, visita(3), quien(c), HOY);
+  expect((await estadisticas(b, 90, HOY)).resumen).toMatchObject({ visitas: 2, siempre: 3 });
+  const e = await estadisticas(b, "siempre", HOY);
+  expect(e).toMatchObject({ desde: "2025-11-27", hasta: "2027-01-01", resumen: { visitas: 3, visitantes: 1, vuelven: 1 } });
+  expect(e.dias).toHaveLength(15);
+  expect([e.dias[0], e.dias[1], ...e.dias.slice(-2)]).toEqual([{ dia: "2025-11", visitas: 1, visitantes: 1 }, { dia: "2025-12", visitas: 0, visitantes: 0 }, { dia: "2026-12", visitas: 1, visitantes: 1 }, { dia: "2027-01", visitas: 1, visitantes: 1 }]);
+});
+test("la planilla trae todo, de a tandas, y lo que manda quien visita no se ejecuta", async () => {
+  const f = (h: number, que: string) => `${new Date(HOY - h * 36e5).toISOString().slice(0, 16)} ${que}`;
+  await anotar(b, visita(1, { fallas: [f(3, '=HYPERLINK("http://malo";"x")')] }), quien(), HOY);
+  for (const n of [2, 3, 4, 5]) await anotar(b, visita(n), quien(), HOY + n);
+  const visitas: Tanda["visitas"] = [], fallas: Tanda["fallas"] = [];
+  for (let s: Tanda["sigue"] = { v: 0, f: 0 }; s;) { const t: Tanda = await tanda(b, s.v, s.f, 2); visitas.push(...t.visitas); fallas.push(...t.fallas); s = t.sigue; }
+  expect([visitas.map((v) => v.visitante), fallas.length]).toEqual([[1, 2, 3, 4, 5], 1]);
+  const filas = planilla(visitas, fallas).split("\r\n");
+  expect(filas).toHaveLength(8);
+  expect(filas[0]).toMatch(/^\ufeffQué;Visitante;/);
+  expect(filas[1]).toBe(`falla;1;;2027-01-01;14:00:00;;;;;;;iOS 26;Safari;;;;;2027-01-01T12:00;"'=HYPERLINK(""http://malo"";""x"")"`);
+  expect(filas[2]).toBe("visita;1;1;2027-01-01;16:59:20;40;sí;Anduvo en 3D;2,0;no;Celular;iOS 26;Safari;390×760 ×3;Argentina;Buenos Aires;La Plata;2027-01-01T12:00;");
 });
 test("lo que no tiene la forma esperada no entra", () => {
   for (const x of ["", "{", "null", "[]", '{"id":"x","orden":1}', JSON.stringify({ ...visita(1), orden: 0 })]) expect(leerVisita(x)).toBeNull();
@@ -95,11 +110,13 @@ const galletas = (r: Response) => r.headers.get("set-cookie")?.split(";")[0] ?? 
 test("la palabra clave abre las estadísticas, y sin ella no sale nada", async () => {
   expect((await pedir("/api/estadisticas")).status).toBe(401);
   expect((await pedir("/api/estadisticas", { galletas: "entro=1" })).status).toBe(401);
+  expect((await pedir("/api/todo")).status).toBe(401);
   for (const clave of ["", "otra", 7, null]) expect((await pedir("/api/entrar", { cuerpo: { clave } })).status).toBe(401);
   const r = await pedir("/api/entrar", { cuerpo: { clave: " una palabra " } }), entro = galletas(r);
   expect(r.status).toBe(204);
   expect(r.headers.get("set-cookie")).toMatch(/HttpOnly; Secure; SameSite=Strict/);
   expect((await pedir("/api/estadisticas?dias=7", { galletas: entro })).status).toBe(200);
+  expect(await (await pedir("/api/todo?v=-3&f=x", { galletas: entro })).json()).toEqual({ visitas: [], fallas: [], sigue: null });
   // Cambiar la palabra echa a todos.
   expect((await pedir("/api/estadisticas", { galletas: entro }, entorno({ CLAVE: "nueva" }))).status).toBe(401);
   expect((await pedir("/api/entrar", { cuerpo: { clave: "una palabra" } }, entorno({ FRENO_CLAVE: { limit: async () => ({ success: false }) } }))).status).toBe(429);

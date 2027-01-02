@@ -11,6 +11,6 @@
     { "name": "FRENO_VISITAS", "namespace_id": "4101", "simple": { "limit": 60, "period": 60 } },
     { "name": "FRENO_CLAVE", "namespace_id": "4102", "simple": { "limit": 5, "period": 60 } }
   ],
-  // Todas las madrugadas se guardan los totales y se borra lo viejo.
-  "triggers": { "crons": ["0 7 * * *"] }
+  // Vacío a propósito: así Cloudflare saca la tarea de madrugada que hubo el primer día.
+  "triggers": { "crons": [] }
 }

@@ -1,4 +1,4 @@
-import { anotar, estadisticas, ordenar } from "./base";
+import { anotar, estadisticas, tanda } from "./base";
 import type { Entorno } from "./tipos";
 import { esRobot, leerVisita, TOPE } from "./visita";
 
@@ -50,8 +50,12 @@ async function atender(r: Request, e: Entorno): Promise<Response> {
   if (que === "POST /api/entrar") return entrar(r, clave, e.FRENO_CLAVE, ip);
   if (!iguales(galleta(r, "entro") ?? "", await sello(clave))) return responder(401);
   if (que === "GET /api/estadisticas") {
-    const d = Number(url.searchParams.get("dias"));
-    return responder(200, { ...(await estadisticas(e.BASE, d === 7 || d === 90 ? d : 30, Date.now())), noContar: !!galleta(r, "no_contar") });
+    const d = url.searchParams.get("dias");
+    return responder(200, { ...(await estadisticas(e.BASE, d === "siempre" ? d : d === "7" || d === "90" ? Number(d) : 30, Date.now())), noContar: !!galleta(r, "no_contar") });
+  }
+  if (que === "GET /api/todo") {
+    const desde = (cual: string) => Math.max(0, Math.floor(Number(url.searchParams.get(cual)) || 0));
+    return responder(200, await tanda(e.BASE, desde("v"), desde("f")));
   }
   // Para que las visitas de la banda no ensucien los números.
   if (que === "POST /api/no-contar") return responder(204, undefined, poner("no_contar", "1", AÑO));
@@ -63,5 +67,4 @@ export default {
   async fetch(r: Request, e: Entorno) {
     try { return await atender(r, e); } catch (x) { console.error(x); return responder(500); }
   },
-  async scheduled(_: unknown, e: Entorno) { if (e.BASE) await ordenar(e.BASE, Date.now()); },
 };

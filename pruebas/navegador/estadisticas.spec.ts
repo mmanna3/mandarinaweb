@@ -1,5 +1,6 @@
 import { expect, test } from "./ayuda";
-import type { Page } from "@playwright/test";
+import type { Download, Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
 type Envio = { id: string; orden: number; entro: boolean; cuarto: string; dura: number; fallas: string[] };
 const oir = async (page: Page) => {
@@ -42,6 +43,7 @@ const DATOS = {
   fallas: [{ visitante: 27, cuando: visita.empezo, que: "<img src=x onerror=alert(1)>", aparato: "iOS 26 · Safari", version: "" }],
   visitantes: [{ n: 27, primera: visita.empezo, ultima: visita.empezo, veces: 2, visitas: [visita] }],
 };
+const leer = async (d: Download) => ({ nombre: d.suggestedFilename(), texto: await readFile(await d.path(), "utf8") });
 for (const [donde, viewport] of [["la compu", { width: 1280, height: 720 }], ["el celular", { width: 390, height: 760 }]] as const) test(`las estadísticas se ven con la palabra clave, en ${donde}`, async ({ page }) => {
   await page.setViewportSize(viewport);
   let entro = false;
@@ -61,4 +63,23 @@ for (const [donde, viewport] of [["la compu", { width: 1280, height: 720 }], ["e
   await page.getByText("Visitante 27", { exact: true }).click();
   await expect(page.getByText(/entró al cuarto · cargó en 2,4 s/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
+  // Lo que se descarga.
+  await page.route("**/api/todo?*", (r) => r.fulfill({ json: { visitas: [{ r: 1, ...visita }], fallas: [], sigue: null } }));
+  const bajar = async (boton: string) => { const [d] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: boton }).click()]); return leer(d); };
+  const planilla = await bajar("Descargar la planilla completa");
+  expect(planilla.nombre).toBe("mandarina-estadisticas-2027-01-01.csv");
+  expect(planilla.texto).toContain("visita;27;2;2027-01-01;17:00:00;400;");
+  const suelta = await bajar("Descargar esta página");
+  expect(suelta.nombre).toBe("mandarina-estadisticas-2027-01-01.html");
+  // Anda sola: no pide nada afuera, no trae programas ni botones, y se ve con las mismas letras.
+  expect(suelta.texto).not.toMatch(/<script|<button|url\("?\/|<img/);
+  const pedidos: string[] = [];
+  page.on("request", (r) => { if (r.url().startsWith("http") && !r.url().endsWith("/suelta")) pedidos.push(r.url()); });
+  await page.route("**/suelta", (r) => r.fulfill({ contentType: "text/html", body: suelta.texto }));
+  await page.goto("/suelta");
+  await expect(page.getByText("4 visitas en 7 días")).toBeVisible();
+  await expect(page.getByText(/entró al cuarto · cargó en 2,4 s/)).toBeVisible();
+  expect(await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].some((f) => f.status === "loaded"); })).toBe(true);
+  expect(pedidos).toEqual([]);
 });

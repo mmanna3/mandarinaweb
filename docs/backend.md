@@ -66,6 +66,8 @@ Un resumen, no una lista de cada toque. Como meta, menos de 1 KB.
 - Totales por día: música, letras y escritos, objetos, gajos, dispositivos, lugares, si vuelven y fallas.
 - "No contar mis visitas desde acá" deja de contar ese navegador: para la banda.
 - "Volvieron otro día" no cuenta a quien recarga la página. Cada recarga sí es una visita.
+- "Descargar esta página" baja lo que se está viendo en un solo archivo, que se abre sin conexión. "Descargar la planilla completa" baja un CSV con todas las visitas y las fallas.
+- "Siempre" muestra todo; con más de 120 días, las barras van por mes.
 - Historial por visitante: cada navegador con un apodo ("Visitante 27"), cuántas veces vino, cuándo, desde qué ciudad, con qué teléfono y qué hizo. El código de la cookie no se muestra.
 
 ## Con qué
@@ -76,11 +78,11 @@ Del lado del backend:
 
 - Una sola dirección que recibe el resumen, en el mismo dominio.
 - Rechaza lo que venga de otro sitio, pese demasiado o no tenga la forma esperada, y limita cuántos envíos acepta.
-- Guarda totales por día. Los resúmenes sueltos se borran a los 90 días; de cada visitante quedan el apodo, la primera y la última visita y cuántas hizo.
+- No borra nada. Cada visita ocupa menos de 1 KB y la base gratis es de 500 MB: entran cientos de miles.
 
 ## Mensajes de quienes visitan (más adelante)
 
-Comentarios y recomendaciones de libros o discos irán en **otra base**, `mandarina-mensajes`, con el mismo Worker. Las estadísticas son muchas, se borran a los 90 días y se pueden perder; los mensajes son pocos y se guardan para siempre. Separadas, limpiar o restaurar una no toca la otra. Cada mensaje puede llevar el número de visitante, para saber de quién vino.
+Comentarios y recomendaciones de libros o discos irán en **otra base**, `mandarina-mensajes`, con el mismo Worker. Las estadísticas son muchas y se pueden perder; los mensajes son pocos y hay que cuidarlos. Separadas, limpiar o restaurar una no toca la otra. Cada mensaje puede llevar el número de visitante, para saber de quién vino.
 
 ## Ponerlo en marcha
 
@@ -88,7 +90,7 @@ Una sola vez, en el panel de Cloudflare. **Sin el paso 1 la publicación falla**
 
 1. Storage & Databases → D1 → Create: `mandarina-estadisticas`. Su *Database ID* va en `wrangler.jsonc`; no es secreto. **Hecho.**
 2. Workers & Pages → mandarinaweb → Settings → Build: el comando de compilación tiene que ser `npm run build` y el de publicación `npx wrangler deploy`. Si al publicar se queja de permisos, sumarle *D1: Edit* al token de esa pantalla.
-3. Publicar. Después, en Settings → Variables and Secrets, sumar un *Secret* `CLAVE` con la palabra para entrar. Hasta entonces se guardan las visitas, pero no se pueden mirar.
+3. Publicar. Después, en Settings → Variables and Secrets, sumar un *Secret* `CLAVE` con la palabra para entrar. **Hecho.**
 
 Para cambiar la palabra, se edita ese secreto: a quien ya había entrado se le vuelve a pedir.
 
