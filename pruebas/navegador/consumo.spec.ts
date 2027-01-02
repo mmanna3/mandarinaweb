@@ -56,6 +56,16 @@ test("@consumo con el cuarto quieto se rehace solo un pedacito, pocas veces por 
   expect(ventana.sombras).toBeLessThanOrEqual(1);
 });
 
+test("@consumo la sombra de Ella bailaba gasta poco en todo su ir y venir, también cuando pasa al lado del tocadiscos", async ({ page }) => {
+  await entrar(page);
+  await page.evaluate(() => window.cuarto.ambientar("ella-bailaba"));
+  await page.waitForTimeout(8000);
+  // La vuelta dura unos 37 segundos, y cerca del tocadiscos está más de la mitad.
+  let peor = 0;
+  for (let i = 0; i < 7; i++) peor = Math.max(peor, (await gasto(page, 3)).pantallas);
+  expect(peor).toBeLessThan(1.5);
+});
+
 test("@consumo con las letras abiertas no se dibuja nada; con el reproductor, solo el disco", async ({ page }) => {
   await entrar(page);
   await page.locator(".objeto--letras").tap();

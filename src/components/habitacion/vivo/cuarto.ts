@@ -260,7 +260,8 @@ export async function crearCuarto({ marco, camara, lienzo, detras, cuerdas, onEs
 
   medir0();
   function medir0() { const p = marco.parentElement!; [Wc, Hc, vw, vh] = [marco.offsetWidth, marco.offsetHeight, p.offsetWidth, p.offsetHeight]; }
-  const borde = (dedosSolo ? 0 : Math.max(0, (Wc - vw) / 2 / Wc)) + 0.015;
+  // Con tope: en una ventana muy angosta, las paredes empujaban el porro prendido fuera del cenicero.
+  const borde = (dedosSolo ? 0 : limitar((Wc - vw) / 2 / Wc, 0, 0.27)) + 0.015;
   const fis = await crearFisica({ ojo: cam.position, izq: dirDe(borde, 0.8), der: dirDe(1 - borde, 0.8) });
   const { RAPIER, mundo } = fis;
 
@@ -1579,6 +1580,7 @@ export async function crearCuarto({ marco, camara, lienzo, detras, cuerdas, onEs
     for (let i = 0; i < 8; i++) { const [x, y] = enPantalla(V((i & 1 ? a : b)[0], (i & 2 ? a : b)[1], (i & 4 ? a : b)[2])); z[0] = Math.min(z[0], x - 3); z[1] = Math.min(z[1], y - 3); z[2] = Math.max(z[2], x + 3); z[3] = Math.max(z[3], y + 3); }
     return z;
   };
+  const area = ([a, b, c, d]: Zona) => (c - a) * (d - b);
   /** Lo que hay que rehacer con todo quieto, pedazo por pedazo: nada, si no hay a la vista nada que se mueva solo. */
   const zonasVivas = (brillan: Movil[]): Zona[] => {
     const zonas: Zona[] = [];
@@ -1589,14 +1591,22 @@ export async function crearCuarto({ marco, camara, lienzo, detras, cuerdas, onEs
     else for (const g of brillan) { const { x, y, z } = g.malla.position, l = g.radio * 2 + 0.02; zonas.push(zonaDe([[x - l, y - l, z - l], [x + l, y + l, z + l]])); }
     if (fijasAntes.length) { const c = fijasAntes[0] === porta ? new THREE.Box3().setFromObject(porta.malla) : cajaEstante; zonas.push(zonaDe([c.min.toArray(), c.max.toArray()])); }
     if (cuadros.andan()) { const l = BEATLES.lado / 2; zonas.push(zonaDe([[BEATLES.x - l, BEATLES.y - l, BEATLES.z], [BEATLES.x + l, BEATLES.y + l, BEATLES.z]])); if (porta.malla.visible) { const c = new THREE.Box3().setFromObject(porta.malla); zonas.push(zonaDe([c.min.toArray(), c.max.toArray()])); } }
-    if (u.baila.value.w > 0 && vista.k < 0.5) zonas.push(zonaDe(CAJAS.baila.map(([x, y, z]) => [x + u.baila.value.x, y, z])));
+    // La sombra se ve solo sobre la tela: cada cortina rehace nada más que el pedazo que la tiene encima.
+    if (u.baila.value.w > 0 && vista.k < 0.5) for (const c of cortinas) {
+      const [[ax, ay, az], [bx, by, bz]] = CAJAS.baila, bordes = [VENTANA.abierta * (1 - Math.max(...c.x)) - 0.03, VENTANA.afuera + 0.03].map((d) => VENTANA.x + d * c.lado);
+      const a = Math.max(u.baila.value.x + ax, Math.min(...bordes)), b = Math.min(u.baila.value.x + bx, Math.max(...bordes));
+      if (a < b) zonas.push(zonaDe([[a, ay, az], [b, by, bz]]));
+    }
     if ((++turno % 3 === 0 || cielo.cruza()) && u.tapada.value < 0.97) zonas.push(zonaDe(CAJAS.cielo)); // las estrellas y las nubes van despacio
     const juntos: Zona[] = [];
     for (const [a, b, c, d] of zonas) {
       let z: Zona = [Math.max(0, a), Math.max(0, b), Math.min(vw, c), Math.min(vh, d)];
       if (z[2] - z[0] <= 2 || z[3] - z[1] <= 2) continue;
-      // Los que se pisan van juntos.
-      for (let i = juntos.length - 1; i >= 0; i--) { const o = juntos[i]; if (o[0] < z[2] && z[0] < o[2] && o[1] < z[3] && z[1] < o[3]) { z = [Math.min(o[0], z[0]), Math.min(o[1], z[1]), Math.max(o[2], z[2]), Math.max(o[3], z[3])]; juntos.splice(i, 1); } }
+      // Van juntos si el rectángulo que los abarca es más chico que los dos por separado; si no, el pedacito donde se pisan se pinta dos veces.
+      for (let i = juntos.length - 1; i >= 0; i--) {
+        const o = juntos[i], los2: Zona = [Math.min(o[0], z[0]), Math.min(o[1], z[1]), Math.max(o[2], z[2]), Math.max(o[3], z[3])];
+        if (area(los2) <= area(o) + area(z)) { z = los2; juntos.splice(i, 1); }
+      }
       juntos.push(z);
     }
     return juntos;

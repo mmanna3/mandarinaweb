@@ -338,3 +338,13 @@ test("un bollo que se quema deja una frase brillando, y después se apaga", asyn
   await page.evaluate(() => window.cuarto.ordenar());
   await expect(page.locator(".brasas")).toHaveCount(0);
 });
+
+test("en una ventana angosta, el porro se queda en el cenicero y nada se prende solo", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await entrar(page);
+  const antes = (await mirar(page)).moviles.find((m) => m.id === "porro")!.xy;
+  await page.waitForTimeout(8000);
+  const { fuego, moviles } = await mirar(page), { xy } = moviles.find((m) => m.id === "porro")!;
+  expect(fuego).toBe(0);
+  expect(Math.hypot(xy[0] - antes[0], xy[1] - antes[1])).toBeLessThan(4);
+});
