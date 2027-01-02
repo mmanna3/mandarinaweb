@@ -42,6 +42,7 @@ Astro 5, React 19, Tailwind 4, three.js y Rapier (física).
 | Cambiar con qué canción se entra | `PRIMERA`, en `src/components/habitacion/radio.ts`. Después suenan las demás mezcladas; al volver, arranca la última que se escuchó (`localStorage`, clave `mandarina:musica:v1`) |
 | Cambiar lo que dicen los frascos | `src/data/cepas.ts` |
 | Cambiar la imagen que sale al compartir el link | `npm run foto`, en `arte/` (deja `public/compartir.jpg`) |
+| Cambiar los premios de la mandarina grande | `src/data/premios.ts` y `public/premios/` |
 | Sumar un gajo | `src/data/logros.ts` ([cómo](#gajos)) |
 
 **Letras.** El nombre del archivo es el campo `cancion` del tema en `discos.json`. La primera línea es el título; las estrofas se separan con una línea vacía. Dos versiones de una misma canción llevan el mismo `cancion`. Si el tema no está en `discos.json`, la letra no aparece.
@@ -143,7 +144,7 @@ Son los logros. Cada uno da un gajo, y con todos se arma la mandarina.
 | Apagar el fuego | cuando no queda ninguna llama, si la apagó la persona: volcando el mate o regando la planta tres veces |
 | Quemar las cortinas | con el 60% de la tela quemada (`CORTINAS`) |
 | Escuchar Canción para desayunar | al terminarla sin adelantarla, en cualquiera de sus dos versiones |
-| Tocar El Sensei | acercándose a la guitarra y tocando sus cuatro acordes seguidos: La menor, Fa, Do, Sol. Salen solos, uno por rasguido, y si se frena 4 segundos vuelve al primero |
+| Tocar El Sensei | acercándose a la guitarra y tocando sus cuatro acordes seguidos: La menor, Fa, Do, Sol. Salen solos, uno por rasguido: un toque suena entero, y deslizando, cuerda por cuerda. Cuatro marcas en el mástil muestran cuántos van. Uno a medias no corta la seguidilla; frenar 8 segundos, sí (`vivo/rasguido.ts`) |
 | Cortar las cabezas de la serpiente | cortando la cabeza de los tres muñecos con la guillotina; se puede seguir otro día |
 
 - La web **no da pistas** de cómo se ganan. Con al menos un gajo, el contador se puede tocar: abre la lista de los ganados y la mandarina como va. Los que faltan no se nombran.
@@ -183,6 +184,8 @@ src/
     contornos.ts             el dibujo de la puertita y de la pantalla rajada
     Tomo.tsx, papeles.ts     un libro que se hojea, y cómo se reparten los textos en páginas
     Aa.tsx, lectura.ts       el botón que agranda la letra o la cambia
+    Premios.tsx              lo que da la mandarina grande
+    Pelicula.tsx, Brasas.tsx  la de terror de la tele, y la frase de un bollo quemado
     armado.ts                con qué se arma el porro cada vez
     salud.ts, Diagnostico.tsx  si a este teléfono le alcanza la memoria, y cómo mirarlo
     visita.ts                cuenta la visita y la manda, sin molestar
@@ -196,6 +199,8 @@ src/
       sombreado.ts             junta el fondo con lo que se mueve
       tinta.ts                 la línea de tinta de las escenas sueltas (frasco, gajo, guillotina)
       cielo.ts, ventana.ts     el ciclo del día, el vidrio y las cortinas
+      ambientes.ts             la luz y el cielo de cada canción
+      mandarinon.ts, cuadros.ts  la mandarina que se pela con los gajos, y los cuadros que se mueven después de fumar
       pochi.ts, chicas.ts      la gata y las chicas de "Canción para desayunar"
       tocadiscos.ts            el disco que gira, el brazo y el cambio de disco
       regadera.ts              regar la planta y el agua que queda
@@ -222,6 +227,10 @@ Reglas del cuarto que conviene no romper:
 - **Armar el porro** (`MANOS`, en `vivo/fumar.ts`) lo hace la persona, y sin eso no avanza: gira la tapa del picador (en ronda o de lado a lado), enrola para arriba y para abajo y cierra hacia arriba, desliza la ruedita y lleva la llama a la punta hasta que agarra. El encendedor se mueve arrastrando desde cualquier parte de la pantalla, para que el dedo no lo tape. Al empezar cada parte, lo que hay que mover se mueve un poquito y salen las flechitas; el cartel aparece solo si no hizo nada por un par de segundos. Mientras espera casi no dibuja, y a los catorce segundos deja de dibujar del todo hasta que la tocan. El papel, el encendedor, el color del picador, la forma y lo que pasa cambian cada vez (`armado.ts`).
 - **Leer**: con el celular parado, las letras se leen como el libro de escritos, una página por vez, y al terminar una canción sigue la otra. Mientras hay un texto abierto, arriba está el botón Aa: cinco tamaños, a mano o de imprenta. Se guarda en `mandarina:lectura:v1`.
 - **Pochi con las chicas**: la primera caricia le gusta, la segunda termina en mordisco o rasguñón, y después es al azar. No cuenta para el gajo.
+- **La canción cambia el cuarto**: mientras suena, cada una tiene su luz y su cielo, que tardan seis segundos en llegar; en pausa vuelven los de siempre. Los colores, y lo propio de algunas, están en `AMBIENTES` (`vivo/ambientes.ts`): con *Ella bailaba* baila una sombra atrás de la cortina, con *Himno de nosotros* pasa una estrella fugaz, con *Alien* cruza un plato volador y con *Cine* la tele pasa una de terror (`Pelicula.tsx`). Al sumar una canción hay que darle sus colores: lo pide una prueba. La cuenta del color está dos veces, en `fondo.ts` y en `sombreado.ts`, y tienen que dar igual.
+- **La mandarina grande** de la alfombra (`vivo/mandarinon.ts`) tiene nueve tiras de cáscara: cada gajo le pela una cuando se vuelve al cuarto, y por el hueco sale luz. Al tocarla abre los premios ganados, uno cada tres gajos (`src/data/premios.ts`, `Premios.tsx`); mientras suena la canción, el tocadiscos se calla. **Los tres premios son de prueba: faltan los de verdad.**
+- **Después de fumar**, los cuadros se mueven 13 segundos (`vivo/cuadros.ts`): los Beatles terminan de cruzar y vuelven, y la mandarina del portarretrato saca la lengua. Con "Reducir movimiento", no.
+- **Un bollo que se quema entero** deja una frase brillando arriba del fuego (`Brasas.tsx`): un verso o una oración corta de cualquiera de los escritos (`frases`, en `papeles.ts`).
 - **La lluvia de frutillas**: con "Temporada de frutillas" cae en la ventana la frutilla de la tapa (`cielo.ts`; el recorte lo hace `arte/frutilla.mjs`). Mientras se ve, la ventana se redibuja más seguido; con otro tema no gasta nada.
 
 Al compilar, el motor de física sale en un `.wasm` aparte (`fisicaAparte`, en `astro.config.mjs`): son 0,4 MB menos de descarga. Si una versión nueva de Rapier cambia de forma, la compilación avisa.

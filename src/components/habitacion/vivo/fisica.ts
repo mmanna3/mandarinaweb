@@ -1,6 +1,6 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
-import { BIB, CENICERO, CUARTO, FICUS, GUITARRA, MONSTERA, MUEBLE, POCHI, SILLON, TECLADO, TELE } from "./medidas.js";
+import { BIB, CENICERO, CUARTO, FICUS, GUITARRA, MANDARINON, MONSTERA, MUEBLE, POCHI, SILLON, TECLADO, TELE } from "./medidas.js";
 
 /** Los muebles como cuerpos fijos, más paredes invisibles para que nada se escape de la vista. */
 export async function crearFisica(limites: { ojo: THREE.Vector3; izq: THREE.Vector3; der: THREE.Vector3 }) {
@@ -61,6 +61,7 @@ export async function crearFisica(limites: { ojo: THREE.Vector3; izq: THREE.Vect
   const biblioteca = caja(BIB.ancho + 0.05, BIB.alto + 0.02, BIB.fondo + 0.03, [BIB.x, BIB.alto / 2, BIB.z + BIB.fondo / 2]);
   cilindro(0.1, 0.16, [BIB.x - 0.23, BIB.alto, 0.2]);
   const maceta = cilindro(0.165, 0.29, [MONSTERA.x, 0, MONSTERA.z]);
+  const mandarinon = poner(RAPIER.ColliderDesc.ball(MANDARINON.r), [MANDARINON.x, MANDARINON.r, MANDARINON.z]);
   cilindro(0.09, 0.14, [FICUS.x, FICUS.y, FICUS.z]);
   caja(1.1, 0.95, 0.075, [0.965, 1.82, 0.035]);
   caja(0.66, 0.66, 0.05, [0.08, 1.87, 0.03]);
@@ -70,6 +71,6 @@ export async function crearFisica(limites: { ojo: THREE.Vector3; izq: THREE.Vect
   const teclado = caja(TECLADO.largo, 0.08, 0.31, [TECLADO.x, TECLADO.alto - 0.04, TECLADO.z], gt);
   caja(0.6, TECLADO.alto - 0.08, 0.05, [TECLADO.x, (TECLADO.alto - 0.08) / 2, TECLADO.z], gt);
   const gata = poner(RAPIER.ColliderDesc.roundCuboid(0.15, 0.04, 0.06, 0.035), [POCHI.x, POCHI.y + 0.087, POCHI.z], new THREE.Euler(0, POCHI.giro, 0));
-  return { RAPIER, mundo, solidos, biblioteca: biblioteca.handle, mueble: mueble.handle, teclado: teclado.handle, cenicero: cenicero.handle, maceta: maceta.handle, gata };
+  return { RAPIER, mundo, solidos, biblioteca: biblioteca.handle, mueble: mueble.handle, teclado: teclado.handle, cenicero: cenicero.handle, maceta: maceta.handle, mandarinon: mandarinon.handle, gata };
 }
 export type Fisica = Awaited<ReturnType<typeof crearFisica>>;

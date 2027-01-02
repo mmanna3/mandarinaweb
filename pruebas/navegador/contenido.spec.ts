@@ -345,6 +345,33 @@ test("con Temporada de frutillas llueven frutillas en la ventana, y con otro tem
   await expect.poll(async () => (await mirar(page)).frutillas, { timeout: 25000 }).toBe(false);
 });
 
+test("cada canción le da su luz al cuarto, y al pausar vuelve la de siempre; con Cine hay una película en la tele", async ({ page }) => {
+  await entrar(page);
+  expect((await mirar(page)).tono).toEqual([1, 1, 1]);
+  await elegirOtro(page);
+  await page.getByRole("button", { name: "Ver Cine" }).click();
+  await page.locator(".estuche").getByRole("button", { name: "Escuchar" }).click();
+  await expect.poll(() => musica(page)).toBe("cine suena");
+  await expect(page.locator(".tele__peli")).toBeVisible();
+  await expect.poll(async () => (await mirar(page)).tono[0]).toBeLessThan(0.55);
+  await page.getByRole("button", { name: "Escuchar", exact: true }).press("Enter");
+  await page.locator(".ficha-disco__play").click();
+  await expect(page.locator(".tele__peli")).toHaveCount(0);
+  await expect.poll(async () => (await mirar(page)).tono).toEqual([1, 1, 1]);
+});
+
+test("con Alien pasa un plato volador, con el himno una estrella fugaz, y con Ella bailaba hay una sombra en la cortina", async ({ page }) => {
+  await entrar(page);
+  for (const cancion of ["alien", "himno-de-nosotros"]) {
+    await page.evaluate((c) => window.cuarto.ambientar(c), cancion);
+    await expect.poll(async () => (await mirar(page)).cruza, { intervals: [200] }).toBe(true);
+    await page.evaluate(() => window.cuarto.ambientar(null));
+    await expect.poll(async () => (await mirar(page)).cruza, { timeout: process.env.CI ? 150_000 : 45_000 }).toBe(false);
+  }
+  await page.evaluate(() => window.cuarto.ambientar("ella-bailaba"));
+  await expect.poll(async () => (await mirar(page)).baila).toBe(1);
+});
+
 test("hay una montaña de bollos: queda armada y se puede abrir cualquiera", async ({ page }) => {
   await entrar(page);
   const bollos = async () => (await mirar(page)).moviles.filter((m) => m.id.startsWith("bollo")), antes = await bollos();

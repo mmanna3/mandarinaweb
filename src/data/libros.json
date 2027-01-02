@@ -33,6 +33,7 @@
   {"id":"capital3","titulo":"El Capital, tomo III","autor":"Karl Marx","estante":2,"grosor":0.0752,"alto":0.28,"ancho":0.178,"color":"#e1b840"},
   {"id":"comunidad","titulo":"La comunidad organizada","autor":"Juan Domingo Perón","estante":2,"grosor":0.0334,"alto":0.246,"ancho":0.163,"color":"#37494a"},
   {"id":"conduccion","titulo":"Conducción política","autor":"Juan Domingo Perón","estante":2,"grosor":0.0446,"alto":0.246,"ancho":0.163,"color":"#7e2617"},
+  {"id":"zonceras","titulo":"Manual de zonceras argentinas","autor":"Arturo Jauretche","estante":2,"grosor":0.0384,"alto":0.241,"ancho":0.173,"color":"#1c1c20"},
   {"id":"sinceramente","titulo":"Sinceramente","autor":"Cristina Fernández de Kirchner","estante":2,"grosor":0.0474,"alto":0.258,"ancho":0.17,"color":"#2c3a8c"},
   {"id":"ficciones","titulo":"Ficciones","autor":"Jorge Luis Borges","estante":2,"grosor":0.0362,"alto":0.246,"ancho":0.163,"color":"#738aa3"},
   {"id":"1984","titulo":"1984","autor":"George Orwell","estante":2,"grosor":0.0418,"alto":0.246,"ancho":0.177,"color":"#c73627"},

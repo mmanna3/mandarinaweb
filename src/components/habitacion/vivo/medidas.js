@@ -26,6 +26,10 @@ export const FICUS = { x: 2.27, y: 2.12, z: 0.18, escala: 0.46 };
 export const TECLADO = { x: 2.3, z: 1.37, giro: -Math.PI / 2 + 0.12, largo: 0.98, alto: 0.78, blancas: 29, zTeclas: 0.078, largoBlanca: 0.135, largoNegra: 0.085 };
 /** El mate, donde antes estaba la taza. */
 export const MATE = { x: -1.05, z: 1.36 };
+/** Lo pintado del cuadro de Los Beatles (el marco está en el fondo), apenas adelante para poder moverlo. */
+export const BEATLES = { x: 0.08, y: 1.87, z: 0.066, giro: -0.012, lado: 0.497 };
+/** La mandarina grande que se pela con los gajos, en la alfombra. `r`: radio de la fruta. */
+export const MANDARINON = { x: -0.1, z: 1.13, r: 0.145 };
 /** Dónde se echa Pochi en el sillón. */
 export const POCHI = { x: -1.13, y: 0.47, z: 0.98, giro: 0.12 };
 export const MONSTERA = { x: -0.2, z: 0.72 };

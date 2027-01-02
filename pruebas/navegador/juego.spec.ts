@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { contador, enChiquito, entrar, expect, mirar, rasguear, seguir, test, vivo } from "./ayuda";
+import { contador, enChiquito, entrar, expect, mirar, musica, rasguear, seguir, test, vivo } from "./ayuda";
 
 test("Pochi: a la tercera caricia, gajo; se guarda y se borra al empezar de nuevo", async ({ page }) => {
   await entrar(page);
@@ -75,6 +75,29 @@ test("guitarra: hay que acercarse, y los cuatro acordes dan gajo", async ({ page
   await acercarse(page);
   await cuatroAcordes(page);
   await seguir(page, "Tocar El Sensei");
+});
+
+test("guitarra: un toque suena entero, y las marcas dicen cuántos acordes van", async ({ page }) => {
+  await entrar(page);
+  await acercarse(page);
+  const { width: w, height: h } = page.viewportSize()!, cuerdas = page.locator(".cuerdas--guitarra"), suenan = () => cuerdas.evaluate((s) => [...s.querySelectorAll("line")].filter((l) => l.getAnimations().length).length);
+  const [x, y] = await cuerdas.evaluate((s) => { const a = s.children[2].getBoundingClientRect(); return [a.x + a.width / 2, a.y + a.height / 2]; });
+  expect(x > 0 && x < w && y > 0 && y < h).toBe(true);
+  await page.mouse.move(x, y);
+  // Al llegar, el mouse ya puede haber rasgueado uno.
+  const habia = Number(await cuerdas.getAttribute("data-van"));
+  for (const van of [habia + 1, habia + 2]) {
+    await page.waitForTimeout(700);
+    await page.mouse.down();
+    expect(await suenan()).toBe(6);
+    await page.mouse.up();
+    await expect(cuerdas).toHaveAttribute("data-van", String(van));
+  }
+  await expect(cuerdas.locator("ellipse").nth(habia + 1)).toHaveCSS("opacity", "1");
+  await expect(cuerdas.locator("ellipse").nth(habia + 2)).toHaveCSS("opacity", "0.28");
+  // Si se deja de tocar, se apagan y no queda nada dibujado.
+  await expect(cuerdas).toHaveAttribute("data-van", "0", { timeout: 12_000 });
+  await expect(cuerdas).toHaveCSS("visibility", "hidden");
 });
 
 test("guitarra: si el cuarto se traba, cuenta el ritmo de la mano", async ({ page }) => {
@@ -251,4 +274,67 @@ test("con los nueve, la mandarina está completa", async ({ page }) => {
   await contador(page).click();
   await expect(page.getByRole("heading", { name: "¡Mandarina completa!" })).toBeVisible();
   await expect(page.locator(".lista-gajos li")).toHaveCount(9);
+});
+
+test("a la mandarina grande le falta una tira por cada gajo, y al ganar otro se pela", async ({ page }) => {
+  await entrar(page);
+  expect((await mirar(page)).peladas).toBe(0);
+  await page.evaluate(() => localStorage.setItem("mandarina:gajos:v1", JSON.stringify({ ganados: ["pochi", "dia"], vistos: 2, porros: 0 })));
+  await page.reload();
+  await vivo(page);
+  await expect.poll(async () => (await mirar(page)).peladas).toBe(2);
+  await page.evaluate(() => window.gajos.ganar("mate"));
+  await seguir(page, "Volcar el mate");
+  await expect.poll(async () => (await mirar(page)).peladas).toBe(3);
+});
+
+test("la mandarina grande da un premio cada tres gajos: dos dibujos y una canción que calla al tocadiscos", async ({ page }) => {
+  const ids = ["pochi", "porros", "dia", "mate", "fuego", "cortinas", "desayuno", "sensei", "serpiente"];
+  const con = async (n: number) => {
+    await page.evaluate((g) => localStorage.setItem("mandarina:gajos:v1", JSON.stringify({ ganados: g, vistos: g.length, porros: 2 })), ids.slice(0, n));
+    await page.reload();
+    await vivo(page);
+    await expect.poll(async () => (await mirar(page)).peladas).toBe(n);
+    await page.mouse.click(...(await mirar(page)).xyMandarinon);
+  };
+  await entrar(page);
+  await con(2);
+  await page.waitForTimeout(500);
+  await expect(page.locator(".foto--premio")).toHaveCount(0);
+  await con(3);
+  await expect(page.locator(".foto--premio img")).toHaveAttribute("src", "/premios/dibujo-1.webp");
+  await expect(page.getByRole("button", { name: "Premio siguiente" })).toHaveCount(0);
+  await con(9);
+  await expect.poll(() => musica(page), { timeout: 40_000 }).toMatch(/ suena$/);
+  await page.getByRole("button", { name: /^Escuchar Inédita/ }).click();
+  await expect.poll(() => page.locator(".casete audio").evaluate((a: HTMLAudioElement) => a.currentTime)).toBeGreaterThan(0.3);
+  await expect.poll(() => musica(page)).toMatch(/ pausa$/);
+  await page.getByRole("button", { name: "Premio anterior" }).click();
+  await expect(page.locator(".foto--premio img")).toHaveAttribute("src", "/premios/dibujo-2.webp");
+  await expect.poll(() => musica(page)).toMatch(/ suena$/);
+  await page.getByRole("button", { name: "Volver a la habitación" }).click();
+  await expect(page.locator(".foto--premio")).toHaveCount(0);
+});
+
+test("después de fumar los cuadros se mueven un rato, y quedan como estaban", async ({ page }) => {
+  await entrar(page);
+  await page.evaluate(() => window.cuarto.viajar());
+  const espera = { timeout: process.env.CI ? 150_000 : 30_000 };
+  await expect.poll(async () => (await mirar(page)).cuadros, espera).toBe(true);
+  expect((await mirar(page)).viaje).toBe(false);
+  await expect.poll(async () => (await mirar(page)).cuadros, espera).toBe(false);
+});
+
+test("un bollo que se quema deja una frase brillando, y después se apaga", async ({ page }) => {
+  await entrar(page);
+  const [x, y] = (await mirar(page)).moviles.find((m) => m.id === "porro")!.xy, { width: w, height: h } = page.viewportSize()!, hasta = [x - w * 0.058, y + h * 0.02];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(hasta[0], hasta[1], { steps: 10 });
+  await expect.poll(async () => { const { xy } = (await mirar(page)).moviles.find((m) => m.id === "porro")!; return Math.hypot(xy[0] - hasta[0], xy[1] - hasta[1]); }).toBeLessThan(w * 0.03);
+  await page.mouse.up();
+  const espera = { timeout: process.env.CI ? 200_000 : 50_000 };
+  await enChiquito(page, () => expect(page.locator(".brasas")).toHaveText(/\S{2}/, espera));
+  await page.evaluate(() => window.cuarto.ordenar());
+  await expect(page.locator(".brasas")).toHaveCount(0);
 });

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { crearAmbiente } from "./ambientes";
 import { ESTRELLAS, VENTANA, VIDRIOS } from "./medidas.js";
 
 /** Lo que tarda en dar toda la vuelta, de luna a luna, en segundos. */
@@ -59,6 +60,12 @@ const CICLO: Momento[] = [
   { t: DURA_CICLO, etapa: "noche", ...NOCHE, ...seco, cubre: 0, estrellas: 1, luces: 1, claro: 0 },
 ];
 const COLORES = ["a", "m", "b", "lejos", "cerca", "nube", "panza"] as const, NUMEROS = ["cubre", "lluvia", "gotas", "estrellas", "luces", "claro", "brillo"] as const;
+/** El color `c` teñido del de la canción: queda igual de claro u oscuro. */
+const tenir = (c: Color, tono: Color, k: number) => { const luz = ([r, g, b]: Color) => r * 0.3 + g * 0.59 + b * 0.11, f = luz(c) / luz(tono); return c.map((x, i) => x + (Math.min(1, tono[i] * f) - x) * k) as Color; };
+/** Cuánto manda el color de la canción en el cielo. */
+const TIÑE = 0.72;
+/** Lo que tarda el plato volador en cruzar y lo que tarda en volver, y cada cuánto pasa una estrella fugaz y cuánto dura. En segundos. */
+const CRUZA = 34, VUELVE = 22, FUGAZ = [11, 26], ESTELA = 1.5;
 const suave = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 
 /** Dónde andan la luna y el sol, en una imagen de 1440 × 810. La luna sale a la izquierda, cruza y se va; atrás viene el sol. */
@@ -69,7 +76,7 @@ const donde = (t: number) => {
 /** Con el astro ahí, para dónde sale el rayo que entra: cuánto se corre y cuánto baja por cada metro. */
 const rumbo = ([x, y]: number[]) => [Math.max(-1.6, Math.min(1.5, (1.2 * (400 - x)) / 116.9)), 1.05 * Math.max(0.42, Math.min(1.1, (335 - y) / 159.7))];
 
-export function crearCielo(mascara: THREE.Texture, ciudad: THREE.Texture, calmo: boolean) {
+export function crearCielo(mascara: THREE.Texture, ciudad: THREE.Texture, calmo: boolean, pinta?: ReturnType<typeof crearAmbiente>["pinta"]) {
   const c3 = () => ({ value: new THREE.Vector3() });
   const u = {
     tCielo: { value: mascara }, tCiudad: { value: ciudad },
@@ -82,6 +89,8 @@ export function crearCielo(mascara: THREE.Texture, ciudad: THREE.Texture, calmo:
     rotos: { value: [0, 0, 0, 0, 0, 0] },
     /** La lluvia de frutillas: hace cuánto empezó, y entre qué momentos no salió ninguna. */
     tFrutilla: { value: null as THREE.Texture | null }, frutillas: { value: new THREE.Vector3(-1, 0, 0) },
+    /** El plato volador: por dónde va; con -1 no hay. Y la estrella fugaz: de dónde sale y por qué parte va. */
+    ovni: { value: -1 }, fugaz: { value: new THREE.Vector3(0, 0, -1) },
     /** Lo que se moja del otro lado de un vidrio roto: centro, ancho y cuánto. */
     charco: { value: new THREE.Vector3(VENTANA.x, 0.4, 0) },
   };
@@ -89,7 +98,7 @@ export function crearCielo(mascara: THREE.Texture, ciudad: THREE.Texture, calmo:
   const quedo = (() => { try { const s = parseFloat(localStorage.getItem(CLAVE) ?? ""); return Number.isFinite(s) ? Math.min(DURA_CICLO, Math.max(0, s)) : 0; } catch { return 0; } })();
   let despierto = performance.now(), desde = despierto - quedo * REAL, llovido = 0, proximo = 5, brilla = 9, trueno = -1, estado = { ...CICLO[0] }, t = 0, antes = -1;
   const caen = u.frutillas.value;
-  let quiereFrutillas = false;
+  let quiereFrutillas = false, propio: string | undefined, vuelve = 0, falta = 0;
   return {
     u,
     /** Empieza o deja de llover frutillas, como la de la tapa del tema. Las que ya venían cayendo terminan de caer. */
@@ -106,6 +115,10 @@ export function crearCielo(mascara: THREE.Texture, ciudad: THREE.Texture, calmo:
       }
       if (caen.x < 0) caen.set(0, 0, 0); else caen.z = caen.x;
     },
+    /** Lo que suma la canción en la ventana. Lo que ya estaba cruzando termina de cruzar. */
+    propio(que?: string) { if (propio === que) return; propio = que; vuelve = 2; falta = 3; },
+    /** Si cruza algo que hay que dibujar seguido. */
+    cruza: () => caen.x >= 0 || u.ovni.value >= 0 || u.fugaz.value.z >= 0,
     /** Si hay alguna frutilla cayendo. */
     caenFrutillas: () => caen.x >= 0,
     estado: () => ({ ...estado, t }),
@@ -127,6 +140,7 @@ export function crearCielo(mascara: THREE.Texture, ciudad: THREE.Texture, calmo:
       const i = Math.max(0, CICLO.findLastIndex((m) => m.t <= t)), p = CICLO[i], q = CICLO[Math.min(i + 1, CICLO.length - 1)], k = q.t > p.t ? suave(p.t, q.t, t) : 0;
       estado = { ...(k < 0.5 ? p : q) };
       for (const c of COLORES) estado[c] = p[c].map((x, j) => x + (q[c][j] - x) * k) as Color;
+      if (pinta?.k) { const [a, m, b] = pinta.cielo; for (const [c, tono, cuanto] of [["a", a, 1], ["m", m, 1], ["b", b, 1], ["nube", b, 0.6], ["panza", m, 0.6], ["lejos", m, 0.6], ["cerca", a, 0.5]] as const) estado[c] = tenir(estado[c], tono, pinta.k * TIÑE * cuanto); }
       for (const n of NUMEROS) estado[n] = p[n] + (q[n] - p[n]) * k;
       const e = estado;
       u.cA.value.fromArray(e.a); u.cM.value.fromArray(e.m); u.cB.value.fromArray(e.b); u.cLejos.value.fromArray(e.lejos); u.cCerca.value.fromArray(e.cerca); u.cNube.value.fromArray(e.nube); u.cPanza.value.fromArray(e.panza);
@@ -138,6 +152,10 @@ export function crearCielo(mascara: THREE.Texture, ciudad: THREE.Texture, calmo:
       llovido = e.lluvia > 0 || e.gotas > 0 ? llovido + dt : 0;
       u.llueve.value = llovido;
       if (caen.x >= 0) { caen.x += dt; if (!quiereFrutillas && caen.x > caen.y + CAEN) caen.x = -1; }
+      if (u.ovni.value >= 0) { u.ovni.value += dt / CRUZA; if (u.ovni.value >= 1) { u.ovni.value = -1; vuelve = VUELVE; } }
+      else if (propio === "ovni" && (vuelve -= dt) <= 0) u.ovni.value = 0;
+      if (u.fugaz.value.z >= 0) { u.fugaz.value.z += dt / ESTELA; if (u.fugaz.value.z >= 1) { u.fugaz.value.z = -1; falta = FUGAZ[0] + Math.random() * (FUGAZ[1] - FUGAZ[0]); } }
+      else if (propio === "fugaz" && (falta -= dt) <= 0) u.fugaz.value.set(400 + Math.random() * 170, 138 + Math.random() * 40, 0);
       const { luna, sol } = donde(t);
       u.luna.value.set(luna[0], luna[1], 1 - 0.72 * e.claro);
       u.sol.value.set(sol[0], sol[1], suave(425, 330, sol[1]));
@@ -162,7 +180,7 @@ export type Cielo = ReturnType<typeof crearCielo>;
 const f = (n: number) => n.toFixed(4);
 /** Pinta el cielo. `X` es el lugar en una imagen de 1440 × 810; `V`, el lugar en el paisaje, de 0 a 1 desde arriba a la izquierda. Usa h() y ns() de la composición. */
 export const GLSL_CIELO = `
-  uniform sampler2D tCielo, tCiudad; uniform vec3 cA, cM, cB, cLejos, cCerca, cNube, cPanza, luna, sol, charco; uniform vec4 clima; uniform vec2 relampago; uniform float luces, viento, llueve, rotos[6]; uniform sampler2D tFrutilla; uniform vec3 frutillas;
+  uniform sampler2D tCielo, tCiudad; uniform vec3 cA, cM, cB, cLejos, cCerca, cNube, cPanza, luna, sol, charco; uniform vec4 clima; uniform vec2 relampago; uniform float luces, viento, llueve, rotos[6]; uniform sampler2D tFrutilla; uniform vec3 frutillas, fugaz; uniform float ovni;
   const vec3 ESTRELLAS[${ESTRELLAS.length}] = vec3[](${ESTRELLAS.map((e) => `vec3(${e.map((x) => x.toFixed(1)).join()})`).join()});
   float nubosa(vec2 p){ return ns(p) * .52 + ns(p * 2.1 + 7.) * .28 + ns(p * 4.3 + 19.) * .14 + ns(p * 9. + 3.) * .06; }
   // Gotas en el vidrio: hacia dónde desvían lo que se ve (xy) y cuánta gota hay (z).
@@ -195,6 +213,18 @@ export const GLSL_CIELO = `
       vec4 f = textureLod(tFrutilla, vec2(d.x, 1. - d.y), max(0., log2(192. / (lado * esc * 1.778))));
       c = mix(c, mix(f.rgb * (.8 + .2 * clamp(cM.g * 2., 0., 1.)), cM, .3 - .15 * z), f.a);
     }
+    return c;
+  }
+  // El plato volador, atrás de los edificios: va de lado a lado, sube y baja apenas, y sus luces giran.
+  vec3 volarOvni(vec3 c, vec2 X){
+    float x = mix(205., 640., ovni); vec2 d = X - vec2(x, 262. + 9. * sin(ovni * 25.) - 26. * sin(ovni * 3.1416)); if (abs(d.x) > 60. || d.y < -30. || d.y > 130.) return c;
+    float an = .1 * sin(ovni * 31.); d = mat2(cos(an), sin(an), -sin(an), cos(an)) * d; vec3 verde = vec3(.72, 1., .62);
+    float ancho = 9. + d.y * .24; c += (1. - c) * verde * .3 * step(3., d.y) * smoothstep(ancho, ancho * .45, abs(d.x)) * smoothstep(125., 10., d.y) * (.85 + .15 * ns(X * .2)); // la luz que tira
+    c += (1. - c) * verde * .2 * exp(-dot(d * vec2(.6, 1.2), d * vec2(.6, 1.2)) / 260.);
+    float cu = length((d - vec2(0., -4.)) / vec2(12., 11.)), pl = length(d / vec2(31., 7.5));
+    if (cu < 1.) { c = mix(c, mix(vec3(.55, .78, .66), vec3(.9, 1., .86), smoothstep(.5, -.6, d.x / 12. + d.y / 11.)), smoothstep(1., .9, cu)); c = mix(c, vec3(.1, .16, .1), smoothstep(1., .8, length((d - vec2(0., -6.)) / vec2(3.6, 5.)))); }
+    if (pl < 1.12) { vec3 m = mix(vec3(.62, .64, .55), vec3(.24, .27, .26), smoothstep(-5., 5., d.y)); m = mix(m, vec3(.12, .1, .08), smoothstep(.9, 1.02, pl)); c = mix(c, m, smoothstep(1.12, 1.04, pl));
+      for (int i = 0; i < 5; i++) { float a = fract(float(i) / 5. + hora * .11) * 2. - 1., r = length(d - vec2(a * 26., 2.2 * (1. - a * a) + .6)); c = mix(c, mix(vec3(1., .78, .3), vec3(1., .36, .24), step(.5, fract(float(i) * .5))), smoothstep(2.1, 1.3, r) * (1. - a * a * .6)); } }
     return c;
   }
   vec3 pintarCielo(vec2 X, vec2 V, float roto){
@@ -234,6 +264,11 @@ export const GLSL_CIELO = `
       c = mix(c, nb, k * mix(.88, 1., cubre) * mix(1., .55, smoothstep(.45, .7, V.y) * (1. - cubre)));
     }
     c += (1. - c) * vec3(.86, .9, 1.) * relampago.x * (.18 + .55 * exp(-pow((X.x - relampago.y) / 85., 2.) - pow((X.y - 250.) / 120., 2.)) * (.5 + ns(X * .03)));
+    if (fugaz.z >= 0.) { // Una estrella fugaz
+      const vec2 va = vec2(-.925, .38); vec2 d = X - fugaz.xy - va * 235. * (1. - pow(1. - fugaz.z, 1.6)); float l = -dot(d, va), a = abs(dot(d, vec2(va.y, -va.x))), largo = 120. * sin(fugaz.z * 3.1416) + 6.;
+      float cola = step(0., l) * max(0., 1. - l / largo); c += (1. - c) * vec3(1., .97, .88) * min(1., (cola * cola * smoothstep(1.9 * cola + .5, .2, a) + exp(-dot(d, d) / 9.) + .3 * exp(-dot(d, d) / 90.))) * smoothstep(1., .8, fugaz.z);
+    }
+    if (ovni >= 0.) c = volarOvni(c, X);
     // La ciudad. Con lluvia, los edificios de atrás se pierden.
     vec3 q = texture2D(tCiudad, V).rgb; float fila = q.r * 3.;
     if (fila > .4) {

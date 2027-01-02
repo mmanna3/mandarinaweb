@@ -84,6 +84,11 @@ export const cualToca = (guardado: string | null, total: number) => {
   return Number.isInteger(n) && n > 0 ? n % total : 0;
 };
 
+/** Un pedacito de un texto que se entiende solo: un verso, o una oración corta. */
+export function frases({ estrofas }: Papel) {
+  return estrofas.flatMap((e) => (e.length > 1 ? e : e[0].split(/(?<=[.?!])\s+/))).map((f) => f.trim()).filter((f) => f.length >= 16 && f.length <= 80 && !/^[(…]|[,(:]$/.test(f));
+}
+
 const CLAVE = "mandarina:bollo:v2";
 /** El bollo es siempre el mismo, pero cada vez que se lo abre dice otra cosa. También entre visitas. */
 export function sacarPapel() {

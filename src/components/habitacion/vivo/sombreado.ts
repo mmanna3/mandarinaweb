@@ -83,6 +83,11 @@ export async function crearUniformes(chico = false) {
     /** El reflejo que cruza lo que se señala: por dónde va, en metros. */
     reflejo: { value: -9 },
     hora: { value: 0 },
+    /** La luz de la canción que suena (ver ambientes.ts): lo que pinta y lo que queda en el aire. */
+    tono: { value: new THREE.Vector3(1, 1, 1) },
+    aire: { value: new THREE.Vector3() },
+    /** La sombra de quien baila atrás de la cortina: dónde, desde qué altura, cuánto mide y cuánto se ve. */
+    baila: { value: new THREE.Vector4(VENTANA.x + 1.02, 0.92, 1.28, 0) },
   };
 }
 export type Uniformes = Awaited<ReturnType<typeof crearUniformes>>;
@@ -140,6 +145,26 @@ export interface Aspecto {
   quema?: THREE.Texture | null;
 }
 
+/** La silueta de quien baila, de pie en el origen y de alto 1: a qué distancia del borde cae un punto. Se hamaca, gira la cadera y mueve los brazos, despacio. */
+const SOMBRA_QUE_BAILA = `
+      uniform vec4 baila;
+      float palo(vec2 p, vec2 a, vec2 b, float ra, float rb){ vec2 q = p - a, d = b - a; float k = clamp(dot(q, d) / dot(d, d), 0., 1.); return length(q - d * k) - mix(ra, rb, k); }
+      float junta(float a, float b, float k){ float x = clamp(.5 + .5 * (b - a) / k, 0., 1.); return mix(b, a, x) - k * x * (1. - x); }
+      float quienBaila(vec2 p){
+        float t = hora * 2.2, s = sin(t), c = cos(t), lento = sin(t * .25);
+        vec2 cadera = vec2(.035 * s, .5 + .012 * abs(c)), pecho = vec2(-.014 * s, .74), cabeza = pecho + vec2(.022 * s, .17);
+        float d = junta(palo(p, cadera, pecho, .046, .054), palo(p, pecho, cabeza, .022, .02), .025);
+        d = junta(d, length((p - cabeza) * vec2(1.2, 1.)) - .05, .008);
+        d = min(d, palo(p, cabeza + vec2(-.01, .03), cabeza + vec2(-.06 * s - .05 * c, -.15), .042, .012)); // el pelo, que va atrás
+        vec2 v = p - cadera; float vuelo = .05 + .36 * clamp(-v.y, 0., .3) + .02 * sin(v.x * 40. + t * 2.) * clamp(-v.y * 4., 0., 1.); // la pollera
+        d = junta(d, max(abs(v.x + .18 * s * clamp(-v.y, 0., .3)) - vuelo, max(v.y - .03, -v.y - .27)), .03);
+        for (int i = 0; i < 2; i++) { float l = i == 0 ? -1. : 1.;
+          vec2 h = pecho + vec2(l * .05, .035), a = h + vec2(l * (.07 + .02 * c), .06 + .07 * lento * l + .05 * s * l), m = a + vec2(l * (-.02 + .06 * c), .13 + .03 * s);
+          d = junta(d, min(palo(p, h, a, .018, .015), palo(p, a, m, .015, .01)), .012);
+          d = min(d, palo(p, cadera + vec2(l * .04, -.2), vec2(l * .06 + .02 * s, 0.), .026, .013)); }
+        return d;
+      }`;
+
 /** `solido` pinta; `trazos` guarda qué objeto es cada píxel, para dibujarle el contorno. */
 export function crearMaterial(u: Uniformes, id: number, { color = "#ffffff", mapa = null, lomos = null, pliegues = false, quema = null }: Aspecto) {
   const propios = { color: { value: new THREE.Color(color) }, mapa: { value: mapa }, conMapa: { value: mapa ? 1 : 0 }, lomos: { value: lomos }, cerca: { value: 0 }, resalta: { value: 0 }, refleja: { value: 0 }, plancha: { value: pliegues ? 0.85 : 1 }, tela: { value: quema }, conTela: { value: quema ? 1 : 0 }, carbon: { value: 0 }, ascua: { value: 0 } };
@@ -149,7 +174,7 @@ export function crearMaterial(u: Uniformes, id: number, { color = "#ffffff", map
     vertexShader: VERT,
     fragmentShader: `${COMUN}
       uniform vec3 color; uniform sampler2D mapa, lomos; uniform float conMapa, cerca, resalta, refleja, reflejo, plancha, hora; uniform vec4 fogata, farol; ${QUEMADO}
-      varying vec3 vC;
+      varying vec3 vC;${pliegues ? SOMBRA_QUE_BAILA : ""}
       vec3 llega(sampler3D t, vec3 p, vec3 n){
         vec3 k = clamp((p - ${v3(LUZ.min)}) / ${v3(LUZ.max.map((m, i) => m - LUZ.min[i]))}, 0., 1.) * ${v3(LUZ.n.map((x) => x - 1))}, s = vec3(0.);
         for (int i = 0; i < 3; i++) { float cara = float(i * 2) + (n[i] < 0. ? 1. : 0.); s += n[i] * n[i] * texture(t, vec3((k.xy + .5) / ${`vec2(${f(LUZ.n[0])}, ${f(LUZ.n[1])})`}, (k.z + .5 + cara * ${f(LUZ.n[2])}) / ${f(LUZ.n[2] * 6)})).rgb; }
@@ -176,6 +201,7 @@ export function crearMaterial(u: Uniformes, id: number, { color = "#ffffff", map
         vec3 haciaFarol = farol.xyz - vW; float dl = length(haciaFarol);
         e += vec3(1., .72, .36) * farol.w * .8 / (.18 + dl * dl) * (.3 + .7 * max(dot(n, haciaFarol / max(dl, .001)), 0.));
         e = mix(e, max(e, vec3(.95, .82, .62) * (.55 + .45 * max(n.z, 0.))), cerca);
+        ${pliegues ? `if (baila.w > 0.) { vec2 b = (vW.xy - baila.xy) / baila.z; if (abs(b.x) < .5 && b.y < 1.2) { float d = quienBaila(b); e *= 1. + baila.w * (.5 * exp(-max(d, 0.) * 7.) * smoothstep(.0, .03, d) - .66 * smoothstep(.014, -.008, d)); } }` : ""}
         vec3 luzPropia = vec3(3.2, .75, .12) * qm.y * smoothstep(.15, .5, qm.x) * (1. - smoothstep(.75, 1., qm.x) * .7) * (.7 + .3 * sin(hora * 9. + vL.x * 60. + vL.y * 40.));
         if (vT > 3.5 && vT < 4.5) luzPropia += vec3(3.6, .8, .12) * ascua;
         if (vT > 6.5) luzPropia += c * .1;
@@ -209,7 +235,7 @@ export function crearComposicion(u: Uniformes, tColor: THREE.Texture, tTrazos: T
     fragmentShader: `${COMUN} ${REVELADO}
       uniform sampler3D tQuema; uniform vec4 fogata, farol; uniform float bruma, hora;
       uniform sampler2D tColor, tTrazos, tHondo; uniform vec3 ojo; uniform mat3 giro; uniform float esc;
-      uniform vec2 abertura; uniform vec4 rayo; uniform vec3 cRayo;
+      uniform vec2 abertura; uniform vec4 rayo; uniform vec3 cRayo, tono, aire;
       // La luna (o el sol) entra por los vidrios: desde cada punto se va para atrás hasta la ventana y se mira si ahí hay vidrio, marco o cortina.
       float rayoEn(vec3 p, float b){
         float l = p.z - .2; if (l < 0.) return 0.;
@@ -225,6 +251,7 @@ export function crearComposicion(u: Uniformes, tColor: THREE.Texture, tTrazos: T
         vec2 s = gl_FragCoord.xy / res, q = lugar(), g = vec2(q.x, 1. - q.y), px = 1. / res;
         vec4 c = texture2D(tColor, s);
         vec3 pintura = c.a > .001 ? revelado(c.rgb / c.a, g) : vec3(0.);
+        pintura = pintura * tono + aire; // la misma cuenta que hace el fondo
         vec2 w = s + (vec2(ns(g * 230.), ns(g * 230. + 40.)) - .5) * px * 1.7 * esc, o = px * esc * (1.1 + .5 * ns(g * 60.));
         vec4 a = texture2D(tTrazos, w); float li = 0., ln = 0.;
         for (int k = 0; k < 4; k++) {
@@ -260,10 +287,10 @@ export function crearComposicion(u: Uniformes, tColor: THREE.Texture, tTrazos: T
         float lejos = profundidad(q); if (c.a > .5) lejos = min(lejos, ${f(CAM.cerca * CAM.lejos)} / (${f(CAM.lejos)} - texture2D(tHondo, gl_FragCoord.xy / res).r * ${f(CAM.lejos - CAM.cerca)})); pL = ojo + dirL * lejos;
         // Lo que ilumina, y el rayo mismo en el aire. Con la lámpara prendida, acá o en la mano, no se ve.
         float hayLuna = noche * (1. - farol.w) * (1. - bruma * .8) * step(.001, rayo.z);
-        float t0 = (3.1 - ojo.z) / dirL.z, t1 = lejos, aire = 0.;
-        if (t1 > t0 && hayLuna > 0.) { for (int k = 0; k < 16; k++) aire += rayoEn(ojo + dirL * mix(t0, t1, (float(k) + .2 + .6 * h(gl_FragCoord.xy)) / 16.), .03); aire *= (t1 - t0) / 16.; }
+        float t0 = (3.1 - ojo.z) / dirL.z, t1 = lejos, polvo = 0.;
+        if (t1 > t0 && hayLuna > 0.) { for (int k = 0; k < 16; k++) polvo += rayoEn(ojo + dirL * mix(t0, t1, (float(k) + .2 + .6 * h(gl_FragCoord.xy)) / 16.), .03); polvo *= (t1 - t0) / 16.; }
         float pega = rayoEn(pL, .012) * (.85 + .15 * ns(g * 70.)) * hayLuna, velo = pega * .15 * rayo.w;
-        vec3 entra = cRayo * rayo.z * (pega * .22 * mix(1., .25 + dot(pintura, vec3(.45)), c.a) + aire * .12 * hayLuna);
+        vec3 entra = cRayo * rayo.z * (pega * .22 * mix(1., .25 + dot(pintura, vec3(.45)), c.a) + polvo * .12 * hayLuna);
         pintura = mix(pintura, pintura * vec3(.3, .2, .14), tinta) + (h(g * vec2(1920., 1080.)) - .5) * .022;
         float oscuro = 1. - (1. - sombra) * (1. - tinta * .75) * (1. - negro) * (1. - mojado * (1. - c.a)); pintura *= 1. - mojado * .6 * c.a;
         float alfa = c.a + (1. - c.a) * oscuro;

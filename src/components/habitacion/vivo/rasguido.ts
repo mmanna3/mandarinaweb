@@ -7,21 +7,22 @@ export const ACORDES = [
 ];
 /** Cuántas cuerdas distintas hay que tocar para que el acorde cuente. */
 const ENTERO = 3;
+/** Milésimas. Con una pausa de `PAUSA` ya es otro rasguido; yendo y viniendo sin parar, cada acorde dura al menos `DURA`; y después de `ESPERA` sin tocar se empieza de nuevo. */
+const PAUSA = 550, DURA = 450;
+export const ESPERA = 8000;
 
-/** Lleva la cuenta de qué acorde va y si se tocaron los cuatro seguidos. */
+/** Lleva la cuenta de qué acorde va y cuántos se tocaron seguidos. Uno a medias no corta nada: se queda ahí hasta que salga entero. */
 export function crearRasguido() {
-  let acorde = -1, ultimo = -Infinity, sonaron = new Set<number>(), racha = true;
+  let acorde = 0, empezo = -Infinity, ultimo = -Infinity, sonaron = new Set<number>();
   return (cuerdas: number[], ahora: number) => {
-    // Si se deja de tocar un rato, se empieza de nuevo por el primero.
-    if (ahora - ultimo > 4000) acorde = -1;
-    if (ahora - ultimo > 550) {
-      racha = acorde < 0 || acorde === ACORDES.length - 1 || (racha && sonaron.size >= ENTERO);
-      acorde = (acorde + 1) % ACORDES.length;
-      sonaron = new Set();
-    }
+    const otraVuelta = cuerdas.some((c) => sonaron.has(c)) && ahora - empezo >= DURA;
+    if (ahora - ultimo > ESPERA) { acorde = 0; sonaron.clear(); }
+    else if (sonaron.size >= ENTERO && (ahora - ultimo > PAUSA || otraVuelta)) { acorde = (acorde + 1) % ACORDES.length; sonaron.clear(); }
+    if (!sonaron.size) empezo = ahora;
     const antes = sonaron.size;
     for (const c of cuerdas) sonaron.add(c);
     ultimo = ahora;
-    return { notas: ACORDES[acorde], completo: racha && acorde === ACORDES.length - 1 && antes < ENTERO && sonaron.size >= ENTERO };
+    const entero = sonaron.size >= ENTERO;
+    return { notas: ACORDES[acorde], /** Cuántos acordes seguidos van. */ van: acorde + +entero, completo: acorde === ACORDES.length - 1 && antes < ENTERO && entero };
   };
 }

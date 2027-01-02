@@ -53,7 +53,7 @@
 .en-frasco .va-a-sonar { visibility: hidden; }
 /* Mientras se festeja un gajo no se lee ninguna canción atrás. */
 .con-gajo :is(.va-a-sonar, .titulo-cuaderno) { visibility: hidden; transition: none; }
-.en-foto .mirador { filter: blur(3px); }
+.en-foto .mirador, .en-premios .mirador { filter: blur(3px); }
 
 /* Con la landing adelante, nada se mueve. */
 .tapada * { animation-play-state: paused !important; }
@@ -96,16 +96,27 @@
 .cuerdas--guitarra { inset: auto; left: 90%; top: 16%; width: 4%; height: 26%; }
 .teclas:empty { display: none; }
 /* Quieta, la cuerda no está: con solo ser transparente, el iPhone guarda el cuarto entero para dibujarla. */
-.cuerdas--guitarra:not(.suenan) { visibility: hidden; }
+.cuerdas--guitarra:not(.suenan, [data-van="1"], [data-van="2"], [data-van="3"], [data-van="4"]) { visibility: hidden; transition: visibility 0s 0.6s; }
 .cuerdas line { stroke: #ffeec2; stroke-width: 1.2px; vector-effect: non-scaling-stroke; opacity: 0; }
+
+/* Con el primer acorde aparecen las cuatro, apagadas: se ve cuántos faltan. */
+.cuerdas ellipse { fill: #ff9d3f; opacity: 0; transition: opacity 0.6s; }
+.cuerdas:is([data-van="1"], [data-van="2"], [data-van="3"], [data-van="4"]) ellipse { opacity: 0.28; transition-duration: 0.15s; }
+.cuerdas[data-van="1"] ellipse:nth-of-type(-n + 1), .cuerdas[data-van="2"] ellipse:nth-of-type(-n + 2), .cuerdas[data-van="3"] ellipse:nth-of-type(-n + 3), .cuerdas[data-van="4"] ellipse { opacity: 1; }
 
 .teclas polygon { fill: rgba(120, 45, 10, 0.55); }
 
-.tele__brillo {
+.tele__peli, .tele__brillo {
   position: absolute;
   left: 10.5%; top: 75.9%; width: 6.7%; height: 9.5%; /* justo la pantalla: del tamaño del cuarto pesaría 31 MB en el iPhone */
   z-index: 1;
   clip-path: polygon(0.75% 17.79%, 93.73% 0.74%, 98.36% 79.68%, 6.42% 98.95%);
+  pointer-events: none;
+}
+.tele__peli { animation: aparecer 2s backwards; }
+/* Chiquita y estirada, como el brillo de la lámpara. */
+.tele__luz { position: absolute; z-index: 1; left: 14%; top: 82%; width: 3%; aspect-ratio: 1; scale: 10; translate: -50% -50%; background: radial-gradient(closest-side, rgba(150, 205, 215, 0.42), rgba(120, 180, 200, 0.14) 50%, transparent); mix-blend-mode: screen; pointer-events: none; }
+.tele__brillo {
   background: repeating-linear-gradient(rgba(20, 8, 0, 0.22) 0 1px, transparent 1px 4px), linear-gradient(transparent 40%, rgba(255, 250, 225, 0.5) 50%, transparent 60%) 0 0 / 100% 252.6%;
   pointer-events: none;
   animation: tele 5s linear infinite;
@@ -146,6 +157,9 @@
   41% { opacity: 0.94; }
   70% { opacity: 0.76; }
 }
+
+/* La luz que sale de la mandarina grande, más fuerte con cada tira pelada. */
+.brillo-mandarina { position: absolute; z-index: 4; left: var(--mandarinon-x, 48%); top: var(--mandarinon-y, 82%); width: 2.4%; aspect-ratio: 1; scale: 10; translate: -50% -50%; background: radial-gradient(closest-side, rgba(255, 176, 74, 0.6), rgba(255, 150, 50, 0.2) 45%, transparent); mix-blend-mode: screen; opacity: var(--pelada, 0); pointer-events: none; }
 
 .vapor { opacity: var(--vapor, 1); transition: opacity 0.3s; position: absolute; z-index: 4; left: 33.7%; top: 79.2%; width: 1.6%; height: 7%; pointer-events: none; }
 .vapor i {
@@ -285,12 +299,32 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .foto__paso { position: absolute; top: 50%; width: 52px; height: 52px; border-radius: 50%; background: #efdfb6; color: #3a1f10; font: 400 34px/1 var(--font-birome), cursive; }
 .foto__paso--antes { left: calc(3 * var(--vw)); }
 .foto__paso--despues { right: calc(3 * var(--vw)); }
+.foto--premio figure { width: min(540px, calc(80 * var(--vw)), calc(66 * var(--vh))); }
+.foto--premio img { aspect-ratio: 1; filter: none; }
+.casete { position: relative; display: grid; grid-template-rows: 1fr auto; gap: 6%; aspect-ratio: 1.5; padding: 9% 12% 7%; border-radius: 14px; background: #d9792b; box-shadow: inset 0 0 0 3px #3a1f10; }
+.casete__ventana { display: flex; justify-content: space-between; align-items: center; padding: 0 8%; border-radius: 10px; background: #3a1f10; overflow: hidden; }
+/* La cinta pasa de un carrete al otro. */
+.casete i { --cinta: calc(1 - var(--va)); width: 27%; aspect-ratio: 1; border-radius: 50%; background: #f0e4c6; box-shadow: 0 0 0 calc(3px + 16px * var(--cinta)) #6d4228; }
+.casete i + i { --cinta: var(--va); }
+.casete button { justify-self: center; display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; background: #f0e4c6; color: #3a1f10; }
+.casete button:disabled { opacity: 0.5; }
+.casete svg { width: 28px; }
 @keyframes revelar-foto { from { transform: scale(0.12) translate(-6%, -60%) rotate(9deg); opacity: 0.3; } }
 
 /* Por encima de todo, también de la landing. No frena los toques: abajo se puede seguir usando. */
 .diagnostico { position: fixed; z-index: 102; left: 8px; right: 8px; bottom: 8px; padding: 10px 12px; background: rgba(0, 0, 0, 0.86); color: #fff; font: 12px/1.45 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; }
 
 /* El nombre de la canción con la que se entra, debajo del estuche (`enPrimerPlano`, en vivo/cuarto.ts). */
+/* Lo que decía un bollo que se quemó: cada palabra se enciende, brilla y se apaga como una brasa. */
+.brasas { position: absolute; z-index: 5; left: clamp(calc(min(170px, 44 * var(--vw)) + 8px), var(--x), calc(100 * var(--vw) - min(170px, 44 * var(--vw)) - 8px)); translate: -50% calc(-100% - 31 * var(--vh)); /* arriba de las llamas, en el humo */ width: max-content; max-width: min(340px, calc(88 * var(--vw))); margin: 0; text-align: center; font: 400 31px/1.15 var(--font-birome), cursive; color: #ffb45c; -webkit-text-stroke: 0.4px; text-shadow: 0 0 2px #2a0a00, 0 0 5px #2a0a00, 0 0 9px rgba(42, 10, 0, 0.9), 0 0 20px rgba(255, 92, 20, 0.9); pointer-events: none; }
+.brasas span { opacity: 0; animation: brasa 5.8s ease-out; }
+@keyframes brasa {
+  from { opacity: 0; color: #7a1c05; }
+  14% { opacity: 1; color: #fff0c4; }
+  30% { color: #ffb45c; }
+  62% { opacity: 0.95; color: #ff7a2b; }
+  to { opacity: 0; color: #8c1f08; }
+}
 .va-a-sonar { position: absolute; z-index: 5; left: 50%; top: calc(70 * var(--vh)); width: max-content; max-width: calc(88 * var(--vw)); padding: 6px 30px 12px; background: #efdfb6; color: #3a1f10; font: 400 clamp(38px, 7vmin, 66px)/1 var(--font-birome), cursive; text-align: center; box-shadow: 0 12px 30px rgba(20, 8, 0, 0.55); pointer-events: none; opacity: 0; visibility: hidden; transform: translate(-50%, 24px) rotate(1.5deg) scale(0.9); transition: opacity 0.5s 0.7s, transform 0.5s 0.7s, visibility 0s 1.2s; }
 .va-a-sonar.se-ve { opacity: 1; visibility: visible; transform: translate(-50%, 0) rotate(-1.6deg); transition: opacity 0.4s 0.6s, transform 0.6s 0.6s cubic-bezier(0.3, 1.5, 0.5, 1); }
 
@@ -342,7 +376,7 @@ a.tiza .tiza__detalle { text-decoration: underline; text-decoration-thickness: 1
 .libro-mano button:hover, .libro-mano button:focus-visible { background: #86300f; }
 
 /* Mientras dura el viaje, todo esto lo dibuja vivo/viaje.ts. */
-.viajando :is(.pizarron, .humo, .brasa, .vapor, .brillo-lampara, .tele__brillo, .resalte) { visibility: hidden; }
+.viajando :is(.pizarron, .humo, .brasa, .vapor, .brillo-lampara, .brillo-mandarina, .tele__brillo, .tele__peli, .tele__luz, .resalte) { visibility: hidden; }
 /* Tapa el medio píxel de cuarto que asoma en el borde: con las líneas sobre papel se nota. */
 .viajando .cuarto__vivo { scale: 1.003; }
 

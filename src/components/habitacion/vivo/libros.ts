@@ -66,7 +66,7 @@ export async function dibujarLomos(chica = false) {
     g.textAlign = "left";
     g.textBaseline = "middle";
     const familia = l.estante === 4 || l.autor === "Patrick Rothfuss" ? fuentes.epica : l.estante === 3 || /Nietzsche|Marx|Borges/.test(l.autor) ? fuentes.clasica : fuentes.fina, peso = familia === fuentes.epica ? 600 : 700;
-    const apellido = l.autor.replace(/^(J\. ?R\. ?R\. |J\. K\. |George R\. R\. |Juan Domingo |Jorge Luis |A\. de |John Kennedy |Yuval Noah |Gabriel |Juan Carlos )/, "").replace(/^(Friedrich|Sigmund|Karl|Julio|Charles|Khaled|George|Ernesto|Rodolfo|José|Roberto|Rick|Adolfo|Horacio|Samanta|Mason|Leonard|Ernest|Patrick|Marcos|Cristina Fernández de) /, "").replace(" y A. G. ", " y ").toUpperCase();
+    const apellido = l.autor.replace(/^(J\. ?R\. ?R\. |J\. K\. |George R\. R\. |Juan Domingo |Jorge Luis |A\. de |John Kennedy |Yuval Noah |Gabriel |Juan Carlos )/, "").replace(/^(Friedrich|Sigmund|Karl|Julio|Charles|Khaled|George|Ernesto|Rodolfo|José|Roberto|Rick|Adolfo|Horacio|Samanta|Mason|Leonard|Ernest|Patrick|Marcos|Cristina Fernández de|Arturo) /, "").replace(" y A. G. ", " y ").toUpperCase();
     let ta = Math.min(24, w * 0.4);
     g.font = `600 ${ta}px ${fuentes.fina}`;
     ta *= Math.min(1, 110 / g.measureText(apellido).width);

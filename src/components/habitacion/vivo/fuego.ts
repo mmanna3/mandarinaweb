@@ -26,7 +26,7 @@ export const crearMapaTela = () => {
  * El fuego. El cuarto es una grilla de celdas de 5 cm: alfombra y sillón tienen combustible. Cada celda prendida
  * calienta a sus vecinas (más a las de arriba) y las que llegan a 1 se prenden. Cortinas y objetos hacen lo mismo por su cuenta.
  */
-export function crearFuego({ u, part, objetos, telas }: { u: Uniformes; part: Particulas; objetos: Quemable[]; telas: Tela[] }) {
+export function crearFuego({ u, part, objetos, telas, alConsumirse }: { u: Uniformes; part: Particulas; objetos: Quemable[]; telas: Tela[]; /** Un objeto terminó de quemarse. */ alConsumirse: (id: string) => void }) {
   const calor = new Float32Array(TOTAL), carga = new Float32Array(TOTAL), carbon = new Float32Array(TOTAL), tizne = new Float32Array(TOTAL), edad = new Float32Array(TOTAL), dura = new Float32Array(TOTAL);
   const datos = new Uint8Array(TOTAL * 4), tex = new THREE.Data3DTexture(datos, NX, NY, NZ);
   tex.minFilter = tex.magFilter = THREE.LinearFilter;
@@ -150,7 +150,7 @@ export function crearFuego({ u, part, objetos, telas }: { u: Uniformes; part: Pa
       cerca(c, o.radio * 0.8, (m) => { calentar(m, PASO * 0.45 * I * azar()); if (!dura[m] && Math.random() < 0.05) tizne[m] = Math.max(tizne[m], 0.55); });
       for (const v of objetos) if (v !== o && quemaObjeto(v) && v.malla.position.distanceTo(c) < (o.radio + v.radio) * (o.estado === "guardado" ? 0.36 : 0.75)) calentarObjeto(v, PASO * 0.4 * I * azar());
       for (const t of paños) if (Math.abs(c.z - VENTANA.z) < 0.3) for (let v = 0; v < 30; v++) { const m = Math.floor(Math.random() * TELA.a * TELA.b); if (enPaño(t, m, q).distanceTo(c) < o.radio + 0.05) calentarPaño(t, m, 0.12); }
-      if (l.resta <= 0) { l.arde = false; l.resta = 0; }
+      if (l.resta <= 0) { l.arde = false; l.resta = 0; alConsumirse(o.id); }
     }
   };
 

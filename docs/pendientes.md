@@ -6,12 +6,19 @@ Ideas anotadas, sin orden de importancia. Antes de programar una idea abierta, s
 
 - **Libros y discos:** definir bien cuáles van. Que sean buenos y que los de Mandarina estén mezclados con los demás.
 - **Guitarra y piano:** hoy no tienen mucha gracia.
-- **Gajo de la guitarra ("Tocar El Sensei"):** es muy difícil.
 - **Vino:** agregarlo. ¿Solo de noche?
-- **Cuadro de los Beatles:** que pase algo con él.
 - **Porro:** probar en un celular de verdad cómo se siente armarlo (girar, enrolar, la chispa y la llama). Por ahora se probó en la compu.
 - **Cartelito "Dejá el dedo apoyado y llevátelo":** un poco más claro. ¿Repetirlo más?
 - **¿Más explicativo?** Por ahora, no.
+
+## El juego
+
+Decidido el 1/1/2027, a partir de [20 trucos de diseño de juegos](https://x.com/gognaa/status/2137959034422776174). Nos quedamos con lo que da curiosidad; afuera lo que mete apuro o puntaje (combos, apuestas, carreras).
+
+- **Los premios de verdad de la mandarina grande.** Hoy los tres son ficticios, para probar: a los 3 gajos un dibujo, a los 6 otro, a los 9 una canción inédita. Para cambiarlos: los archivos en `public/premios/` y los títulos en `src/data/premios.ts` (sacar el "(de prueba)").
+- **Una frase escrita con humo en la pared**, después de fumar: falta elegir cuál.
+
+Para después: **una sorpresa rara**, de las que salen muy de vez en cuando. En los bollos (un dibujo o un manuscrito), en la música (un ensayo o una maqueta entre dos canciones) o en la ventana. Gustan las tres.
 
 ## Backend
 

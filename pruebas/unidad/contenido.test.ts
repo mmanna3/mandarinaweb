@@ -1,3 +1,4 @@
+import { PREMIOS } from "../../src/data/premios";
 import { existsSync, readdirSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { DISCOS, LETRAS, anio, tapa, tapaChica } from "../../src/components/habitacion/datos";
@@ -28,6 +29,7 @@ describe("discos", () => {
     expect(repetidos(temas.map((t) => t.id))).toEqual([]);
   });
   test("cada tema tiene su audio y su link a YouTube Music, y no sobra ningún archivo", () => {
+    for (const p of PREMIOS) expect(publico(`/premios/${p.archivo}`), p.titulo).toBe(true);
     for (const t of temas) { expect(publico(`/musica/${t.audio}.m4a`), t.titulo).toBe(true); expect(t.youtube, t.titulo).toMatch(/^[\w-]{11}$/); }
     expect(readdirSync(new URL("../../public/musica", import.meta.url)).filter((f) => !f.startsWith(".")).sort()).toEqual([...new Set(temas.map((t) => `${t.audio}.m4a`))].sort());
   });

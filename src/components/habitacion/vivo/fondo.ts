@@ -16,7 +16,7 @@ const ANCHO = 2560;
 /** Qué luces hacen falta: con una tapando del todo a las otras, alcanza con esa. `noche` y `claro` son lo que se ve de cada una, de 0 a 1. */
 export const lucesQueSeVen = (noche: number, claro: number): Luz[] => LUCES.filter((l) => (l === "dia" ? noche < 1 : l === "noche" ? noche > 0 && claro < 1 : noche > 0 && claro > 0));
 
-export interface Mirada { /** Lo que se ve, en fracciones del cuarto. */ x: number; y: number; w: number; h: number; noche: number; claro: number; brillo: number; tapada: number; cerca: boolean }
+export interface Mirada { /** Lo que se ve, en fracciones del cuarto. */ x: number; y: number; w: number; h: number; noche: number; claro: number; brillo: number; tapada: number; cerca: boolean; /** La luz de la canción (ver ambientes.ts). */ tono: number[]; aire: number[] }
 
 /**
  * El fondo pintado del cuarto, en un lienzo que mide lo que la pantalla. Con las imágenes puestas en la página, en el celular (donde el cuarto mide
@@ -82,7 +82,7 @@ export function crearFondo(lienzo: HTMLCanvasElement, alLlegar: () => unknown) {
       return d;
     },
     /** Pinta lo que se ve, si cambió algo. `movido`: se está moviendo la luz, así que todavía no se suelta ninguna imagen. */
-    pintar({ x, y, w, h, noche, claro, brillo, tapada, cerca }: Mirada, [Wc, Hc]: number[], d: number, vw: number, movido: boolean) {
+    pintar({ x, y, w, h, noche, claro, brillo, tapada, cerca, tono, aire }: Mirada, [Wc, Hc]: number[], d: number, vw: number, movido: boolean) {
       const queda = lucesQueSeVen(noche, claro);
       for (const l of queda) if (!abiertas.has(l)) void abrir(l);
       const lupas = cerca ? CERCA.filter(({ lugar: [a, b, c, e] }) => a < x + w && a + c > x && b < y + h && b + e > y) : [];
@@ -91,7 +91,7 @@ export function crearFondo(lienzo: HTMLCanvasElement, alLlegar: () => unknown) {
 
       // Al pasar la vista de un punto entero a otro no se borronea nada: lo que sobra se corre con la página.
       const k = (d * vw) / (w * Wc), ox = Math.floor(x * Wc * k), oy = Math.floor(y * Hc * k);
-      const ahora = [ox, oy, k, noche, claro, noche * claro > 0 ? brillo : 0, noche ? tapada : 0, lupas.length].join();
+      const ahora = [ox, oy, k, noche, claro, noche * claro > 0 ? brillo : 0, noche ? tapada : 0, lupas.length, tono, aire].join();
       if (ahora === firma) return;
       if (queda.some((l) => !abiertas.has(l))) return; // está abriendo: mientras tanto queda lo que había
       firma = ahora; pinturas++;
@@ -119,6 +119,14 @@ export function crearFondo(lienzo: HTMLCanvasElement, alLlegar: () => unknown) {
       };
       if (claro < 1 || !abiertas.get("claro")) encima("noche", noche, 1 - 0.32 * tapada);
       encima("claro", noche * claro, brillo * (1 - 0.4 * tapada));
+      // El color de la canción: la misma cuenta que la de los objetos, en `crearComposicion`.
+      const pintarTodo = (modo: GlobalCompositeOperation, c: number[], nada: number) => {
+        if (c.every((x) => x === nada)) return;
+        g.globalCompositeOperation = modo; g.fillStyle = `rgb(${c.map((x) => (x * 255).toFixed(1)).join(" ")})`; g.fillRect(0, 0, lienzo.width, lienzo.height);
+        g.globalCompositeOperation = "source-over";
+      };
+      pintarTodo("multiply", tono, 1);
+      pintarTodo("lighter", aire, 0);
     },
     destruir() { vivo = false; for (const n of [...pedidas.keys()]) soltar(n); lienzo.width = lienzo.height = 0; },
   };
