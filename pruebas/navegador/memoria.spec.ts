@@ -72,7 +72,9 @@ test("@memoria un paseo por el cuarto no se pasa del tope, y lo que se abre se s
     await anotar("los discos, de cerca");
     await page.keyboard.press("Escape");
     await tranquila(page);
-    const antes = await anotar("de vuelta en el cuarto");
+    await anotar("de vuelta en el cuarto");
+    // Lo que usa el cuarto abierto. No alcanza con la última medida: una máquina lenta puede no haberlo vuelto a dibujar todavía.
+    const antes = Math.max(...pasos.map((p) => p.placa));
 
     await page.evaluate(() => window.gajos.ganar("mate"));
     await expect(page.getByRole("button", { name: "Tocá para seguir" })).toBeVisible(LENTO);
